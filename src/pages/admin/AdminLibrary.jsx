@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from "react"
 import { collection, query, where, getDocs, writeBatch, doc, serverTimestamp } from "firebase/firestore"
-import { BOOKS, DEFAULT_TAXONOMY } from "../../data/index.js"
+import { BOOKS, DEFAULT_TAXONOMY, normalizeBookTypes } from "../../data/index.js"
 import { useContentCollection, useTaxonomySettings, updateCollectionMetadata, invalidateCollectionCache, CONTENT_COLLECTIONS } from "../../lib/contentStore.js"
 import { confirmAction, notifyError, notifySuccess } from "../../utils/feedback.jsx"
 import { getDownloadURL, ref, uploadBytes, getStorage } from "../../lib/driveStorage.js"
@@ -121,7 +121,7 @@ export default function AdminLibrary() {
   const { items, loading, error, saveItem, deleteItem, isUsingFallback } = useContentCollection("books", BOOKS, null, adminQueryOptions)
   const { taxonomy } = useTaxonomySettings(DEFAULT_TAXONOMY)
   const bookTypes = useMemo(
-    () => (taxonomy.bookTypes || []).map(t => typeof t === "string" ? { id: t, label: t } : t),
+    () => normalizeBookTypes(taxonomy.bookTypes),
     [taxonomy.bookTypes]
   )
 
@@ -685,7 +685,7 @@ function LibraryForm({ item, setItem, onSave, onCancel, taxonomy, busy }) {
     catch (err) { notifyError(err.message) }
     finally { setUploadingImage(false) }
   }
-  const bookTypes = (taxonomy.bookTypes || []).map(t => typeof t === "string" ? { id: t, label: t } : t)
+  const bookTypes = normalizeBookTypes(taxonomy.bookTypes)
 
   const handleUploadImage = async (e) => {
     const file = e.target.files?.[0]

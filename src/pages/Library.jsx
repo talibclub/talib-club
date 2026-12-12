@@ -1,6 +1,6 @@
 import { getCoverUrl as getDirectUrl } from "../utils/bookCover.js"
 import { useState, useEffect, useMemo, useRef } from "react"
-import { BOOKS, DEFAULT_TAXONOMY } from "../data/index.js"
+import { BOOKS, DEFAULT_TAXONOMY, normalizeBookTypes } from "../data/index.js"
 import { useContentCollection, useTaxonomySettings } from "../lib/contentStore.js"
 import toast from "react-hot-toast"
 import { bumpContentMetric } from "../utils/contentMetrics.js"
@@ -46,7 +46,7 @@ export default function Library({ go, authState, ctx }) {
     setSearch(ctx?.search || "")
   }, [ctx?.search])
 
-  const types = [{ id: "all", label: "ทั้งหมด" }, ...(taxonomy.bookTypes || []).map(t => typeof t === 'string' ? { id: t, label: t } : t)]
+  const types = [{ id: "all", label: "ทั้งหมด" }, ...normalizeBookTypes(taxonomy.bookTypes)]
 
   const availableCategories = useMemo(() => {
     const cats = new Set(books.map(b => b.category).filter(Boolean))
