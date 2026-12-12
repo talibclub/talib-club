@@ -12,7 +12,7 @@ import SEOHead, { BASE_URL } from '../components/SEOHead.jsx'
 // ฟังก์ชันเช็คประเภทหนังสือ/วารสารให้รองรับทั้งภาษาไทยและรหัสอังกฤษ
 function isJournalType(type) {
   const t = String(type || "").toLowerCase().trim()
-  return t === "journal" || t === "วารสาร" || t === "นิตยสาร"
+  return t.includes("journal") || t.includes("วารสาร") || t.includes("นิตยสาร") || t.includes("magazine")
 }
 
 function matchesBookType(itemType, filterType) {

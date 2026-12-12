@@ -23,7 +23,7 @@ const EMPTY = {
 
 export const isJournalType = (type) => {
   const t = String(type || "").toLowerCase().trim()
-  return t === "journal" || t === "วารสาร" || t === "นิตยสาร"
+  return t.includes("journal") || t.includes("วารสาร") || t.includes("นิตยสาร") || t.includes("magazine")
 }
 
 export const matchesBookType = (itemType, filterType) => {
@@ -438,7 +438,7 @@ export default function AdminLibrary() {
                 <div style={{ display: "flex", gap: 6, marginBottom: 4, flexWrap: "wrap" }}>
                   <span className="tag tag-teal">{book.category || "ไม่มีหมวดหมู่"}</span>
                   <span className="tag" style={{ background: "var(--acc2)" }}>{book.type}</span>
-                  {book.type === "journal" && book.issueNumber !== undefined && book.issueNumber !== "" && (
+                  {isJournalType(book.type) && book.issueNumber !== undefined && book.issueNumber !== "" && (
                     <span className="tag" style={{ background: "rgba(45, 190, 160, 0.15)", color: "var(--teal)" }}>เล่มที่ {book.issueNumber}</span>
                   )}
                   <span className="tag" style={{ background: "var(--acc2)", color: "var(--t2)", border: ".5px solid var(--br)" }}>{book.source}</span>
@@ -541,7 +541,7 @@ function LibraryForm({ item, setItem, onSave, onCancel, taxonomy, busy }) {
           </select>
         </Field>
         <Field label="ปีพิมพ์ (พ.ศ.)"><input type="number" value={item.year || ""} onChange={e => set("year", e.target.value)} /></Field>
-        {item.type === "journal" && (
+        {(isJournalType(item.type) || isJournalType(normalizeBookTypes(taxonomy.bookTypes).find(t => t.id === item.type)?.label)) && (
           <Field label="ลำดับเล่มที่ (issueNumber)">
             <input 
               type="number" 

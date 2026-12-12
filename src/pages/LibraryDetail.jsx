@@ -10,7 +10,7 @@ import SEOHead, { truncate, BASE_URL } from "../components/SEOHead.jsx"
 
 function isJournalType(type) {
   const t = String(type || "").toLowerCase().trim()
-  return t === "journal" || t === "วารสาร" || t === "นิตยสาร"
+  return t.includes("journal") || t.includes("วารสาร") || t.includes("นิตยสาร") || t.includes("magazine")
 }
 
 function getDirectUrl(url) {
