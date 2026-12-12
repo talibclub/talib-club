@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from "react"
-import { collection, query, orderBy, onSnapshot, addDoc, updateDoc, doc, serverTimestamp, deleteDoc } from "firebase/firestore"
+import { collection, query, orderBy, onSnapshot, addDoc, updateDoc, setDoc, getDoc, doc, serverTimestamp, deleteDoc, getDocs, arrayUnion, arrayRemove } from "firebase/firestore"
 import { db } from "../../lib/firebase.js"
 import { toast } from "react-hot-toast"
 import { confirmAction } from "../../utils/feedback.jsx"
+import { OPENHOUSE_BOOTHS, normalizeFirestoreBooth } from "../../data/openhouse.js"
 
 const notifySuccess = (msg) => toast.success(msg)
 const notifyError = (msg) => toast.error(msg)
@@ -10,6 +11,7 @@ const notifyError = (msg) => toast.error(msg)
 export default function AdminOpenHouse() {
   const [booths, setBooths] = useState([])
   const [loading, setLoading] = useState(true)
+  const [syncingCurated, setSyncingCurated] = useState(false)
   const [showBoothForm, setShowBoothForm] = useState(false)
   const [editingBoothId, setEditingBoothId] = useState(null)
   const [boothForm, setBoothForm] = useState({ name: "", slug: "", platforms: ["YouTube"], socialLinks: {}, language: "Thai", description: "", logoUrl: "", themeColor: "#1a5f7a", order: 1, networks: [] })
@@ -62,6 +64,9 @@ export default function AdminOpenHouse() {
       } else {
         data.createdAt = serverTimestamp()
         await addDoc(collection(db, "openhouse_booths"), data)
+        if (boothForm.slug) {
+          await setDoc(doc(db, "settings", "openhouse"), { deletedSlugs: arrayRemove(boothForm.slug) }, { merge: true }).catch(() => {})
+        }
         notifySuccess("เพิ่มบูธใหม่แล้ว")
       }
       setShowBoothForm(false)
@@ -76,14 +81,22 @@ export default function AdminOpenHouse() {
   const handleDeleteBooth = async (id) => {
     const ok = await confirmAction({
       title: "ยืนยันการลบบูธ",
-      message: "ต้องการลบบูธและข้อมูลทั้งหมดในบูธนี้ใช่หรือไม่? (ไม่สามารถกู้คืนได้)",
+      message: "ต้องการลบบูธและข้อมูลทั้งหมดในบูธนี้ใช่หรือไม่? (ระบบจะจำไว้และไม่เพิ่มรายการนี้กลับมาอีก)",
       confirmText: "ลบทิ้ง",
       danger: true
     })
     if (ok) {
+      const target = booths.find(b => b.id === id)
+      const norm = target ? normalizeFirestoreBooth(target.id, target) : null
+      if (norm?.slug) {
+        await setDoc(
+          doc(db, "settings", "openhouse"),
+          { deletedSlugs: arrayUnion(norm.slug), updatedAt: serverTimestamp() },
+          { merge: true }
+        ).catch(() => {})
+      }
       await deleteDoc(doc(db, "openhouse_booths", id))
-      // Note: In a real app, we should also delete sub-collections or associated campuses
-      notifySuccess("ลบบูธแล้ว")
+      notifySuccess("ลบบูธแล้ว (จะไม่ถูกนำเข้าซ้ำอีก)")
     }
   }
 
@@ -92,6 +105,103 @@ export default function AdminOpenHouse() {
     const plats = b.platforms || (b.platform ? [b.platform] : ["YouTube"])
     setBoothForm({ name: b.name, slug: b.slug || "", platforms: plats, socialLinks: b.socialLinks || {}, language: b.language || "", description: b.description || "", logoUrl: b.logoUrl || "", themeColor: b.themeColor || "#1a5f7a", order: b.order || 1, networks: b.networks || [] })
     setShowBoothForm(true)
+  }
+
+  const handleSyncCurated = async () => {
+    const ok = await confirmAction({
+      title: "นำเข้าและอัปเดตข้อมูลแหล่งเรียนรู้",
+      message: `ระบบจะเพิ่มแหล่งเรียนรู้ใหม่ที่ยังไม่มี (ข้ามรายการที่คุณลบไว้) พร้อมอัปเดตโลโก้ เครือข่ายพันธมิตร และหมวดหมู่เพลย์ลิสต์เชิงลึกให้ครบทั้งหมด (${OPENHOUSE_BOOTHS.length} แหล่ง)`,
+      confirmText: "นำเข้าและอัปเดต",
+    })
+    if (!ok) return
+
+    setSyncingCurated(true)
+    try {
+      const [snap, settingsSnap] = await Promise.all([
+        getDocs(collection(db, "openhouse_booths")),
+        getDoc(doc(db, "settings", "openhouse")).catch(() => null),
+      ])
+      const deletedSlugs = new Set(settingsSnap?.exists() ? (settingsSnap.data().deletedSlugs || []) : [])
+      const existingBySlug = new Map()
+      snap.docs.forEach(d => {
+        const norm = normalizeFirestoreBooth(d.id, d.data())
+        existingBySlug.set(norm.slug, norm)
+      })
+
+      let addedBooths = 0
+      let updatedBooths = 0
+      let skippedDeleted = 0
+      let enrichedCampuses = 0
+
+      for (const item of OPENHOUSE_BOOTHS) {
+        if (deletedSlugs.has(item.slug)) {
+          skippedDeleted++
+          continue
+        }
+        const existing = existingBySlug.get(item.slug)
+        let boothDocId = existing?.id
+
+        if (!existing) {
+          const { campuses: _c, id: _id, ...boothPayload } = item
+          const created = await addDoc(collection(db, "openhouse_booths"), {
+            ...boothPayload,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          })
+          boothDocId = created.id
+          addedBooths++
+        } else {
+          // Upgrade missing/old logoUrl, category, slug, and clean up old cross-org networks
+          const patch = {}
+          if (!existing.slug || existing.slug !== item.slug) patch.slug = item.slug
+          const curLogo = (existing.logoUrl || "").trim()
+          if ((!curLogo || curLogo === "https://assabiqoon.com/favicon.svg") && item.logoUrl) {
+            patch.logoUrl = item.logoUrl
+          }
+          if (!existing.category && item.category) patch.category = item.category
+          const curNets = JSON.stringify(existing.networks || [])
+          const newNets = JSON.stringify(item.networks || [])
+          if (curNets !== newNets) {
+            patch.networks = item.networks || []
+          }
+          if (Object.keys(patch).length > 0) {
+            await updateDoc(doc(db, "openhouse_booths", boothDocId), {
+              ...patch,
+              updatedAt: serverTimestamp(),
+            })
+            updatedBooths++
+          }
+        }
+
+        // Seed or upgrade campuses when booth has none OR has fewer campuses than the new deep categorized set
+        if (boothDocId && item.campuses?.length) {
+          const campusCol = collection(db, `openhouse_booths/${boothDocId}/campuses`)
+          const campusSnap = await getDocs(campusCol)
+          const needsUpgrade = campusSnap.empty || campusSnap.size < item.campuses.length
+          if (needsUpgrade) {
+            for (const oldDoc of campusSnap.docs) {
+              await deleteDoc(doc(db, `openhouse_booths/${boothDocId}/campuses`, oldDoc.id))
+            }
+            for (const c of item.campuses) {
+              const { id: _cid, ...campusPayload } = c
+              await addDoc(campusCol, {
+                ...campusPayload,
+                createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
+              })
+              enrichedCampuses++
+            }
+          }
+        }
+      }
+
+      notifySuccess(`สำเร็จ: เพิ่มใหม่ ${addedBooths} แหล่ง, อัปเดต ${updatedBooths} แหล่ง, หมวดหมู่ ${enrichedCampuses} รายการ${skippedDeleted > 0 ? ` (ข้ามที่ลบไว้ ${skippedDeleted})` : ""}`)
+    } catch (err) {
+      console.error("Sync curated openhouse error", err)
+      notifyError("เกิดข้อผิดพลาดในการนำเข้าข้อมูล (ตรวจสอบสิทธิ์แอดมิน)")
+    } finally {
+      setSyncingCurated(false)
+    }
   }
 
   // --- Campus Functions ---
@@ -272,9 +382,20 @@ export default function AdminOpenHouse() {
             จัดการแหล่งเรียนรู้ (Open House)
           </h2>
         </div>
-        <button className="btn btn-teal" onClick={() => { setShowBoothForm(true); setEditingBoothId(null); setBoothForm({ name: "", slug: "", platforms: ["YouTube"], socialLinks: {}, language: "Thai", description: "", logoUrl: "", themeColor: "#1a5f7a", order: 1, networks: [] }); }} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 16px", borderRadius: 12, fontWeight: 600, flexShrink: 0 }}>
-          <i className="ti ti-plus"></i> เพิ่มแหล่งเรียนรู้ใหม่
-        </button>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", flexShrink: 0 }}>
+          <button
+            className="btn btn-outline"
+            disabled={syncingCurated}
+            onClick={handleSyncCurated}
+            style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: 12, fontWeight: 500 }}
+          >
+            <i className={`ti ${syncingCurated ? "ti-loader-2 spin" : "ti-database-import"}`}></i>
+            {syncingCurated ? "กำลังนำเข้า..." : "นำเข้าข้อมูลตั้งต้น"}
+          </button>
+          <button className="btn btn-teal" onClick={() => { setShowBoothForm(true); setEditingBoothId(null); setBoothForm({ name: "", slug: "", platforms: ["YouTube"], socialLinks: {}, language: "Thai", description: "", logoUrl: "", themeColor: "#1a5f7a", order: 1, networks: [] }); }} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 16px", borderRadius: 12, fontWeight: 600 }}>
+            <i className="ti ti-plus"></i> เพิ่มแหล่งเรียนรู้ใหม่
+          </button>
+        </div>
       </div>
 
       {showBoothForm && (

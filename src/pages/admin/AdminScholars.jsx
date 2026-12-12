@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from "react"
 import { DEFAULT_TAXONOMY, SCHOLARS } from "../../data/index.js"
+import { ALL_VERIFIED_SCHOLARS, ADDED_SCHOLARS, normalizeScholarThaiName } from "../../data/scholarsVerified.js"
 import { useContentCollection, useTaxonomySettings, bulkDeleteItems } from "../../lib/contentStore.js"
 import { confirmAction, notifyError, notifySuccess } from "../../utils/feedback.jsx"
 import ContentStatusBanner from "../../components/ContentStatusBanner.jsx"
@@ -103,7 +104,8 @@ export default function AdminScholars() {
 
   function openNew() {
     const defaultEra = taxonomy.scholarEras?.[0]?.id || "salaf"
-    const defaultField = (typeof taxonomy.scholarFields?.[0] === "string" ? taxonomy.scholarFields[0] : taxonomy.scholarFields?.[0]?.label) || "อากีดะฮ์"
+    const rawField = taxonomy.scholarFields?.[0]
+    const defaultField = (typeof rawField === "string" ? rawField : rawField?.label) || "อากีดะฮ์"
     setEdit({ ...EMPTY, era: defaultEra, field: defaultField })
   }
 
@@ -119,7 +121,7 @@ export default function AdminScholars() {
       await saveItem(editing)
       setEdit(null)
       notifySuccess("บันทึกข้อมูลเรียบร้อยแล้ว")
-    } catch {
+    } catch (err) {
       notifyError("บันทึกไม่สำเร็จ กรุณาตรวจสิทธิ์ Firestore")
     } finally {
       setBusy(false)
@@ -135,7 +137,7 @@ export default function AdminScholars() {
       await deleteItem(scholar.id)
       setSelected(prev => prev.filter(id => id !== scholar.id))
       notifySuccess("ลบเรียบร้อยแล้ว")
-    } catch {
+    } catch (err) {
       notifyError("ลบไม่สำเร็จ กรุณาตรวจสิทธิ์ Firestore")
     } finally {
       setBusy(false)
@@ -155,8 +157,53 @@ export default function AdminScholars() {
       } else {
         notifyError(`ลบสำเร็จ ${deleted} รายการ แต่ล้มเหลว ${failed} รายการ — กรุณาตรวจสิทธิ์ Firestore`)
       }
-    } catch {
+    } catch (err) {
       notifyError("เกิดข้อผิดพลาดในการลบข้อมูล")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function syncVerifiedScholars() {
+    const ok = await confirmAction({
+      title: "ซิงก์ข้อมูลที่ตรวจสอบแล้วลง Firestore?",
+      message: "ระบบจะอัปเดตชื่อทับศัพท์ ปี ฮ.ศ./ค.ศ. อะกีดะฮ์/มันฮัจญ์/มัซฮับ ประวัติย่อ และผลงานสำคัญจาก Shamela พร้อมลบรายการซ้ำซ้อนลงฐานข้อมูล",
+      confirmText: "อัปเดตข้อมูล",
+      confirmColor: "var(--teal)",
+    })
+    if (!ok) return
+    setBusy(true)
+    try {
+      let updated = 0
+      let removed = 0
+      let added = 0
+      const existingIds = new Set(items.map(s => String(s.id)))
+      for (const s of items) {
+        const patch = ALL_VERIFIED_SCHOLARS[s.id]
+        if (patch?.duplicateOf) {
+          await deleteItem(s.id)
+          removed++
+        } else if (patch) {
+          await saveItem({ ...s, ...patch, id: s.id })
+          updated++
+        } else {
+          const normalized = normalizeScholarThaiName(s.name)
+          if (normalized && normalized !== s.name) {
+            await saveItem({ ...s, name: normalized, id: s.id })
+            updated++
+          }
+        }
+      }
+      for (const newScholar of ADDED_SCHOLARS) {
+        if (!existingIds.has(String(newScholar.id))) {
+          await saveItem(newScholar)
+          added++
+        }
+      }
+      notifySuccess(`ซิงก์สำเร็จ: อัปเดต ${updated} ท่าน${added > 0 ? `, เพิ่มใหม่ ${added} ท่าน` : ""}${removed > 0 ? `, ลบรายการซ้ำ ${removed} รายการ` : ""}`)
+    } catch (err) {
+      console.error(err)
+      notifyError("ซิงก์ข้อมูลไม่สำเร็จ กรุณาตรวจสิทธิ์ Firestore")
     } finally {
       setBusy(false)
     }
@@ -176,6 +223,9 @@ export default function AdminScholars() {
           </p>
           <ContentStatusBanner loading={loading} error={error} isUsingFallback={isUsingFallback} />
         </div>
+        <button className="btn btn-outline" onClick={syncVerifiedScholars} disabled={busy} style={{ opacity: busy ? 0.6 : 1 }}>
+          <i className="ti ti-refresh" style={{ marginRight: 6 }}></i>ซิงก์ข้อมูลที่ตรวจสอบแล้ว
+        </button>
         <button className="btn btn-teal" onClick={openNew} disabled={busy} style={{ opacity: busy ? 0.6 : 1 }}>
           <i className="ti ti-plus" style={{ marginRight: 6 }}></i>เพิ่มใหม่
         </button>
@@ -375,7 +425,7 @@ function ScholarForm({ item, setItem, onSave, onCancel, taxonomy, busy }) {
         <Field label="มันฮัจญ์ (Manhaj)">
           <select value={item.mh || ""} onChange={e => set("mh", e.target.value)}>
             <option value="">-- ไม่ระบุ --</option>
-            <option value="สะลัฟี">สะลัฟี</option>
+            <option value="สะละฟี">สะละฟี</option>
             <option value="ศูฟี">ศูฟี / ตะเซาวุฟ</option>
             <option value="เดโอบันดี">เดโอบันดี</option>
             <option value="บะเรลวี">บะเรลวี</option>

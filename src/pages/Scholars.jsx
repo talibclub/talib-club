@@ -1,7 +1,7 @@
-import { useState, useMemo } from "react"
-import { useSearchParams } from "react-router-dom"
-import ContentStatusBanner from "../components/ContentStatusBanner.jsx"
+import { useState, useMemo, useEffect } from "react"
+import { createPortal } from "react-dom"
 import { DEFAULT_TAXONOMY, SCHOLARS } from "../data/index.js"
+import { mergeScholarsList } from "../data/scholarsVerified.js"
 import { useContentCollection, useTaxonomySettings } from "../lib/contentStore.js"
 import SEOHead, { BASE_URL } from '../components/SEOHead.jsx'
 
@@ -11,10 +11,6 @@ const ERA_LABELS = {
   revival: "ยุคฟื้นฟู ค.ศ. 1500–1800",
   modern: "ยุคปัจจุบัน ค.ศ. 1800–ปัจจุบัน"
 }
-// Twelve at a time, and twelve more on each press: it divides by two, three,
-// four and six, so the grid ends on a full row at every width it lays out.
-const SCHOLARS_PER_STEP = 12
-
 const ERA_COLORS = {
   salaf: "var(--teal)",
   classical: "#c9a84c",
@@ -34,41 +30,35 @@ const mapEraValue = (val) => {
 
 export default function Scholars() {
   const scholarsQueryOptions = useMemo(() => ({ live: false }), [])
-  const { items: scholars, loading, error, isUsingFallback } = useContentCollection("scholars", SCHOLARS, null, scholarsQueryOptions)
+  const { items: rawScholars, loading } = useContentCollection("scholars", SCHOLARS, null, scholarsQueryOptions)
+  const scholars = useMemo(() => mergeScholarsList(rawScholars), [rawScholars])
   const { taxonomy } = useTaxonomySettings(DEFAULT_TAXONOMY)
-  const [params, setParams] = useSearchParams()
-  const search = params.get("search") || ""
-  const era = params.get("era") || "0"
-  const field = params.get("field") || "all"
-  const aqFilter = params.get("aq") || ""
-  const mhFilter = params.get("mh") || ""
-  const mzFilter = params.get("mz") || ""
-  const showAdvanced = params.get("filters") === "open"
-  const setFilter = (key, value, fallback = "") => setParams(previous => {
-    const next = new URLSearchParams(previous)
-    if (!value || value === fallback) next.delete(key)
-    else next.set(key, value)
-    return next
-  }, { replace: true })
-  const setSearch = value => setFilter("search", value)
-  const setEra = value => setFilter("era", value, "0")
-  const setField = value => setFilter("field", value, "all")
-  const setAqFilter = value => setFilter("aq", value)
-  const setMhFilter = value => setFilter("mh", value)
-  const setMzFilter = value => setFilter("mz", value)
-  const setShowAdvanced = value => setFilter("filters", value ? "open" : "")
+  const [search, setSearch] = useState("")
+  const [showAdvanced, setShowAdvanced] = useState(false)
+  const [era, setEra] = useState("0")
+  const [field, setField] = useState("all")
+  const [selectedScholar, setSelectedScholar] = useState(null)
 
-  // Keyed by whatever era ids the taxonomy actually has. It used to be seeded
-  // with salaf/classical/revival/modern, which are the colour keys and not the
-  // ids this list iterates — so `prev[eraNum]` was undefined, adding six made it
-  // NaN, and NaN falls back through `|| SCHOLARS_PER_STEP` to the same number
-  // forever. The button could not work, and the count beside it gave it away:
-  // it said 25 left, which is only true if 12 were showing rather than the 6 the
-  // seed asked for.
-  const [visibleCounts, setVisibleCounts] = useState({})
+  const [aqFilter, setAqFilter] = useState("")
+  const [mhFilter, setMhFilter] = useState("")
+  const [mzFilter, setMzFilter] = useState("")
+
+  const [visibleCounts, setVisibleCounts] = useState({ salaf: 6, classical: 6, revival: 6, modern: 6 })
+
+  useEffect(() => {
+    if (!selectedScholar) return
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    const onKey = (e) => { if (e.key === "Escape") setSelectedScholar(null) }
+    window.addEventListener("keydown", onKey)
+    return () => {
+      document.body.style.overflow = prevOverflow
+      window.removeEventListener("keydown", onKey)
+    }
+  }, [selectedScholar])
 
   const resetVisible = () => {
-    setVisibleCounts({})
+    setVisibleCounts({ salaf: 6, classical: 6, revival: 6, modern: 6 })
   }
 
   const fields = ["all", ...new Set([...(taxonomy.scholarFields || []).map(f => typeof f === 'string' ? f : f.label), ...scholars.map(s => s.field).filter(Boolean)])]
@@ -76,10 +66,16 @@ export default function Scholars() {
   const filtered = useMemo(() => {
     return scholars.filter(s => {
       const term = search.toLowerCase().trim()
+      const worksText = Array.isArray(s.works)
+        ? s.works.map(w => `${w.title || ""} ${w.arabicTitle || ""} ${w.description || ""}`).join(" ").toLowerCase()
+        : ""
       const matchSearch = !term ||
         (s.name && s.name.toLowerCase().includes(term)) ||
+        (s.arabicName && s.arabicName.toLowerCase().includes(term)) ||
         (s.latin && s.latin.toLowerCase().includes(term)) ||
-        (s.note && s.note.toLowerCase().includes(term))
+        (s.note && s.note.toLowerCase().includes(term)) ||
+        (s.bio && s.bio.toLowerCase().includes(term)) ||
+        worksText.includes(term)
 
       const matchEra = era === "0" || mapEraValue(s.era) === mapEraValue(era)
       const matchField = field === "all" || (s.field && s.field.includes(field))
@@ -106,12 +102,14 @@ export default function Scholars() {
 
   const getMhClass = (mh) => {
     switch (mh) {
+      case "สะละฟี":
       case "สะลัฟี": return "bmh-salafi"
       case "ศูฟี": return "bmh-sufi"
       case "เดโอบันดี": return "bmh-deobandi"
       case "บะเรลวี": return "bmh-bareilwi"
       case "ตับลีฆ": return "bmh-tabligh"
       case "อิควาน": return "bmh-ikhwan"
+      case "คลาสสิก":
       case "กลาสสิก": return "bmh-classic"
       default: return "bmh-unknown"
     }
@@ -138,7 +136,7 @@ export default function Scholars() {
       <div style={{ marginBottom: 20 }}>
         <h1 style={{ marginBottom: 8 }}>ทำเนียบบุคคลในอิสลาม</h1>
         <p style={{ color: "var(--t2)" }}>รวบรวมบุคคลและปราชญ์ในประวัติศาสตร์อิสลามแบ่งตามยุคสมัย พร้อมข้อมูลวิชาการ</p>
-        <ContentStatusBanner loading={loading} error={error} isUsingFallback={isUsingFallback} />
+        {loading && <p style={{ marginTop: 8, fontSize: 12 }}>กำลังโหลดรายชื่อใหม่ล่าสุด...</p>}
       </div>
 
       {/* DISCLAIMER BANNER */}
@@ -161,115 +159,129 @@ export default function Scholars() {
         </span>
       </div>
       {/* ━━━ SEARCH & FILTER BAR ━━━ */}
-      <div style={{ display: "flex", gap: 8, marginBottom: showAdvanced ? 12 : 24 }}>
-        <div style={{ flex: 1, position: "relative" }}>
-          <i className="ti ti-search" style={{ position: "absolute", left: 16, top: "50%", transform: "translateY(-50%)", color: "var(--t3)", fontSize: 16 }}></i>
-          <input
-            type="search"
-            aria-label="ค้นหาบุคคล"
-            value={search}
-            onChange={e => { setSearch(e.target.value); resetVisible(); }}
-            placeholder="ค้นหาชื่ออุลามาอ์ (ไทย/English/ประวัติ)..."
-            style={{ width: "100%", paddingLeft: 42, borderRadius: 24, padding: "12px 16px 12px 42px", background: "var(--bg2)", border: "1px solid transparent", fontSize: 14, outline: "none", transition: "border 0.2s" }}
-            onFocus={(e) => e.target.style.border = "1px solid var(--teal)"}
-            onBlur={(e) => e.target.style.border = "1px solid transparent"}
-          />
-        </div>
-        <button
-          onClick={() => setShowAdvanced(!showAdvanced)}
-          aria-label="ตัวกรองบุคคลเพิ่มเติม"
-          aria-expanded={showAdvanced}
-          style={{
-            padding: "0 18px",
-            borderRadius: 24,
-            background: showAdvanced ? "var(--teal)" : "var(--bg2)",
-            color: showAdvanced ? "#fff" : "var(--text)",
-            border: "none",
-            cursor: "pointer",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            transition: "all 0.2s"
-          }}
-          title="ตัวกรองเพิ่มเติม"
-        >
-          <i className="ti ti-filter" style={{ fontSize: 18 }}></i>
-        </button>
-      </div>
+      {(() => {
+        const activeFilterCount = (field !== "all" ? 1 : 0) + (era !== "0" ? 1 : 0) + (aqFilter ? 1 : 0) + (mhFilter ? 1 : 0) + (mzFilter ? 1 : 0);
+        return (
+          <>
+            <div style={{ display: "flex", gap: 8, marginBottom: showAdvanced ? 12 : 24 }}>
+              <div style={{ flex: 1, position: "relative" }}>
+                <i className="ti ti-search" style={{ position: "absolute", left: 16, top: "50%", transform: "translateY(-50%)", color: "var(--t3)", fontSize: 16 }}></i>
+                <input
+                  value={search}
+                  onChange={e => { setSearch(e.target.value); resetVisible(); }}
+                  placeholder="ค้นหาชื่ออุลามาอ์ (ไทย/English/ประวัติ)..."
+                  style={{ width: "100%", borderRadius: 24, padding: "12px 38px 12px 42px", background: "var(--bg2)", border: "1px solid transparent", fontSize: 14, outline: "none", transition: "border 0.2s" }}
+                  onFocus={(e) => e.target.style.border = "1px solid var(--teal)"}
+                  onBlur={(e) => e.target.style.border = "1px solid transparent"}
+                />
+                {search && (
+                  <button
+                    type="button"
+                    aria-label="ล้างคำค้นหา"
+                    onClick={() => { setSearch(""); resetVisible(); }}
+                    style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", background: "var(--bg3)", border: "none", borderRadius: "50%", width: 22, height: 22, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "var(--t2)" }}
+                  >
+                    <i className="ti ti-x" style={{ fontSize: 13 }}></i>
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAdvanced(!showAdvanced)}
+                style={{
+                  padding: "0 18px",
+                  borderRadius: 24,
+                  background: showAdvanced || activeFilterCount > 0 ? "var(--teal)" : "var(--bg2)",
+                  color: showAdvanced || activeFilterCount > 0 ? "#fff" : "var(--text)",
+                  border: "none",
+                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 6,
+                  transition: "all 0.2s"
+                }}
+                title="ตัวกรองเพิ่มเติม"
+              >
+                <i className="ti ti-filter" style={{ fontSize: 18 }}></i>
+                {activeFilterCount > 0 && <span style={{ fontSize: 11, fontWeight: 700 }}>{activeFilterCount}</span>}
+              </button>
+            </div>
 
-      {/* ━━━ EXPANDABLE FILTERS ━━━ */}
-      {showAdvanced && (
-        <div style={{ background: "var(--bg2)", padding: "16px", borderRadius: 16, marginBottom: 24, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 12 }}>
-          <label style={{ display: "grid", gap: 6 }}>
-            <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>สาขาวิชา</span>
-            <select value={field} onChange={e => { setField(e.target.value); resetVisible(); }} style={{ background: "var(--card)", border: "none", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
-              {fields.map(f => <option key={f} value={f}>{f === "all" ? "ทุกสาขาวิชา" : f}</option>)}
-            </select>
-          </label>
+            {/* ━━━ EXPANDABLE FILTERS ━━━ */}
+            {showAdvanced && (
+              <div style={{ background: "var(--bg2)", padding: "16px", borderRadius: 16, marginBottom: 24, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12, alignItems: "end" }}>
+                <label style={{ display: "grid", gap: 6 }}>
+                  <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>สาขาวิชา</span>
+                  <select value={field} onChange={e => { setField(e.target.value); resetVisible(); }} style={{ background: "var(--card)", border: "1px solid var(--br)", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
+                    {fields.map(f => <option key={f} value={f}>{f === "all" ? "ทุกสาขาวิชา" : f}</option>)}
+                  </select>
+                </label>
 
-          <label style={{ display: "grid", gap: 6 }}>
-            <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>ยุคสมัย</span>
-            <select value={era} onChange={e => { setEra(e.target.value); resetVisible(); }} style={{ background: "var(--card)", border: "none", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
-              {eras.map(e => (
-                <option key={e} value={e}>{e === "0" ? "-- ทุกยุคสมัย --" : eraLabelMap[e] || ERA_LABELS[e] || `ยุคที่ ${e}`}</option>
-              ))}
-            </select>
-          </label>
+                <label style={{ display: "grid", gap: 6 }}>
+                  <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>ยุคสมัย</span>
+                  <select value={era} onChange={e => { setEra(e.target.value); resetVisible(); }} style={{ background: "var(--card)", border: "1px solid var(--br)", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
+                    {eras.map(e => (
+                      <option key={e} value={e}>{e === "0" ? "-- ทุกยุคสมัย --" : eraLabelMap[e] || ERA_LABELS[e] || `ยุคที่ ${e}`}</option>
+                    ))}
+                  </select>
+                </label>
 
-          <label style={{ display: "grid", gap: 6 }}>
-            <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>อะกีดะฮฺ</span>
-            <select value={aqFilter} onChange={e => { setAqFilter(e.target.value); resetVisible(); }} style={{ background: "var(--card)", border: "none", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
-              <option value="">ทุกอะกีดะฮฺ</option>
-              <option value="สะลัฟ">สะลัฟ / อะฮฺลุสสุนนะฮฺ</option>
-              <option value="อะชะอะรี">อะชะอะรี</option>
-              <option value="มาตุรีดี">มาตุรีดี</option>
-              <option value="ไม่ระบุ">ไม่ระบุ</option>
-            </select>
-          </label>
+                <label style={{ display: "grid", gap: 6 }}>
+                  <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>อะกีดะฮ์</span>
+                  <select value={aqFilter} onChange={e => { setAqFilter(e.target.value); resetVisible(); }} style={{ background: "var(--card)", border: "1px solid var(--br)", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
+                    <option value="">ทุกอะกีดะฮ์</option>
+                    <option value="สะลัฟ">สะลัฟ / อะฮ์ลุสซุนนะฮ์</option>
+                    <option value="อะชะอะรี">อะชะอะรี</option>
+                    <option value="มาตุรีดี">มาตุรีดี</option>
+                    <option value="ไม่ระบุ">ไม่ระบุ</option>
+                  </select>
+                </label>
 
-          <label style={{ display: "grid", gap: 6 }}>
-            <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>มันฮัจญ์</span>
-            <select value={mhFilter} onChange={e => { setMhFilter(e.target.value); resetVisible(); }} style={{ background: "var(--card)", border: "none", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
-              <option value="">ทุกมันฮัจญ์</option>
-              <option value="สะลัฟี">สะลัฟี</option>
-              <option value="ศูฟี">ศูฟี / ตะเซาวุฟ</option>
-              <option value="เดโอบันดี">เดโอบันดี</option>
-              <option value="บะเรลวี">บะเรลวี</option>
-              <option value="ตับลีฆ">ตับลีฆ</option>
-              <option value="อิควาน">อิควาน</option>
-              <option value="กลาสสิก">กลาสสิก / อะชะอะรี</option>
-              <option value="ไม่ระบุ">ไม่ระบุ</option>
-            </select>
-          </label>
+                <label style={{ display: "grid", gap: 6 }}>
+                  <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>มันฮัจญ์</span>
+                  <select value={mhFilter} onChange={e => { setMhFilter(e.target.value); resetVisible(); }} style={{ background: "var(--card)", border: "1px solid var(--br)", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
+                    <option value="">ทุกมันฮัจญ์</option>
+                    <option value="สะละฟี">สะละฟี</option>
+                    <option value="ศูฟี">ศูฟี / ตะเซาวุฟ</option>
+                    <option value="เดโอบันดี">เดโอบันดี</option>
+                    <option value="บะเรลวี">บะเรลวี</option>
+                    <option value="ตับลีฆ">ตับลีฆ</option>
+                    <option value="อิควาน">อิควาน</option>
+                    <option value="คลาสสิก">คลาสสิก / อะชะอะรี</option>
+                    <option value="ไม่ระบุ">ไม่ระบุ</option>
+                  </select>
+                </label>
 
-          <label style={{ display: "grid", gap: 6 }}>
-            <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>มัซฮับ</span>
-            <select value={mzFilter} onChange={e => { setMzFilter(e.target.value); resetVisible(); }} style={{ background: "var(--card)", border: "none", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
-              <option value="">ทุกมัซฮับ</option>
-              <option value="หัมบะลี">หัมบะลี</option>
-              <option value="ชาฟิอี">ชาฟิอี</option>
-              <option value="มาลิกี">มาลิกี</option>
-              <option value="หะนะฟี">หะนะฟี</option>
-              <option value="ซอฮิรี">ซอฮิรี</option>
-              <option value="ไม่ระบุ">ไม่ระบุ</option>
-            </select>
-          </label>
-        </div>
-      )}
+                <label style={{ display: "grid", gap: 6 }}>
+                  <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>มัซฮับ</span>
+                  <select value={mzFilter} onChange={e => { setMzFilter(e.target.value); resetVisible(); }} style={{ background: "var(--card)", border: "1px solid var(--br)", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
+                    <option value="">ทุกมัซฮับ</option>
+                    <option value="หัมบะลี">หัมบะลี</option>
+                    <option value="ชาฟิอี">ชาฟิอี</option>
+                    <option value="มาลิกี">มาลิกี</option>
+                    <option value="หะนะฟี">หะนะฟี</option>
+                    <option value="ซอฮิรี">ซอฮิรี</option>
+                    <option value="ไม่ระบุ">ไม่ระบุ</option>
+                  </select>
+                </label>
 
-      {(search || era !== "0" || field !== "all" || aqFilter || mhFilter || mzFilter) && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", marginBottom: 20 }}>
-          <span role="status">พบ {filtered.length} ท่าน</span>
-          <button className="btn btn-outline" onClick={() => {
-            setParams(previous => {
-              const next = new URLSearchParams(previous)
-              for (const key of ["search", "era", "field", "aq", "mh", "mz"]) next.delete(key)
-              return next
-            }, { replace: true })
-            resetVisible()
-          }}>ล้างคำค้นและตัวกรอง</button>
-        </div>
-      )}
+                {activeFilterCount > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    onClick={() => { setField("all"); setEra("0"); setAqFilter(""); setMhFilter(""); setMzFilter(""); resetVisible(); }}
+                    style={{ padding: "8px 14px", fontSize: 12, borderRadius: 8 }}
+                  >
+                    <i className="ti ti-refresh" style={{ fontSize: 14 }}></i> ล้างตัวกรอง
+                  </button>
+                )}
+              </div>
+            )}
+          </>
+        );
+      })()}
+
       {/* TIMELINE */}
       {loading ? (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 10 }}>
@@ -293,8 +305,7 @@ export default function Scholars() {
           const eraScholars = filtered.filter(s => mapEraValue(s.era) === mapEraValue(eraNum))
           if (eraScholars.length === 0) return null
           const color = ERA_COLORS[eraNum] || "var(--teal)"
-          const shown = visibleCounts[eraNum] ?? SCHOLARS_PER_STEP
-          const visibleScholars = eraScholars.slice(0, shown)
+          const visibleScholars = eraScholars.slice(0, visibleCounts[eraNum] ?? 6)
 
           return (
             <div key={eraNum} style={{ marginBottom: 36 }}>
@@ -319,6 +330,7 @@ export default function Scholars() {
                     getAqClass={getAqClass}
                     getMhClass={getMhClass}
                     getMzClass={getMzClass}
+                    onOpenDetail={() => setSelectedScholar({ scholar: s, color })}
                   />
                 ))}
               </div>
@@ -327,7 +339,7 @@ export default function Scholars() {
               {eraScholars.length > visibleScholars.length && (
                 <div style={{ textAlign: "center", marginTop: 20 }}>
                   <button
-                    onClick={() => setVisibleCounts(prev => ({ ...prev, [eraNum]: (prev[eraNum] ?? SCHOLARS_PER_STEP) + SCHOLARS_PER_STEP }))}
+                    onClick={() => setVisibleCounts(prev => ({ ...prev, [eraNum]: (prev[eraNum] ?? 6) + 6 }))}
                     style={{
                       fontFamily: "'Prompt', sans-serif", fontSize: 11, fontWeight: 300,
                       padding: "5px 16px", borderRadius: 20, border: ".5px solid var(--br)",
@@ -366,25 +378,29 @@ export default function Scholars() {
           ติดต่อเรา
         </a>
       </div>
+
+      {selectedScholar && (
+        <ScholarDetailModal
+          s={selectedScholar.scholar}
+          color={selectedScholar.color}
+          getAqClass={getAqClass}
+          getMhClass={getMhClass}
+          getMzClass={getMzClass}
+          onClose={() => setSelectedScholar(null)}
+        />
+      )}
     </div>
   )
 }
 
-function ScholarCard({ s, color, getAqClass, getMhClass, getMzClass }) {
-  const [expanded, setExpanded] = useState(false)
-  const isLong = s.note && s.note.length > 80
+function ScholarCard({ s, color, getAqClass, getMhClass, getMzClass, onOpenDetail }) {
+  const hasDetails = Boolean(s.bio || (Array.isArray(s.works) && s.works.length > 0) || (s.note && s.note.length > 80))
 
   return (
     <div
       className="card scholar-card"
-      role={isLong ? "button" : undefined}
-      tabIndex={isLong ? 0 : undefined}
-      aria-expanded={isLong ? expanded : undefined}
-      onKeyDown={isLong ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setExpanded(!expanded) } } : undefined}
       onClick={() => {
-        if (isLong) {
-          setExpanded(!expanded)
-        }
+        if (hasDetails) onOpenDetail()
       }}
       style={{
         padding: 16,
@@ -392,7 +408,7 @@ function ScholarCard({ s, color, getAqClass, getMhClass, getMzClass }) {
         display: "flex",
         flexDirection: "column",
         gap: 6,
-        cursor: isLong ? "pointer" : "default",
+        cursor: hasDetails ? "pointer" : "default",
         transition: "transform 0.2s ease, box-shadow 0.2s ease",
       }}
       onMouseEnter={(e) => {
@@ -403,9 +419,17 @@ function ScholarCard({ s, color, getAqClass, getMhClass, getMzClass }) {
         e.currentTarget.style.transform = "translateY(0px)"
         e.currentTarget.style.boxShadow = "none"
       }}
+      role={hasDetails ? "button" : undefined}
+      tabIndex={hasDetails ? 0 : undefined}
+      onKeyDown={(e) => {
+        if (hasDetails && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault()
+          onOpenDetail()
+        }
+      }}
     >
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
-        <div style={{ fontSize: 13, fontWeight: 500, color: "var(--text)", lineHeight: 1.4 }}>{s.name}</div>
+        <div style={{ fontSize: 13.5, fontWeight: 600, color: "var(--text)", lineHeight: 1.4 }}>{s.name}</div>
         <span
           className="tag"
           style={{
@@ -420,13 +444,19 @@ function ScholarCard({ s, color, getAqClass, getMhClass, getMzClass }) {
         </span>
       </div>
 
+      {s.arabicName && (
+        <div dir="rtl" style={{ fontSize: 13, color: "var(--t2)", fontFamily: "serif", lineHeight: 1.4, textAlign: "right" }}>
+          {s.arabicName}
+        </div>
+      )}
+
       {s.latin && (
         <div style={{ fontSize: 11, color: "var(--t3)", fontFamily: "'IBM Plex Mono', monospace" }}>
           {s.latin}
         </div>
       )}
 
-      <div style={{ display: "flex", gap: 12 }}>
+      <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
         <div style={{ fontSize: 11, fontWeight: 300 }}>
           <span style={{ color: "var(--t3)" }}>ฮ.ศ. </span>
           <span style={{ color: color, fontWeight: 500 }}>{s.hijri}</span>
@@ -437,21 +467,21 @@ function ScholarCard({ s, color, getAqClass, getMhClass, getMzClass }) {
         </div>
       </div>
 
-      {/* Badges for Creed, Manhaj, Mazhab */}
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 4, margin: "4px 0" }}>
+      {/* Labeled Badges for Creed (อะกีดะฮ์), Manhaj (มันฮัจญ์), Mazhab (มัซฮับ) */}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 5, margin: "4px 0" }}>
         {s.aq && s.aq !== "ไม่ระบุ" && (
-          <span className={`badge-mockup ${getAqClass(s.aq)}`} style={{ fontSize: 10, padding: "1px 6px" }}>
-            {s.aq}
+          <span className={`badge-mockup ${getAqClass(s.aq)}`} style={{ fontSize: 10, padding: "2px 7px" }} title="อะกีดะฮ์ (หลักศรัทธา)">
+            <span style={{ opacity: 0.78, fontWeight: 400 }}>อะกีดะฮ์: </span>{s.aq}
           </span>
         )}
         {s.mh && s.mh !== "ไม่ระบุ" && (
-          <span className={`badge-mockup ${getMhClass(s.mh)}`} style={{ fontSize: 10, padding: "1px 6px" }}>
-            {s.mh}
+          <span className={`badge-mockup ${getMhClass(s.mh)}`} style={{ fontSize: 10, padding: "2px 7px" }} title="มันฮัจญ์ (แนวทางการดำเนินศาสนา)">
+            <span style={{ opacity: 0.78, fontWeight: 400 }}>มันฮัจญ์: </span>{s.mh}
           </span>
         )}
         {s.mz && s.mz !== "ไม่ระบุ" && (
-          <span className={`badge-mockup ${getMzClass(s.mz)}`} style={{ fontSize: 10, padding: "1px 6px" }}>
-            {s.mz}
+          <span className={`badge-mockup ${getMzClass(s.mz)}`} style={{ fontSize: 10, padding: "2px 7px" }} title="มัซฮับ (สำนักนิติศาสตร์)">
+            <span style={{ opacity: 0.78, fontWeight: 400 }}>มัซฮับ: </span>{s.mz}
           </span>
         )}
       </div>
@@ -462,10 +492,10 @@ function ScholarCard({ s, color, getAqClass, getMhClass, getMzClass }) {
             style={{
               fontSize: 11.5,
               lineHeight: 1.55,
-              color: "var(--text2)",
+              color: "var(--t2)",
               fontWeight: 300,
               display: "-webkit-box",
-              WebkitLineClamp: expanded ? "unset" : 3,
+              WebkitLineClamp: 3,
               WebkitBoxOrient: "vertical",
               overflow: "hidden",
               margin: 0,
@@ -473,29 +503,171 @@ function ScholarCard({ s, color, getAqClass, getMhClass, getMzClass }) {
           >
             {s.note}
           </p>
-          {isLong && (
+          {hasDetails && (
             <div
               style={{
                 color: "var(--teal)",
                 fontSize: "11px",
-                padding: "4px 0 0 0",
-                display: "inline-flex",
+                padding: "6px 0 0 0",
+                display: "flex",
                 alignItems: "center",
-                gap: "2px",
+                justifyContent: "space-between",
+                gap: "6px",
                 fontFamily: "'Prompt', sans-serif",
-                fontWeight: 400,
+                fontWeight: 500,
                 marginTop: 2,
               }}
             >
-              {expanded ? (
-                <>แสดงน้อยลง <i className="ti ti-chevron-up"></i></>
-              ) : (
-                <>อ่านเพิ่มเติม <i className="ti ti-chevron-down"></i></>
-              )}
+              <span>
+                {Array.isArray(s.works) && s.works.length > 0
+                  ? `ดูประวัติและผลงาน (${s.works.length} เรื่อง)`
+                  : "ดูประวัติเพิ่มเติม"}
+              </span>
+              <i className="ti ti-chevron-right"></i>
             </div>
           )}
         </div>
       )}
     </div>
   )
+}
+
+function ScholarDetailModal({ s, color, getAqClass, getMhClass, getMzClass, onClose }) {
+  const shamelaSearchUrl = `https://shamela.ws/search?q=${encodeURIComponent(s.arabicName || s.name)}`
+  const emaanSearchUrl = `https://www.emaanlibrary.com/?s=${encodeURIComponent(s.latin || s.name)}`
+
+  const content = (
+    <div
+      className="scholar-drawer-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label={s.name}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
+    >
+      <div
+        className="scholar-drawer"
+        style={{ borderTop: `4px solid ${color}` }}
+      >
+        {/* Sticky Header */}
+        <div className="scholar-drawer-header">
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, color: "var(--text)", lineHeight: 1.4 }}>
+              {s.name}
+            </h2>
+            {s.arabicName && (
+              <div dir="rtl" style={{ fontSize: 17, color: "var(--t2)", fontFamily: "serif", marginTop: 4, textAlign: "right" }}>
+                {s.arabicName}
+              </div>
+            )}
+            {s.latin && (
+              <div style={{ fontSize: 12, color: "var(--t3)", fontFamily: "'IBM Plex Mono', monospace", marginTop: 2 }}>
+                {s.latin}
+              </div>
+            )}
+          </div>
+          <button
+            type="button"
+            className="scholar-drawer-close"
+            onClick={onClose}
+            aria-label="ปิดหน้าต่าง"
+            title="ปิด (Esc)"
+          >
+            <i className="ti ti-x" style={{ fontSize: 18 }}></i>
+          </button>
+        </div>
+
+        {/* Scrollable Body */}
+        <div className="scholar-drawer-body">
+          {/* Meta row */}
+          <div style={{ display: "flex", gap: 14, flexWrap: "wrap", fontSize: 12.5, marginBottom: 14, padding: "10px 14px", background: "var(--bg2)", borderRadius: 10 }}>
+            <span><strong style={{ color: "var(--t3)", fontWeight: 400 }}>ฮ.ศ.:</strong> <span style={{ color, fontWeight: 600 }}>{s.hijri || "-"}</span></span>
+            <span><strong style={{ color: "var(--t3)", fontWeight: 400 }}>ค.ศ.:</strong> <span style={{ color: "var(--text)" }}>{s.ad || "-"}</span></span>
+            {s.field && <span><strong style={{ color: "var(--t3)", fontWeight: 400 }}>สาขา:</strong> <span style={{ color: "var(--text)" }}>{s.field}</span></span>}
+          </div>
+
+          {/* Badges */}
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 20 }}>
+            {s.aq && s.aq !== "ไม่ระบุ" && (
+              <span className={`badge-mockup ${getAqClass(s.aq)}`} style={{ fontSize: 11, padding: "3px 10px" }}>
+                <span style={{ opacity: 0.8, fontWeight: 400 }}>อะกีดะฮ์: </span>{s.aq}
+              </span>
+            )}
+            {s.mh && s.mh !== "ไม่ระบุ" && (
+              <span className={`badge-mockup ${getMhClass(s.mh)}`} style={{ fontSize: 11, padding: "3px 10px" }}>
+                <span style={{ opacity: 0.8, fontWeight: 400 }}>มันฮัจญ์: </span>{s.mh}
+              </span>
+            )}
+            {s.mz && s.mz !== "ไม่ระบุ" && (
+              <span className={`badge-mockup ${getMzClass(s.mz)}`} style={{ fontSize: 11, padding: "3px 10px" }}>
+                <span style={{ opacity: 0.8, fontWeight: 400 }}>มัซฮับ: </span>{s.mz}
+              </span>
+            )}
+          </div>
+
+          {/* Bio */}
+          <div style={{ marginBottom: 22 }}>
+            <div style={{ fontSize: 13.5, fontWeight: 600, color: "var(--text)", marginBottom: 8, display: "flex", alignItems: "center", gap: 6 }}>
+              <i className="ti ti-user-circle" style={{ color: "var(--teal)", fontSize: 17 }}></i>
+              <span>ประวัติโดยย่อ</span>
+            </div>
+            <p style={{ fontSize: 13.5, lineHeight: 1.8, color: "var(--t2)", margin: 0 }}>
+              {s.bio || s.note}
+            </p>
+          </div>
+
+          {/* Works */}
+          {Array.isArray(s.works) && s.works.length > 0 && (
+            <div style={{ marginBottom: 8 }}>
+              <div style={{ fontSize: 13.5, fontWeight: 600, color: "var(--text)", marginBottom: 10, display: "flex", alignItems: "center", gap: 6 }}>
+                <i className="ti ti-books" style={{ color: "var(--teal)", fontSize: 17 }}></i>
+                <span>ผลงานสำคัญ ({s.works.length} รายการ)</span>
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                {s.works.map((w, idx) => (
+                  <div
+                    key={idx}
+                    style={{
+                      background: "var(--bg2)",
+                      border: "0.5px solid var(--br)",
+                      borderRadius: 12,
+                      padding: "12px 14px",
+                    }}
+                  >
+                    <div style={{ fontSize: 13.5, fontWeight: 600, color: "var(--text)", lineHeight: 1.4 }}>{w.title}</div>
+                    {w.arabicTitle && (
+                      <div dir="rtl" style={{ fontSize: 13.5, color: "var(--teal)", fontFamily: "serif", marginTop: 3, textAlign: "right" }}>
+                        {w.arabicTitle}
+                      </div>
+                    )}
+                    {w.description && (
+                      <p style={{ fontSize: 12.5, color: "var(--t2)", lineHeight: 1.65, margin: "6px 0 0" }}>
+                        {w.description}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Sticky Footer */}
+        <div className="scholar-drawer-footer">
+          <div style={{ fontSize: 11, color: "var(--t3)", lineHeight: 1.4 }}>
+            แหล่งอ้างอิง: {Array.isArray(s.sources) && s.sources.length > 0 ? s.sources.join(" · ") : "ฐานข้อมูล Talib Club"}
+          </div>
+          <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
+            <a href={shamelaSearchUrl} target="_blank" rel="noreferrer" className="btn btn-outline" style={{ fontSize: 11.5, padding: "5px 12px", textDecoration: "none" }}>
+              ค้นใน Shamela ↗
+            </a>
+            <a href={emaanSearchUrl} target="_blank" rel="noreferrer" className="btn btn-outline" style={{ fontSize: 11.5, padding: "5px 12px", textDecoration: "none" }}>
+              EmaanLibrary ↗
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+
+  return typeof document !== "undefined" ? createPortal(content, document.body) : content
 }
