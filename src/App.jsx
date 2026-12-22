@@ -127,16 +127,17 @@ export default function App() {
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const { playingAudio, audioState, autoplayNext, setAutoplayNext, pause, resume, stop } = useAudio()
 
-  // Global Cmd+K / Ctrl+K shortcut for search
+  // Global Cmd+K / Ctrl+K shortcut for search (uses e.code so Thai/Arabic keyboard layouts work too!)
   useEffect(() => {
     const onKeyDown = (e) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && (e.code === "KeyK" || e.key?.toLowerCase() === "k")) {
         e.preventDefault()
+        e.stopPropagation()
         setSearchOpen(prev => !prev)
       }
     }
-    window.addEventListener("keydown", onKeyDown)
-    return () => window.removeEventListener("keydown", onKeyDown)
+    window.addEventListener("keydown", onKeyDown, true)
+    return () => window.removeEventListener("keydown", onKeyDown, true)
   }, [])
 
   // Sync server time offset on mount
