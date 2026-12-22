@@ -162,7 +162,7 @@ export default function Home({ go, authState, readingSessions = [], onOpenSearch
           </div>
           <h1 className="home-hero-title">
             ศึกษาอิสลาม<br />
-            <span style={{ color: "var(--teal)" }}>อย่างจริงจังและสบายตา</span>
+            <span style={{ color: "var(--teal)" }}>อย่างจริงจัง</span>
           </h1>
           <p className="home-hero-desc">{site.desc}</p>
 
