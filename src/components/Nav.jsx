@@ -819,7 +819,7 @@ export default function Nav({ page, go, theme, setTheme, authState, readingSessi
               อัลกุรอาน
             </Link>
             <Link to={getPagePath("duas")} onClick={() => nav("duas", null, true)} style={mobileButtonStyle(page, "duas")}>
-              <i className="ti ti-sparkles" style={{ marginRight: 15 }}></i>
+              <i className="ti ti-moon-stars" style={{ marginRight: 15 }}></i>
               คลังดุอาอ์ศอเฮียะฮ์
             </Link>
             <Link to={getPagePath("reader")} onClick={() => nav("reader", null, true)} style={mobileButtonStyle(page, "reader")}>

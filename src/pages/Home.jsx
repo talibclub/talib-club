@@ -195,7 +195,7 @@ export default function Home({ go, authState, readingSessions = [], onOpenSearch
         <aside className="home-dua-card" aria-label="บทดุอาอ์ศอเฮียะฮ์ประจำวัน">
           <div className="home-dua-header">
             <span className="home-dua-label">
-              <i className="ti ti-sparkles" style={{ color: "var(--teal)", fontSize: 15 }} />
+              <i className="ti ti-moon-stars" style={{ color: "var(--teal)", fontSize: 16 }} />
               ดุอาอ์ศอเฮียะฮ์ประจำวัน
             </span>
             <div style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>

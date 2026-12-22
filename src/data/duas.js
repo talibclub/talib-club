@@ -3,7 +3,7 @@
 // Verified via Al-Maktaba Al-Shamela MCP (Sahih al-Bukhari, Sahih Muslim, Sunan, al-Adhkar, Hisn al-Muslim)
 
 export const DUA_CATEGORIES = [
-  { id: "all", label: "ทั้งหมด", icon: "ti-sparkles" },
+  { id: "all", label: "ทั้งหมด", icon: "ti-layout-grid" },
   { id: "morning_evening", label: "อัซการ์เช้า-เย็น", icon: "ti-sun-high" },
   { id: "in_prayer", label: "ในละหมาด", icon: "ti-pray" },
   { id: "prayer", label: "หลังละหมาด", icon: "ti-building-mosque" },

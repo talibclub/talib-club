@@ -10,7 +10,7 @@ const QUICK_PAGES = [
   { id: "page-media", type: "page", target: "media", title: "คลังมีเดียและบรรยาย", subtitle: "คลิปวิดีโอ YouTube และพอดแคสต์", icon: "ti-player-play", color: "#e05555" },
   { id: "page-scholars", type: "page", target: "scholars", title: "ทำเนียบนักวิชาการ", subtitle: "ประวัติและลำดับเวลานักวิชาการอิสลาม", icon: "ti-users", color: "var(--amber)" },
   { id: "page-quran", type: "page", target: "quran", title: "อัลกุรอานพร้อมคำแปลไทย", subtitle: "อ่าน ฟังเสียง ตัฟซีร และบันทึกอายะฮ์", icon: "ti-book-2", color: "var(--teal)" },
-  { id: "page-duas", type: "page", target: "duas", title: "คลังดุอาอ์ & อัซการ์ศอเฮียะฮ์", subtitle: "บทดุอาอ์จากซุนนะฮ์ ตรวจสอบจาก Shamela พร้อมตัวนับ", icon: "ti-sparkles", color: "var(--teal)" },
+  { id: "page-duas", type: "page", target: "duas", title: "คลังดุอาอ์ & อัซการ์ศอเฮียะฮ์", subtitle: "บทดุอาอ์จากซุนนะฮ์ ตรวจสอบจาก Shamela พร้อมตัวนับ", icon: "ti-moon-stars", color: "var(--teal)" },
   { id: "page-reader", type: "page", target: "reader", title: "ห้องอ่าน & สมุดโน้ต", subtitle: "ชั้นหนังสือส่วนตัวและจดบันทึก Pro Notebook", icon: "ti-notebook", color: "var(--teal)" },
   { id: "page-books", type: "page", target: "books", title: "แคมเปญแจกหนังสือ", subtitle: "ลงทะเบียนรับหนังสือและตำรา", icon: "ti-gift", color: "var(--teal)" },
   { id: "page-openhouse", type: "page", target: "openhouse", title: "แหล่งเรียนรู้ (Open House)", subtitle: "แผนที่และข้อมูลสถาบันศึกษาอิสลาม", icon: "ti-map", color: "var(--teal)" },
