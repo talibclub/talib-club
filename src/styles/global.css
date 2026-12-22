@@ -4055,7 +4055,7 @@ a,
 
 .home-search-trigger {
   width: 100%;
-  max-width: 460px;
+  max-width: 100%;
   display: flex;
   align-items: center;
   gap: 10px;
