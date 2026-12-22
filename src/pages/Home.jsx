@@ -4,6 +4,7 @@ import { AUTHENTIC_DUAS, getDailyAuthenticDua } from "../data/duas.js"
 import SEOHead, { BASE_URL } from "../components/SEOHead.jsx"
 import { useContentCollection, useSiteSettings, useCollectionCount } from "../lib/contentStore.js"
 import ImageWithFallback from "../components/ImageWithFallback.jsx"
+import DuaIcon from "../components/DuaIcon.jsx"
 import ArticleCard from "../components/ArticleCard.jsx"
 import HomeReadingShortcuts from "../components/HomeReadingShortcuts.jsx"
 import { detailPath } from "../utils/slug.js"
@@ -195,7 +196,7 @@ export default function Home({ go, authState, readingSessions = [], onOpenSearch
         <aside className="home-dua-card" aria-label="บทดุอาอ์ศอเฮียะฮ์ประจำวัน">
           <div className="home-dua-header">
             <span className="home-dua-label">
-              <i className="ti ti-moon-stars" style={{ color: "var(--teal)", fontSize: 16 }} />
+              <DuaIcon size={18} style={{ color: "var(--teal)" }} />
               ดุอาอ์ศอเฮียะฮ์ประจำวัน
             </span>
             <div style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>

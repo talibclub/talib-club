@@ -8,6 +8,7 @@ import { useUserDoc, invalidateContentCache } from "../lib/contentStore.js"
 import { usePWA } from "../hooks/usePWA.js"
 import { AccountDropdown, AccountDrawer } from "./nav/AccountComponents.jsx"
 import { NotificationDropdown, NotificationDrawer } from "./nav/NotificationComponents.jsx"
+import DuaIcon from "./DuaIcon.jsx"
 import { getLocalDayKey } from "../utils/streak.js"
 import { safeDateNow } from "../utils/time.js"
 import { isJournal, getTimestampMs } from "../utils/library.js"
@@ -819,7 +820,7 @@ export default function Nav({ page, go, theme, setTheme, authState, readingSessi
               อัลกุรอาน
             </Link>
             <Link to={getPagePath("duas")} onClick={() => nav("duas", null, true)} style={mobileButtonStyle(page, "duas")}>
-              <i className="ti ti-moon-stars" style={{ marginRight: 15 }}></i>
+              <DuaIcon size={18} style={{ marginRight: 15 }} />
               คลังดุอาอ์ศอเฮียะฮ์
             </Link>
             <Link to={getPagePath("reader")} onClick={() => nav("reader", null, true)} style={mobileButtonStyle(page, "reader")}>
