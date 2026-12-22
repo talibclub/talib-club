@@ -13,8 +13,76 @@ export default function ReflectionsPanel({ authState, setView, theme }) {
   const { items: bookmarkItems, loading: loadingBookmarks, saveItem: saveBookmark } = useUserCollection("quran_bookmarks", uid)
   const { items: sessionItems, loading: loadingSessions, saveItem: saveSession } = useContentCollection("reading_sessions", [], uid, readOnlyQueryOptions)
   const [search, setSearch] = useState("")
+  const [filterType, setFilterType] = useState("all") // all | quran | book | pinned
+  const [sortOrder, setSortOrder] = useState("newest") // newest | oldest
+  const [pinnedIds, setPinnedIds] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("talib_pinned_reflections") || "[]")
+    } catch {
+      return []
+    }
+  })
+  const [reviewNote, setReviewNote] = useState(null)
   const [activeExportCard, setActiveExportCard] = useState(null)
   const [editingNote, setEditingNote] = useState(null)
+
+  const togglePin = (id) => {
+    setPinnedIds(prev => {
+      const exists = prev.includes(id)
+      const next = exists ? prev.filter(x => x !== id) : [id, ...prev]
+      try { localStorage.setItem("talib_pinned_reflections", JSON.stringify(next)) } catch { /* ignore */ }
+      toast.success(exists ? "นำออกจากรายการโปรดแล้ว" : "บันทึกเป็นรายการโปรดแล้ว", { duration: 1800 })
+      return next
+    })
+  }
+
+  const copyReflection = async (note) => {
+    const lines = [
+      note.notes,
+      "",
+      note.arabicText ? note.arabicText : null,
+      note.translation ? `"${note.translation}"` : null,
+      `— ${note.reference || note.title}`,
+    ].filter(Boolean).join("\n")
+    try {
+      await navigator.clipboard.writeText(lines)
+      toast.success("คัดลอกข้อคิดพร้อมอ้างอิงแล้ว")
+    } catch {
+      toast.error("คัดลอกไม่สำเร็จ")
+    }
+  }
+
+  const exportAllMarkdown = (notesList) => {
+    if (!notesList.length) return
+    const md = [
+      `# สมุดบันทึกข้อคิด — Talib Club`,
+      `ส่งออกเมื่อ: ${new Date().toLocaleString("th-TH")}`,
+      `จำนวนทั้งหมด: ${notesList.length} รายการ`,
+      "",
+      ...notesList.map(n => {
+        const dt = n.date ? (typeof n.date.toDate === "function" ? n.date.toDate() : new Date(n.date)) : null
+        const dateStr = dt && !Number.isNaN(dt.getTime()) ? dt.toLocaleDateString("th-TH", { year: "numeric", month: "short", day: "numeric" }) : ""
+        return [
+          `## ${n.title}${dateStr ? ` (${dateStr})` : ""}`,
+          n.arabicText ? `\n> ${n.arabicText}\n` : "",
+          n.translation ? `> *${n.translation}*\n` : "",
+          n.notes,
+          "",
+          `*อ้างอิง: ${n.reference || n.title}*`,
+          "\n---",
+        ].filter(Boolean).join("\n")
+      }),
+    ].join("\n")
+
+    const blob = new Blob(["\uFEFF" + md], { type: "text/markdown;charset=utf-8;" })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement("a")
+    a.href = url
+    a.download = `talib-reflections-${new Date().toISOString().slice(0, 10)}.md`
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    toast.success("ส่งออกไฟล์ Markdown (.md) แล้ว")
+  }
 
   const bookmarkNotes = useMemo(() => {
     return bookmarkItems
@@ -55,15 +123,36 @@ export default function ReflectionsPanel({ authState, setView, theme }) {
     })
   }, [bookmarkNotes, sessionNotes])
 
+  const openRandomReview = () => {
+    if (!allNotes.length) return
+    const pool = allNotes.length > 1 && reviewNote ? allNotes.filter(n => n.id !== reviewNote.id) : allNotes
+    const pick = pool[Math.floor(Math.random() * pool.length)]
+    setReviewNote(pick)
+  }
+
   const filteredNotes = useMemo(() => {
-    if (!search.trim()) return allNotes
-    const q = search.toLowerCase()
-    return allNotes.filter(n =>
-      n.title.toLowerCase().includes(q) ||
-      n.notes.toLowerCase().includes(q) ||
-      (n.translation && n.translation.toLowerCase().includes(q))
-    )
-  }, [allNotes, search])
+    const q = search.trim().toLowerCase()
+    const list = allNotes.filter(n => {
+      if (filterType === "quran" && n.type !== "quran") return false
+      if (filterType === "book" && n.type !== "book") return false
+      if (filterType === "pinned" && !pinnedIds.includes(n.id)) return false
+      if (!q) return true
+      return (
+        n.title.toLowerCase().includes(q) ||
+        n.notes.toLowerCase().includes(q) ||
+        (n.translation && n.translation.toLowerCase().includes(q))
+      )
+    })
+
+    return [...list].sort((a, b) => {
+      const pinA = pinnedIds.includes(a.id) ? 1 : 0
+      const pinB = pinnedIds.includes(b.id) ? 1 : 0
+      if (pinA !== pinB) return pinB - pinA
+      const timeA = a.date ? (typeof a.date.toDate === "function" ? a.date.toDate().getTime() : new Date(a.date).getTime()) : 0
+      const timeB = b.date ? (typeof b.date.toDate === "function" ? b.date.toDate().getTime() : new Date(b.date).getTime()) : 0
+      return sortOrder === "oldest" ? timeA - timeB : timeB - timeA
+    })
+  }, [allNotes, search, filterType, sortOrder, pinnedIds])
 
   const handleSaveEdit = async (note, newText) => {
     if (note.type === "quran") {
@@ -124,18 +213,52 @@ export default function ReflectionsPanel({ authState, setView, theme }) {
         <i className="ti ti-arrow-left"></i> กลับหน้าแดชบอร์ด
       </button>
 
-      <div className="card" style={{ padding: 24 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 24 }}>
+      <div className="card" style={{ padding: 22 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 18 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <div style={{ width: 44, height: 44, borderRadius: 12, background: "rgba(168,85,247,0.1)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <div style={{ width: 44, height: 44, borderRadius: 12, background: "rgba(168,85,247,0.1)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
               <i className="ti ti-feather" style={{ color: "#a855f7", fontSize: 20 }}></i>
             </div>
             <div>
               <h2 style={{ fontSize: 18, margin: 0 }}>สมุดบันทึกข้อคิด (My Reflections)</h2>
-              <p style={{ fontSize: 12, color: "var(--t2)", marginTop: 2 }}>{filteredNotes.length} รายการ (จดบันทึกจากหนังสือและอัลกุรอาน)</p>
+              <p style={{ fontSize: 12, color: "var(--t2)", marginTop: 2 }}>{allNotes.length} รายการ (อัลกุรอาน {bookmarkNotes.length} · หนังสือ {sessionNotes.length})</p>
             </div>
           </div>
+
+          {allNotes.length > 0 && (
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button type="button" className="btn btn-teal btn-sm" onClick={openRandomReview} style={{ padding: "7px 12px", fontSize: 12 }}>
+                <i className="ti ti-sparkles"></i> สุ่มทบทวน
+              </button>
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => exportAllMarkdown(filteredNotes)} style={{ padding: "7px 12px", fontSize: 12 }}>
+                <i className="ti ti-markdown"></i> Export .md
+              </button>
+            </div>
+          )}
         </div>
+
+        {/* Daily Review Spotlight Card */}
+        {reviewNote && (
+          <div style={{ marginBottom: 20, padding: 18, borderRadius: 14, background: "var(--teal-bg)", border: "0.5px solid rgba(15,110,86,0.28)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 10, flexWrap: "wrap" }}>
+              <span style={{ fontSize: 12, fontWeight: 600, color: "var(--teal)", display: "inline-flex", alignItems: "center", gap: 6 }}>
+                <i className="ti ti-sparkles" /> ทบทวนข้อคิดประจำวัน · {reviewNote.title}
+              </span>
+              <div style={{ display: "flex", gap: 6 }}>
+                <button type="button" className="btn btn-outline btn-sm" onClick={openRandomReview} style={{ padding: "4px 10px", fontSize: 11 }}>
+                  <i className="ti ti-refresh" /> สุ่มอันถัดไป
+                </button>
+                <button type="button" className="btn btn-outline btn-sm" onClick={() => setReviewNote(null)} style={{ padding: "4px 8px", fontSize: 11 }} aria-label="ปิดกล่องทบทวน">
+                  <i className="ti ti-x" />
+                </button>
+              </div>
+            </div>
+            <p style={{ margin: 0, fontSize: 14, color: "var(--text)", lineHeight: 1.75, whiteSpace: "pre-wrap" }}>{reviewNote.notes}</p>
+            {reviewNote.translation && (
+              <div style={{ marginTop: 8, fontSize: 11.5, color: "var(--t2)", fontStyle: "italic" }}>{reviewNote.translation}</div>
+            )}
+          </div>
+        )}
 
         {allNotes.length === 0 ? (
           <div className="empty" style={{ padding: "40px 0" }}>
@@ -143,66 +266,134 @@ export default function ReflectionsPanel({ authState, setView, theme }) {
           </div>
         ) : (
           <>
-            <div style={{ position: "relative", marginBottom: 20 }}>
-              <i className="ti ti-search" style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "var(--t3)", fontSize: 14 }}></i>
-              <input
-                placeholder="ค้นหาตามหัวข้อหรือเนื้อหาบันทึก..."
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                style={{ paddingLeft: 36, width: "100%", height: 38 }}
-              />
+            {/* Filter Tabs */}
+            <div className="pro-filter-strip">
+              {[
+                { id: "all", label: `ทั้งหมด (${allNotes.length})` },
+                { id: "quran", label: `อัลกุรอาน (${bookmarkNotes.length})` },
+                { id: "book", label: `หนังสือ (${sessionNotes.length})` },
+                { id: "pinned", label: `⭐ โปรด (${allNotes.filter(n => pinnedIds.includes(n.id)).length})` },
+              ].map(t => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setFilterType(t.id)}
+                  className={`pro-filter-pill ${filterType === t.id ? "active" : ""}`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 18 }}>
+              <div style={{ position: "relative", flex: "1 1 220px" }}>
+                <i className="ti ti-search" style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "var(--t3)", fontSize: 14 }}></i>
+                <input
+                  placeholder="ค้นหาตามหัวข้อหรือเนื้อหาบันทึก..."
+                  value={search}
+                  onChange={e => setSearch(e.target.value)}
+                  style={{ paddingLeft: 36, width: "100%", height: 38 }}
+                />
+              </div>
+              <select
+                value={sortOrder}
+                onChange={(e) => setSortOrder(e.target.value)}
+                aria-label="เรียงลำดับข้อคิด"
+                style={{ height: 38, padding: "0 12px", borderRadius: 10, border: "0.5px solid var(--br)", background: "var(--bg2)", color: "var(--text)", fontSize: 12.5 }}
+              >
+                <option value="newest">ล่าสุดก่อน</option>
+                <option value="oldest">เก่าสุดก่อน</option>
+              </select>
             </div>
 
             {filteredNotes.length === 0 ? (
-              <div className="empty" style={{ padding: "30px 0" }}>ไม่พบรายการที่ค้นหา</div>
+              <div className="empty" style={{ padding: "30px 0" }}>ไม่พบรายการที่ตรงเงื่อนไข</div>
             ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-                {filteredNotes.map(note => (
-                  <div key={note.id} className="card" style={{ padding: 20, border: "0.5px solid var(--br)", background: "var(--bg3)" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12, flexWrap: "wrap", gap: 8 }}>
-                      <span className={`badge ${note.type === "quran" ? "badge-teal" : "badge-acc"}`} style={{ fontSize: 11, borderColor: note.type === "quran" ? "transparent" : "rgba(168,85,247,0.35)", color: note.type === "quran" ? "var(--teal)" : "#a855f7", background: note.type === "quran" ? "var(--teal-bg)" : "rgba(168,85,247,0.1)" }}>
-                        <i className={`ti ${note.type === "quran" ? "ti-book" : "ti-notebook"}`} style={{ marginRight: 4 }}></i>
-                        {note.title}
-                      </span>
+              <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                {filteredNotes.map(note => {
+                  const isPinned = pinnedIds.includes(note.id)
+                  const dt = note.date ? (typeof note.date.toDate === "function" ? note.date.toDate() : new Date(note.date)) : null
+                  const dateLabel = dt && !Number.isNaN(dt.getTime()) ? dt.toLocaleDateString("th-TH", { year: "numeric", month: "short", day: "numeric" }) : ""
+                  return (
+                    <div key={note.id} className="card" style={{ padding: 18, border: isPinned ? "1px solid var(--teal)" : "0.5px solid var(--br)", background: "var(--bg3)" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 10, flexWrap: "wrap", gap: 8 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                          <span className={`badge ${note.type === "quran" ? "badge-teal" : "badge-acc"}`} style={{ fontSize: 11, borderColor: note.type === "quran" ? "transparent" : "rgba(168,85,247,0.35)", color: note.type === "quran" ? "var(--teal)" : "#a855f7", background: note.type === "quran" ? "var(--teal-bg)" : "rgba(168,85,247,0.1)" }}>
+                            <i className={`ti ${note.type === "quran" ? "ti-book" : "ti-notebook"}`} style={{ marginRight: 4 }}></i>
+                            {note.title}
+                          </span>
+                          {dateLabel && <span style={{ fontSize: 11, color: "var(--t3)" }}>{dateLabel}</span>}
+                        </div>
 
-                      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                        <button
-                          className="btn btn-outline"
-                          style={{ padding: "4px 8px", fontSize: 11, display: "flex", alignItems: "center", gap: 4, color: "var(--teal)", borderColor: "var(--teal)" }}
-                          onClick={() => setActiveExportCard(note)}
-                        >
-                          <i className="ti ti-share"></i> การ์ด
-                        </button>
-                        <button
-                          className="btn btn-outline"
-                          style={{ padding: "4px 8px", fontSize: 11, display: "flex", alignItems: "center", gap: 4, color: "var(--t2)", borderColor: "var(--br)" }}
-                          onClick={() => setEditingNote(note)}
-                        >
-                          <i className="ti ti-edit"></i> แก้ไข
-                        </button>
-                        <button
-                          className="btn btn-outline"
-                          style={{ padding: "4px 8px", fontSize: 11, display: "flex", alignItems: "center", gap: 4, color: "#e05555", borderColor: "rgba(224,85,85,0.4)" }}
-                          onClick={() => handleDeleteNote(note)}
-                        >
-                          <i className="ti ti-trash"></i> ลบ
-                        </button>
+                        <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
+                          <button
+                            type="button"
+                            className="btn btn-outline"
+                            title={isPinned ? "นำออกจากรายการโปรด" : "ปักหมุดเป็นรายการโปรด"}
+                            style={{ padding: "4px 8px", fontSize: 11, color: isPinned ? "#f59e0b" : "var(--t3)", borderColor: isPinned ? "#f59e0b" : "var(--br)" }}
+                            onClick={() => togglePin(note.id)}
+                          >
+                            <i className={`ti ${isPinned ? "ti-star-filled" : "ti-star"}`}></i>
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-outline"
+                            title="คัดลอกข้อคิด"
+                            style={{ padding: "4px 8px", fontSize: 11, color: "var(--t2)", borderColor: "var(--br)" }}
+                            onClick={() => copyReflection(note)}
+                          >
+                            <i className="ti ti-copy"></i>
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-outline"
+                            style={{ padding: "4px 8px", fontSize: 11, display: "flex", alignItems: "center", gap: 4, color: "var(--teal)", borderColor: "var(--teal)" }}
+                            onClick={() => setActiveExportCard(note)}
+                          >
+                            <i className="ti ti-share"></i> การ์ด
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-outline"
+                            style={{ padding: "4px 8px", fontSize: 11, display: "flex", alignItems: "center", gap: 4, color: "var(--t2)", borderColor: "var(--br)" }}
+                            onClick={() => setEditingNote(note)}
+                          >
+                            <i className="ti ti-edit"></i> แก้ไข
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-outline"
+                            style={{ padding: "4px 8px", fontSize: 11, display: "flex", alignItems: "center", gap: 4, color: "#e05555", borderColor: "rgba(224,85,85,0.4)" }}
+                            onClick={() => handleDeleteNote(note)}
+                          >
+                            <i className="ti ti-trash"></i>
+                          </button>
+                        </div>
                       </div>
-                    </div>
 
-                    <div style={{ background: "var(--card)", borderLeft: "3.5px solid var(--teal)", padding: "10px 14px", borderRadius: "0 8px 8px 0" }}>
-                      <p style={{ fontSize: 13, color: "var(--text)", margin: 0, whiteSpace: "pre-wrap", lineHeight: 1.5 }}>
-                        {note.notes}
-                      </p>
-                    </div>
-
-                    {note.type === "quran" && note.translation && (
-                      <div style={{ marginTop: 10, fontSize: 11, color: "var(--t3)", fontStyle: "italic", borderTop: "0.5px dashed var(--br2)", paddingTop: 8 }}>
-                        คำแปลอายะฮ์: {note.translation}
+                      <div style={{ background: "var(--card)", borderLeft: "3.5px solid var(--teal)", padding: "12px 14px", borderRadius: "0 10px 10px 0" }}>
+                        <p style={{ fontSize: 13.5, color: "var(--text)", margin: 0, whiteSpace: "pre-wrap", lineHeight: 1.7 }}>
+                          {note.notes}
+                        </p>
                       </div>
-                    )}
-                  </div>
-                ))}
+
+                      {note.type === "quran" && (note.arabicText || note.translation) && (
+                        <div style={{ marginTop: 10, paddingTop: 10, borderTop: "0.5px dashed var(--br2)" }}>
+                          {note.arabicText && (
+                            <div style={{ fontSize: 17, direction: "rtl", textAlign: "right", color: "var(--text)", fontFamily: '"Amiri", serif', lineHeight: 1.8, marginBottom: 4 }}>
+                              {note.arabicText}
+                            </div>
+                          )}
+                          {note.translation && (
+                            <div style={{ fontSize: 11.5, color: "var(--t3)", fontStyle: "italic", lineHeight: 1.55 }}>
+                              คำแปลอายะฮ์: {note.translation}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
               </div>
             )}
           </>

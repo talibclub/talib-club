@@ -24,6 +24,7 @@ import QuranHeader from "./quran/components/QuranHeader.jsx"
 import QuranSidebar from "./quran/components/QuranSidebar.jsx"
 import VerseList from "./quran/components/VerseList.jsx"
 import MushafView from "./quran/components/MushafView.jsx"
+import SurahMindmap from "./quran/components/SurahMindmap.jsx"
 import AyahMenuModal from "./quran/components/AyahMenuModal.jsx"
 import BookmarkModal from "./quran/components/BookmarkModal.jsx"
 import SEOHead, { BASE_URL } from "../components/SEOHead.jsx"
@@ -48,6 +49,7 @@ export default function Quran({ initialSura, initialAyah, authState }) {
   })
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false)
   const [showMobileSettings, setShowMobileSettings] = useState(false)
+  const [focusReading, setFocusReading] = useState(false)
   const [benefitsExpanded, setBenefitsExpanded] = useState(false)
   const [showObjective, setShowObjective] = useState(false)
   const [scrollPercent, setScrollPercent] = useState(0)
@@ -858,16 +860,18 @@ export default function Quran({ initialSura, initialAyah, authState }) {
         canonical={`${BASE_URL}/quran?sura=${selectedSura}`}
       />
 
-      {/* HEADER TITLE */}
-      <div style={{ marginBottom: 28 }}>
-        <h1 style={{ marginBottom: 8 }}>พระมหาคัมภีร์อัลกุรอาน</h1>
-        <p style={{ color: "var(--t2)" }}>
-          ระบบอ่านอัลกุรอานภาษาไทย พร้อมคำแปลความหมายต่ออายะฮ์ และบทอธิบายความหมายย่อ (ตัฟซีรย่อ)
-        </p>
-      </div>
+      {/* HEADER TITLE (hidden in Focus Mode) */}
+      {!focusReading && (
+        <div style={{ marginBottom: 24 }}>
+          <h1 style={{ marginBottom: 6 }}>พระมหาคัมภีร์อัลกุรอาน</h1>
+          <p style={{ color: "var(--t2)" }}>
+            ระบบอ่านอัลกุรอานภาษาไทย พร้อมคำแปลความหมายต่ออายะฮ์ แผนภาพโครงสร้าง และเสียงอ่าน
+          </p>
+        </div>
+      )}
 
-      {/* LAST READ BANNER */}
-      {lastRead && (
+      {/* LAST READ BANNER (hidden in Focus Mode) */}
+      {!focusReading && lastRead && (
         <div className="card" style={{
           padding: "12px 18px",
           marginBottom: 20,
@@ -901,7 +905,8 @@ export default function Quran({ initialSura, initialAyah, authState }) {
       )}
 
       {/* CONTENT LAYOUT */}
-      <div style={{ display: "flex", gap: sidebarCollapsed && !isMobile ? 0 : 24, flexDirection: isMobile ? "column" : "row", position: "relative" }}>
+      <div style={{ display: "flex", gap: (sidebarCollapsed || focusReading) && !isMobile ? 0 : 24, flexDirection: isMobile ? "column" : "row", position: "relative" }}>
+        {!focusReading && (
         <QuranSidebar 
           isMobile={isMobile}
           sidebarCollapsed={sidebarCollapsed}
@@ -937,9 +942,105 @@ export default function Quran({ initialSura, initialAyah, authState }) {
           showMobileSettings={showMobileSettings}
           setShowMobileSettings={setShowMobileSettings}
         />
+        )}
         {/* MAIN PANEL */}
         <div style={{ flex: 1, minWidth: 0 }}>
 
+          {focusReading ? (
+            <div style={{
+              display: "flex",
+              flexDirection: isMobile ? "column" : "row",
+              alignItems: isMobile ? "stretch" : "center",
+              justifyContent: "space-between",
+              gap: 10,
+              padding: isMobile ? "12px 14px" : "10px 16px",
+              marginBottom: 14,
+              borderRadius: 14,
+              background: "var(--card)",
+              border: "0.5px solid var(--br)",
+              maxWidth: 820,
+              marginInline: "auto"
+            }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    disabled={selectedSura <= 1}
+                    onClick={() => {
+                      setSelectedPage(null)
+                      setTargetScrollAyah(null)
+                      setSelectedSura(s => Math.max(1, s - 1))
+                      window.scrollTo({ top: 0, behavior: "smooth" })
+                    }}
+                    style={{ width: 30, height: 30, padding: 0, justifyContent: "center", borderRadius: 99, flexShrink: 0 }}
+                    title="ซูเราะฮ์ก่อนหน้า"
+                    aria-label="ซูเราะฮ์ก่อนหน้า"
+                  >
+                    <i className="ti ti-chevron-left" />
+                  </button>
+                  <span style={{ fontSize: 14, fontWeight: 600, color: "var(--text)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                    {currentSuraInfo.number}. {currentSuraInfo.englishName}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    disabled={selectedSura >= 114}
+                    onClick={() => {
+                      setSelectedPage(null)
+                      setTargetScrollAyah(null)
+                      setSelectedSura(s => Math.min(114, s + 1))
+                      window.scrollTo({ top: 0, behavior: "smooth" })
+                    }}
+                    style={{ width: 30, height: 30, padding: 0, justifyContent: "center", borderRadius: 99, flexShrink: 0 }}
+                    title="ซูเราะฮ์ถัดไป"
+                    aria-label="ซูเราะฮ์ถัดไป"
+                  >
+                    <i className="ti ti-chevron-right" />
+                  </button>
+                </div>
+                <span style={{ fontFamily: "'Amiri', serif", fontSize: 22, color: "var(--teal)", whiteSpace: "nowrap", lineHeight: 1.3 }}>
+                  {currentSuraInfo.name}
+                </span>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(3, minmax(0, 1fr))" : "auto auto auto", gap: 6, flexShrink: 0 }}>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  style={{ padding: "6px 10px", fontSize: 11.5, justifyContent: "center", whiteSpace: "nowrap" }}
+                  onClick={() => {
+                    if (audioState === "playing") {
+                      pause()
+                    } else if (audioState === "paused") {
+                      resume()
+                    } else if (verses.length > 0) {
+                      play(verses[0].sura, verses[0].aya, currentSuraInfo.englishName, verses, true)
+                    }
+                  }}
+                >
+                  <i className={`ti ${audioState === "playing" ? "ti-player-pause" : "ti-player-play"}`} />
+                  {audioState === "playing" ? "หยุด" : "ฟังเสียง"}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  style={{ padding: "6px 10px", fontSize: 11.5, justifyContent: "center", whiteSpace: "nowrap" }}
+                  onClick={() => setMode(m => (m === "mindmap" ? "translation" : "mindmap"))}
+                >
+                  <i className={`ti ${mode === "mindmap" ? "ti-book-2" : "ti-sitemap"}`} />
+                  {mode === "mindmap" ? "อ่านอายะฮ์" : "แผนภาพ"}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-teal btn-sm"
+                  style={{ padding: "6px 10px", fontSize: 11.5, justifyContent: "center", whiteSpace: "nowrap" }}
+                  onClick={() => setFocusReading(false)}
+                >
+                  <i className="ti ti-arrows-minimize" /> ออกโฟกัส
+                </button>
+              </div>
+            </div>
+          ) : (
           <QuranHeader
             currentSuraInfo={currentSuraInfo}
             selectedPage={selectedPage}
@@ -971,7 +1072,9 @@ export default function Quran({ initialSura, initialAyah, authState }) {
             showTajweedLegend={showTajweedLegend}
             setShowTajweedLegend={setShowTajweedLegend}
             scrollToReadingArea={scrollToReadingArea}
+            onEnterFocus={() => setFocusReading(true)}
           />
+          )}
 
           {/* LOADING & ERROR STATES */}
           {loading && verses.length === 0 && (
@@ -990,10 +1093,33 @@ export default function Quran({ initialSura, initialAyah, authState }) {
             </div>
           )}
 
-          {/* READING AREA */}
-          {!error && (verses.length > 0 || (mode === "mushaf" && selectedPage)) && (
+          {/* MINDMAP DIAGRAM MODE */}
+          {mode === "mindmap" && (
             <div ref={readingAreaRef} className="card" style={{
               padding: isMobile ? "16px" : "24px 28px",
+              border: "0.5px solid var(--br)",
+              borderRadius: "16px",
+              boxShadow: isMobile ? "0 2px 8px rgba(0,0,0,0.05)" : "var(--shadow)",
+            }}>
+              <SurahMindmap
+                suraNumber={selectedSura}
+                verses={verses}
+                onJumpToAyah={(ayahNum) => {
+                  setSelectedPage(null)
+                  setMode("translation")
+                  setTargetScrollAyah(String(ayahNum))
+                  setTimeout(() => scrollToReadingArea(), 120)
+                }}
+              />
+            </div>
+          )}
+
+          {/* READING AREA */}
+          {mode !== "mindmap" && !error && (verses.length > 0 || (mode === "mushaf" && selectedPage)) && (
+            <div ref={readingAreaRef} className="card" style={{
+              padding: isMobile ? "14px 12px" : "28px 32px",
+              maxWidth: focusReading ? 820 : "none",
+              marginInline: focusReading ? "auto" : undefined,
               border: "0.5px solid var(--br)",
               borderRadius: "16px",
               boxShadow: isMobile ? "0 2px 8px rgba(0,0,0,0.05)" : "var(--shadow)",
@@ -1177,6 +1303,81 @@ export default function Quran({ initialSura, initialAyah, authState }) {
               </div>
             </div>
           )}
+
+          {/* PREV / NEXT SURAH NAVIGATION BAR */}
+          {!selectedPage && (() => {
+            const prevSura = selectedSura > 1 ? SURA_LIST.find(s => Number(s.number) === Number(selectedSura) - 1) : null
+            const nextSura = selectedSura < 114 ? SURA_LIST.find(s => Number(s.number) === Number(selectedSura) + 1) : null
+            const goSurah = (num) => {
+              setSelectedPage(null)
+              setTargetScrollAyah(null)
+              setSelectedSura(num)
+              window.scrollTo({ top: 0, behavior: "smooth" })
+            }
+            return (
+              <div style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                gap: 10,
+                marginTop: 16,
+                maxWidth: focusReading ? 820 : "none",
+                marginInline: focusReading ? "auto" : undefined,
+              }}>
+                <button
+                  type="button"
+                  className="card"
+                  disabled={!prevSura}
+                  onClick={() => prevSura && goSurah(prevSura.number)}
+                  style={{
+                    padding: "12px 14px",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 10,
+                    cursor: prevSura ? "pointer" : "not-allowed",
+                    opacity: prevSura ? 1 : 0.4,
+                    textAlign: "left",
+                    border: "0.5px solid var(--br)",
+                    background: "var(--card)",
+                  }}
+                >
+                  <i className="ti ti-chevron-left" style={{ fontSize: 18, color: "var(--teal)", flexShrink: 0 }} />
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 10.5, color: "var(--t3)" }}>ซูเราะฮ์ก่อนหน้า</div>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: "var(--text)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                      {prevSura ? `${prevSura.number}. ${prevSura.englishName}` : "เริ่มต้นอัลกุรอาน"}
+                    </div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  className="card"
+                  disabled={!nextSura}
+                  onClick={() => nextSura && goSurah(nextSura.number)}
+                  style={{
+                    padding: "12px 14px",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "flex-end",
+                    gap: 10,
+                    cursor: nextSura ? "pointer" : "not-allowed",
+                    opacity: nextSura ? 1 : 0.4,
+                    textAlign: "right",
+                    border: "0.5px solid var(--br)",
+                    background: "var(--card)",
+                  }}
+                >
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 10.5, color: "var(--t3)" }}>ซูเราะฮ์ถัดไป</div>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: "var(--text)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                      {nextSura ? `${nextSura.number}. ${nextSura.englishName}` : "จบอัลกุรอาน"}
+                    </div>
+                  </div>
+                  <i className="ti ti-chevron-right" style={{ fontSize: 18, color: "var(--teal)", flexShrink: 0 }} />
+                </button>
+              </div>
+            )
+          })()}
 
           {/* VERSE BENEFITS (فوائد الآيات) */}
           {!loading && !error && verses.length > 0 && (() => {

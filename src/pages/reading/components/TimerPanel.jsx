@@ -1,4 +1,12 @@
-import React from "react"
+import React, { useRef } from "react"
+
+const REFLECTION_TOOLS = [
+  { label: "รายการ", icon: "ti-list", prefix: "• " },
+  { label: "ตัวเลข", icon: "ti-list-numbers", prefix: "1. " },
+  { label: "อ้างอิง", icon: "ti-quote", prefix: "> " },
+  { label: "สำคัญ", icon: "ti-star", prefix: "★ " },
+  { label: "หัวข้อ", icon: "ti-heading", prefix: "## " },
+]
 
 export default function TimerPanel({
   seconds,
@@ -24,6 +32,89 @@ export default function TimerPanel({
   const maxPage = Number(totalPages) > 0 ? Number(totalPages) : null
   const overEnd = maxPage && Number(endPage) > maxPage
   const overStart = maxPage && Number(startPage) > maxPage
+  const textareaRef = useRef(null)
+
+  const insertPrefix = (prefix) => {
+    const el = textareaRef.current
+    const val = reflection || ""
+    if (!el) {
+      setReflection(val ? `${val}\n${prefix}` : prefix)
+      return
+    }
+    const start = el.selectionStart ?? val.length
+    const end = el.selectionEnd ?? val.length
+    const lineStart = val.lastIndexOf("\n", start - 1) + 1
+    const before = val.slice(0, lineStart)
+    const selectedLine = val.slice(lineStart, end)
+    const after = val.slice(end)
+    const lines = selectedLine.split("\n")
+    const formatted = lines.map((line, idx) => {
+      if (prefix === "1. ") return `${idx + 1}. ${line.replace(/^\d+\.\s+/, "")}`
+      return line.startsWith(prefix) ? line : `${prefix}${line}`
+    }).join("\n")
+    const next = before + formatted + after
+    setReflection(next)
+    requestAnimationFrame(() => {
+      el.focus()
+      const pos = (before + formatted).length
+      el.setSelectionRange(pos, pos)
+    })
+  }
+
+  const applyTemplate = () => {
+    const tpl = "📌 ประเด็นสำคัญ:\n• \n\n💡 สิ่งที่จะนำไปปฏิบัติ:\n• "
+    const next = reflection.trim() ? `${reflection.trim()}\n\n${tpl}` : tpl
+    setReflection(next)
+    requestAnimationFrame(() => {
+      const el = textareaRef.current
+      if (el) {
+        el.focus()
+        const idx = next.indexOf("• ") + 2
+        el.setSelectionRange(idx, idx)
+      }
+    })
+  }
+
+  const handleReflectionKeyDown = (e) => {
+    if (e.key !== "Enter" || e.shiftKey) return
+    const el = e.currentTarget
+    const val = reflection || ""
+    const pos = el.selectionStart ?? val.length
+    const lineStart = val.lastIndexOf("\n", pos - 1) + 1
+    const currentLine = val.slice(lineStart, pos)
+
+    const bulletMatch = currentLine.match(/^(\s*(?:•|-|★|>)\s+)(.*)$/)
+    const numMatch = currentLine.match(/^(\s*)(\d+)\.\s+(.*)$/)
+
+    if (bulletMatch) {
+      e.preventDefault()
+      const [, prefix, content] = bulletMatch
+      if (!content.trim()) {
+        // Empty bullet line -> exit list
+        const next = val.slice(0, lineStart) + val.slice(pos)
+        setReflection(next)
+        requestAnimationFrame(() => el.setSelectionRange(lineStart, lineStart))
+      } else {
+        const insert = `\n${prefix}`
+        const next = val.slice(0, pos) + insert + val.slice(pos)
+        setReflection(next)
+        requestAnimationFrame(() => el.setSelectionRange(pos + insert.length, pos + insert.length))
+      }
+    } else if (numMatch) {
+      e.preventDefault()
+      const [, indent, numStr, content] = numMatch
+      if (!content.trim()) {
+        const next = val.slice(0, lineStart) + val.slice(pos)
+        setReflection(next)
+        requestAnimationFrame(() => el.setSelectionRange(lineStart, lineStart))
+      } else {
+        const insert = `\n${indent}${Number(numStr) + 1}. `
+        const next = val.slice(0, pos) + insert + val.slice(pos)
+        setReflection(next)
+        requestAnimationFrame(() => el.setSelectionRange(pos + insert.length, pos + insert.length))
+      }
+    }
+  }
   return (
     <div className="card reader-form-card" style={{ padding: 20, display: "flex", flexDirection: "column", gap: 14, overflowY: "auto", height: "100%" }}>
       <h3 style={{ fontSize: 14, borderBottom: "1.5px solid var(--br2)", paddingBottom: 8, display: "flex", alignItems: "center", gap: 6 }}>
@@ -116,19 +207,76 @@ export default function TimerPanel({
         </div>
       )}
 
-      <label style={{ display: "grid", gap: 4 }}>
+      <label style={{ display: "grid", gap: 6 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <span style={{ fontSize: 11, color: "var(--t2)" }}>บันทึกข้อคิดที่ได้รับ (สั้นๆ) *</span>
-          <span style={{ fontSize: 10, color: reflection.length >= MIN_REFLECTION_CHARS ? "var(--teal)" : "#e05555" }}>
+          <span style={{ fontSize: 11.5, fontWeight: 500, color: "var(--t2)" }}>บันทึกข้อคิดที่ได้รับ *</span>
+          <span style={{ fontSize: 10.5, fontWeight: 600, color: reflection.length >= MIN_REFLECTION_CHARS ? "var(--teal)" : "#e05555" }}>
             {reflection.length}/{MIN_REFLECTION_CHARS} อักษร
           </span>
         </div>
+        <div style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 4,
+          flexWrap: "wrap",
+          padding: "5px 6px",
+          borderRadius: "10px 10px 0 0",
+          border: "0.5px solid var(--br)",
+          borderBottom: "none",
+          background: "var(--bg2)",
+        }}>
+          {REFLECTION_TOOLS.map(tool => (
+            <button
+              key={tool.label}
+              type="button"
+              onClick={() => insertPrefix(tool.prefix)}
+              title={tool.label}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 3,
+                padding: "4px 7px",
+                borderRadius: 6,
+                border: "none",
+                background: "var(--card)",
+                color: "var(--t2)",
+                fontSize: 11,
+                cursor: "pointer",
+              }}
+            >
+              <i className={`ti ${tool.icon}`} style={{ fontSize: 13 }} />
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={applyTemplate}
+            title="แทรกเทมเพลตข้อคิด"
+            style={{
+              marginLeft: "auto",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 4,
+              padding: "4px 8px",
+              borderRadius: 6,
+              border: "none",
+              background: "var(--teal-bg)",
+              color: "var(--teal)",
+              fontSize: 11,
+              fontWeight: 600,
+              cursor: "pointer",
+            }}
+          >
+            <i className="ti ti-sparkles" style={{ fontSize: 12 }} /> เทมเพลต
+          </button>
+        </div>
         <textarea
+          ref={textareaRef}
           value={reflection}
           onChange={e => setReflection(e.target.value)}
-          rows={5}
-          placeholder="วันนี้ได้ข้อคิดสะกิดใจเรื่องอะไรบ้างจากการอ่านหัวข้อนี้? พิมพ์ข้อเขียนสั้นๆ (อย่างน้อย 20 ตัวอักษรเพื่อรับสถิติยืนยัน)"
-          style={{ fontSize: 12, padding: 10, lineHeight: 1.5 }}
+          onKeyDown={handleReflectionKeyDown}
+          rows={6}
+          placeholder={"• พิมพ์ข้อคิดเป็นข้อๆ ได้เลย (กด Enter เพื่อขึ้นข้อถัดไปอัตโนมัติ)\n• อย่างน้อย 20 ตัวอักษรเพื่อรับสถิติยืนยัน"}
+          style={{ fontSize: 12.5, padding: 10, lineHeight: 1.65, marginTop: -6, borderRadius: "0 0 10px 10px" }}
         />
       </label>
 

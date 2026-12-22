@@ -59,6 +59,24 @@ service cloud.firestore {
     }
 
     // --- System Analytics Collections ---
+    match /announcements/{docId} {
+      allow read: if signedIn();
+      allow create, update, delete: if isStaff();
+    }
+
+    match /user_feedback/{docId} {
+      allow read, update, delete: if isStaff();
+      allow create: if request.resource.data.keys().hasOnly(["type", "title", "message", "pagePath", "uid", "displayName", "email", "status", "createdAt"])
+        && request.resource.data.type in ["feature", "bug", "ux", "other"]
+        && request.resource.data.status == "open"
+        && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 160
+        && request.resource.data.message is string && request.resource.data.message.size() >= 10 && request.resource.data.message.size() <= 2000
+        && request.resource.data.pagePath is string && request.resource.data.pagePath.size() <= 250
+        && request.resource.data.uid is string && request.resource.data.uid.size() <= 120
+        && request.resource.data.displayName is string && request.resource.data.displayName.size() <= 160
+        && request.resource.data.email is string && request.resource.data.email.size() <= 160;
+    }
+
     match /site_visits/{docId} {
       allow read: if isStaff();
       // Guests must still be countable (uid: "unknown"), so creation stays open

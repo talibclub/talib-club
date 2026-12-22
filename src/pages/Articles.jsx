@@ -9,8 +9,8 @@ import ArticleCard from "../components/ArticleCard.jsx"
 import SEOHead, { BASE_URL } from '../components/SEOHead.jsx'
 
 export default function Articles({ go, authState, ctx }) {
-  // Keep the public article list fresh so it reflects the current Firestore state.
-  const articlesQueryOptions = useMemo(() => ({ live: true }), [])
+  // Use cached snapshot reads instead of keeping a live listener open on the whole articles collection.
+  const articlesQueryOptions = useMemo(() => ({ live: false }), [])
   const { items: articles, loading, error, isUsingFallback } = useContentCollection("articles", ARTICLES, null, articlesQueryOptions)
   const { taxonomy } = useTaxonomySettings(DEFAULT_TAXONOMY)
 

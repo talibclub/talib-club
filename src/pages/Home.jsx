@@ -1,68 +1,66 @@
-import { useState, useEffect, useMemo } from "react"
+import { useState, useMemo } from "react"
 import { ARTICLES, BOOKS, MEDIA, SITE } from "../data/index.js"
-import SEOHead, { BASE_URL } from '../components/SEOHead.jsx'
+import { AUTHENTIC_DUAS, getDailyAuthenticDua } from "../data/duas.js"
+import SEOHead, { BASE_URL } from "../components/SEOHead.jsx"
 import { useContentCollection, useSiteSettings, useCollectionCount } from "../lib/contentStore.js"
-import ContentStatusBanner from "../components/ContentStatusBanner.jsx"
 import ImageWithFallback from "../components/ImageWithFallback.jsx"
 import ArticleCard from "../components/ArticleCard.jsx"
+import HomeReadingShortcuts from "../components/HomeReadingShortcuts.jsx"
+import { detailPath } from "../utils/slug.js"
+import { isPlainLeftClick } from "../utils/linkNavigation.js"
 
-const QURAN_DUAS = [
-  { sura: 1, aya: 6 },
-  { sura: 2, aya: 127 },
-  { sura: 2, aya: 128 },
-  { sura: 2, aya: 201 },
-  { sura: 2, aya: 250 },
-  { sura: 2, aya: 286 },
-  { sura: 3, aya: 8 },
-  { sura: 3, aya: 9 },
-  { sura: 3, aya: 16 },
-  { sura: 3, aya: 147 },
-  { sura: 3, aya: 191 },
-  { sura: 3, aya: 193 },
-  { sura: 3, aya: 194 },
-  { sura: 7, aya: 23 },
-  { sura: 7, aya: 47 },
-  { sura: 7, aya: 126 },
-  { sura: 10, aya: 85 },
-  { sura: 14, aya: 38 },
-  { sura: 14, aya: 40 },
-  { sura: 14, aya: 41 },
-  { sura: 18, aya: 10 },
-  { sura: 20, aya: 25 },
-  { sura: 20, aya: 114 },
-  { sura: 21, aya: 87 },
-  { sura: 23, aya: 109 },
-  { sura: 23, aya: 118 },
-  { sura: 25, aya: 65 },
-  { sura: 25, aya: 74 },
-  { sura: 27, aya: 19 },
-  { sura: 28, aya: 24 },
-  { sura: 60, aya: 4 }
+const SEARCH_SHORTCUT_LABEL =
+  typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.userAgent || "")
+    ? "⌘K"
+    : "Ctrl+K"
+
+const FEATURE_TILES = [
+  {
+    id: "quran",
+    title: "อัลกุรอาน",
+    desc: "อ่านพร้อมคำแปลไทย ฟังเสียง ตัฟซีร และคั่นอายะฮ์",
+    icon: "ti-book-2",
+    badge: "อ่าน & ฟัง",
+  },
+  {
+    id: "reader",
+    title: "ห้องอ่าน & สมุดโน้ต",
+    desc: "ชั้นหนังสือ PDF ส่วนตัว พร้อม Pro Notebook และระบบ Streak",
+    icon: "ti-notebook",
+    badge: "Study Room",
+  },
+  {
+    id: "books",
+    title: "แจกหนังสือฟรี",
+    desc: "ลงทะเบียนรับหนังสือและตำราวิชาการจากโครงการของคลับ",
+    icon: "ti-gift",
+    badge: "แคมเปญ",
+  },
+  {
+    id: "openhouse",
+    title: "แหล่งเรียนรู้",
+    desc: "แผนที่และข้อมูลสถาบันการศึกษาอิสลามทั่วประเทศ",
+    icon: "ti-map",
+    badge: "Open House",
+  },
 ]
 
-const SURAH_NAMES = {
-  1: "อัล-ฟาติฮะฮ์",
-  2: "อัล-บะเกาะเราะฮ์",
-  3: "อาลิ อิมรอน",
-  7: "อัล-อะอ์รอฟ",
-  10: "ยูนุส",
-  14: "อิบรอฮีม",
-  18: "อัล-กะฮ์ฟ",
-  20: "ฏอฮา",
-  21: "อัล-อันบิยาอ์",
-  23: "อัล-มุอ์มินูน",
-  25: "อัล-ฟุรกอน",
-  27: "อัน-นัมลฺ",
-  28: "อัล-เกาะศ็อศ",
-  60: "อัล-มุมตะหะนะฮ์"
+function getCreatedMs(item) {
+  if (!item) return 0
+  const val = item.createdAt || item.date
+  if (!val) return 0
+  if (typeof val === "number") return val
+  if (typeof val?.toMillis === "function") return val.toMillis()
+  if (typeof val?.seconds === "number") return val.seconds * 1000
+  const parsed = Date.parse(String(val))
+  return Number.isNaN(parsed) ? 0 : parsed
 }
 
-export default function Home({ go }) {
-  // Articles should reflect the current Firestore state immediately.
-  const articleQueryOptions = useMemo(() => ({ live: true, limit: 6, orderByField: "date", orderDirection: "desc" }), [])
+export default function Home({ go, authState, readingSessions = [], onOpenSearch }) {
+  const articleQueryOptions = useMemo(() => ({ live: false, limit: 8, orderByField: "date", orderDirection: "desc" }), [])
   const bookQueryOptions = useMemo(() => ({ live: false }), [])
   const mediaQueryOptions = useMemo(() => ({ live: false }), [])
-  
+
   const { items: articles, loading: loadingArticles } = useContentCollection("articles", ARTICLES, null, articleQueryOptions)
   const { items: books, loading: loadingBooks } = useContentCollection("books", BOOKS, null, bookQueryOptions)
   const { items: media, loading: loadingMedia } = useContentCollection("media", MEDIA, null, mediaQueryOptions)
@@ -71,90 +69,54 @@ export default function Home({ go }) {
   const { count: bookCount } = useCollectionCount("books")
   const { count: mediaCount } = useCollectionCount("media")
   const { site } = useSiteSettings(SITE)
-  const recent     = (articles || []).slice(0, 3)
-  const newBooks   = (books || []).slice(0, 4)
-  const recentMedia= (media || []).slice(0, 3)
 
-  const [dailyDua, setDailyDua] = useState(null)
+  const recentArticles = useMemo(() => (articles || []).filter(a => !a.deleted).slice(0, 4), [articles])
+  const featuredArticle = recentArticles[0] || null
+  const secondaryArticles = recentArticles.slice(1, 4)
 
-  useEffect(() => {
-    if (!site) return
-    let isMounted = true
-
-    const todayStr = new Date().toDateString()
-    const cached = localStorage.getItem("talib_club_daily_dua")
-    if (cached) {
-      try {
-        const parsed = JSON.parse(cached)
-        if (parsed.dateString === todayStr) {
-          setDailyDua({
-            ar: parsed.ar,
-            th: parsed.th,
-            ref: parsed.ref
-          })
-          return
-        }
-      } catch (e) {
-        console.error("Error parsing cached dua:", e)
-      }
+  const newBooks = useMemo(() => {
+    const normalizeYr = (yr) => {
+      let y = Number(yr) || 0
+      if (y > 2400) y -= 543
+      return y
     }
-
-    const today = new Date().getDate()
-    const index = (today - 1) % QURAN_DUAS.length
-    const dua = QURAN_DUAS[index]
-
-    fetch(`https://quranenc.com/api/v1/translation/aya/thai_rwwad/${dua.sura}/${dua.aya}`)
-      .then(res => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        return res.json()
+    return [...(books || [])]
+      .filter(b => !b.deleted)
+      .sort((a, b) => {
+        const tDiff = getCreatedMs(b) - getCreatedMs(a)
+        if (tDiff !== 0) return tDiff
+        const yDiff = normalizeYr(b.year) - normalizeYr(a.year)
+        if (yDiff !== 0) return yDiff
+        return (Number(b.issueNumber) || 0) - (Number(a.issueNumber) || 0)
       })
-      .then(data => {
-        if (!isMounted) return
-        if (data && data.result) {
-          const fetchedDua = {
-            dateString: todayStr,
-            ar: data.result.arabic_text,
-            th: data.result.translation,
-            ref: `${SURAH_NAMES[dua.sura] || `ซูเราะฮ์ที่ ${dua.sura}`} ${dua.sura}:${dua.aya}`
-          }
-          localStorage.setItem("talib_club_daily_dua", JSON.stringify(fetchedDua))
-          setDailyDua({
-            ar: fetchedDua.ar,
-            th: fetchedDua.th,
-            ref: fetchedDua.ref
-          })
-        } else {
-          setDailyDua({
-            ar: site.ayah?.ar,
-            th: site.ayah?.th,
-            ref: site.ayah?.ref
-          })
-        }
-      })
-      .catch(err => {
-        if (!isMounted) return
-        console.error("Failed to fetch daily dua:", err)
-        setDailyDua({
-          ar: site.ayah?.ar,
-          th: site.ayah?.th,
-          ref: site.ayah?.ref
-        })
-      })
-      
-    return () => { isMounted = false }
-  }, [site])
+      .slice(0, 4)
+  }, [books])
 
-  const displayDua = dailyDua || {
-    ar: site?.ayah?.ar || "",
-    th: site?.ayah?.th || "",
-    ref: site?.ayah?.ref || ""
+  const recentMedia = useMemo(() => {
+    return [...(media || [])]
+      .filter(m => !m.deleted)
+      .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || getCreatedMs(b) - getCreatedMs(a))
+      .slice(0, 4)
+  }, [media])
+
+  const [duaIndex, setDuaIndex] = useState(() => {
+    const daily = getDailyAuthenticDua()
+    const idx = AUTHENTIC_DUAS.findIndex(d => d.id === daily.id)
+    return idx >= 0 ? idx : 0
+  })
+
+  const displayDua = AUTHENTIC_DUAS[duaIndex] || AUTHENTIC_DUAS[0]
+
+  const nextDua = () => {
+    setDuaIndex(prev => (prev + 1) % AUTHENTIC_DUAS.length)
   }
-
 
   if (!site) return null
 
+  const uid = authState?.user?.uid
+
   return (
-    <div>
+    <div className="home-page">
       <SEOHead
         title="Talib Club | แหล่งศึกษาอิสลามแนวทางสะลัฟ"
         description="คลังความรู้อิสลามวิชาการ สำหรับมุสลิมและผู้สนใจทุกท่าน รวมบทความ หนังสือ สื่อการเรียนรู้ และทำเนียบนักวิชาการ"
@@ -189,102 +151,231 @@ export default function Home({ go }) {
           }
         ]}
       />
+
       {/* HERO */}
-      <header style={{ padding: "40px 0 36px", borderBottom: ".5px solid var(--br2)", marginBottom: 32 }}>
-        <div className="badge badge-acc" style={{ marginBottom: 16 }}>
-          <span style={{ width:5, height:5, background:"var(--teal)", borderRadius:"50%", display:"inline-block" }}></span>
-          {site.location} · {site.tagline}
+      <header className="home-hero">
+        <div className="home-hero-main">
+          <div className="badge badge-acc" style={{ marginBottom: 16 }}>
+            <span style={{ width: 6, height: 6, background: "var(--teal)", borderRadius: "50%", display: "inline-block" }} />
+            {site.location} · {site.tagline}
+          </div>
+          <h1 className="home-hero-title">
+            ศึกษาอิสลาม<br />
+            <span style={{ color: "var(--teal)" }}>อย่างจริงจังและสบายตา</span>
+          </h1>
+          <p className="home-hero-desc">{site.desc}</p>
+
+          {onOpenSearch && (
+            <button
+              type="button"
+              className="home-search-trigger"
+              onClick={onOpenSearch}
+              aria-label="ค้นหาบทความ หนังสือ มีเดีย หรือนักวิชาการ"
+            >
+              <i className="ti ti-search" style={{ color: "var(--teal)", fontSize: 17 }} />
+              <span className="home-search-placeholder">ค้นหาบทความ หนังสือ มีเดีย หรือนักวิชาการ...</span>
+              <kbd className="home-search-kbd">{SEARCH_SHORTCUT_LABEL}</kbd>
+            </button>
+          )}
+
+          <div className="hero-actions">
+            <button className="btn btn-teal" onClick={() => go("articles")}>
+              <i className="ti ti-book" style={{ fontSize: 15 }} />เริ่มอ่านบทความ
+            </button>
+            <button className="btn btn-outline" onClick={() => go("library")}>
+              <i className="ti ti-books" style={{ fontSize: 15 }} />ห้องสมุด
+            </button>
+            <button className="btn btn-outline" onClick={() => go("quran")}>
+              <i className="ti ti-book-2" style={{ fontSize: 15 }} />อัลกุรอาน
+            </button>
+          </div>
         </div>
-        <h1 style={{ marginBottom: 10 }}>
-          ศึกษาอิสลาม<br/>
-          <span style={{ color:"var(--teal)" }}>อย่างจริงจัง</span>
-        </h1>
-        <p style={{ maxWidth: 480, marginBottom: 24 }}>{site.desc}</p>
-        <div className="hero-actions" style={{ display:"flex", gap:10, flexWrap:"wrap" }}>
-          <button className="btn btn-main" onClick={() => go("articles")}>
-            <i className="ti ti-book" style={{ marginRight:6, fontSize:13 }}></i>เริ่มอ่าน
-          </button>
-          <button className="btn btn-outline" onClick={() => go("library")}>
-            <i className="ti ti-download" style={{ marginRight:6, fontSize:13 }}></i>ห้องสมุด
-          </button>
-          <button className="btn btn-outline" onClick={() => go("media")}>
-            <i className="ti ti-player-play" style={{ marginRight:6, fontSize:13 }}></i>คลังคลิป
-          </button>
-        </div>
+
+        {/* DAILY AUTHENTIC PROPHETIC DUA CARD */}
+        <aside className="home-dua-card" aria-label="บทดุอาอ์ศอเฮียะฮ์ประจำวัน">
+          <div className="home-dua-header">
+            <span className="home-dua-label">
+              <i className="ti ti-sparkles" style={{ color: "var(--teal)", fontSize: 15 }} />
+              ดุอาอ์ศอเฮียะฮ์ประจำวัน
+            </span>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+              <button
+                type="button"
+                onClick={nextDua}
+                title="เปลี่ยนบทดุอาอ์"
+                style={{ background: "var(--bg2)", border: "none", borderRadius: 99, padding: "4px 10px", fontSize: 11, color: "var(--t2)", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 4 }}
+              >
+                <i className="ti ti-refresh" style={{ fontSize: 12 }} /> เปลี่ยนบท
+              </button>
+              <button
+                type="button"
+                className="sec-link"
+                onClick={() => go("duas")}
+              >
+                คลังดุอาอ์ →
+              </button>
+            </div>
+          </div>
+          <div style={{ fontSize: 12.5, fontWeight: 600, color: "var(--teal)" }}>{displayDua.title}</div>
+          <div className="ayah-ar home-dua-ar">{displayDua.ar}</div>
+          <p className="home-dua-th">{displayDua.th}</p>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 6 }}>
+            <div className="home-dua-ref">{displayDua.source} · {displayDua.grade}</div>
+            {displayDua.shamelaUrl && (
+              <a
+                href={displayDua.shamelaUrl}
+                target="_blank"
+                rel="noreferrer"
+                style={{ fontSize: 11, color: "var(--teal)", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 3 }}
+              >
+                Shamela <i className="ti ti-external-link" style={{ fontSize: 12 }} />
+              </a>
+            )}
+          </div>
+        </aside>
       </header>
 
-      {/* AYAH */}
-      <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 12 }}>
-        <i className="ti ti-bookmark" style={{ color: "var(--teal)", fontSize: 15 }}></i>
-        <span style={{ fontSize: 13, fontWeight: 500, color: "var(--text)" }}>อายะฮ์และบทดุอาอ์ประจำวัน</span>
-      </div>
-      <div className="ayah-block" style={{
-        background:"var(--acc2)", border:".5px solid var(--acc-br)", borderRadius:14,
-        padding:"18px 22px", marginBottom:32, display:"flex", gap:14, alignItems:"center"
-      }}>
-        <div style={{ width:3, minHeight:44, background:"var(--acc)", borderRadius:2, opacity:.4, flexShrink:0 }}></div>
-        <div style={{ flex:1, minWidth:0 }}>
-          <div className="ayah-ar" style={{
-            fontSize:18, color:"var(--text)", direction:"rtl", textAlign:"right",
-            lineHeight:1.7, marginBottom:6, fontFamily:"serif"
-          }}>{displayDua.ar}</div>
-          <div style={{ fontSize:12, color:"var(--t2)", fontWeight:300, lineHeight:1.5 }}>
-            {displayDua.th} — {displayDua.ref}
-          </div>
-        </div>
-      </div>
+      {/* MEMBER READING SHORTCUTS */}
+      {uid && (
+        <HomeReadingShortcuts uid={uid} go={go} readingSessions={readingSessions} />
+      )}
 
-      {/* STATS */}
-      <div className="grid4" style={{ marginBottom:32 }}>
+      {/* STATS STRIP */}
+      <section className="home-stats-grid" aria-label="สถิติคลังความรู้">
         {[
-          { n: scholarCount, l: "ทำเนียบบุคคล", icon: "ti-address-book", target: "scholars" },
-          { n: articleCount, l: "บทความ", icon: "ti-file-text", target: "articles" },
-          { n: bookCount, l: "หนังสือ/วารสาร", icon: "ti-books", target: "library" },
-          { n: mediaCount, l: "มีเดีย", icon: "ti-player-play", target: "media" },
+          { n: articleCount, l: "บทความวิชาการ", icon: "ti-file-text", target: "articles" },
+          { n: bookCount, l: "หนังสือ & วารสาร", icon: "ti-books", target: "library" },
+          { n: mediaCount, l: "คลังมีเดีย", icon: "ti-player-play", target: "media" },
+          { n: scholarCount, l: "ทำเนียบบุคคล", icon: "ti-users", target: "scholars" },
         ].map((s, i) => (
-          <div key={i} className="card" onClick={() => go(s.target)} style={{ padding:"16px", textAlign:"center", cursor:"pointer" }}>
-            <i className={`ti ${s.icon}`} style={{ fontSize:20, color:"var(--teal)", display:"block", marginBottom:6 }}></i>
-            <div style={{ fontSize:20, fontWeight:600, color:"var(--text)", lineHeight:1 }}>{s.n}</div>
-            <div style={{ fontSize:11, color:"var(--t3)", fontWeight:300, marginTop:4 }}>{s.l}</div>
-          </div>
+          <button
+            key={i}
+            type="button"
+            className="card home-stat-card"
+            onClick={() => go(s.target)}
+          >
+            <span className="home-stat-icon">
+              <i className={`ti ${s.icon}`} />
+            </span>
+            <div className="home-stat-body">
+              <div className="home-stat-num">{s.n}</div>
+              <div className="home-stat-label">{s.l}</div>
+            </div>
+          </button>
         ))}
-      </div>
+      </section>
 
-      {/* RECENT ARTICLES */}
-      <div style={{ marginBottom:32 }}>
+      {/* FEATURED + RECENT ARTICLES */}
+      <section className="home-section">
         <div className="sec-hd">
-          <span className="sec-title">บทความล่าสุด</span>
-          <button className="sec-link" onClick={() => go("articles")}>ดูทั้งหมด →</button>
+          <div>
+            <span className="sec-title">บทความล่าสุด</span>
+          </div>
+          <button className="sec-link" onClick={() => go("articles")}>ดูบทความทั้งหมด →</button>
         </div>
+
         {loadingArticles ? (
           <div className="grid-art">
             {[1, 2, 3].map(i => (
               <div key={i} className="card" style={{ padding: 16, height: 280, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
-                <div className="skeleton-shimmer" style={{ width: "100%", height: 140, borderRadius: 8 }}></div>
+                <div className="skeleton-shimmer" style={{ width: "100%", height: 140, borderRadius: 8 }} />
                 <div style={{ flex: 1, marginTop: 12, display: "flex", flexDirection: "column", gap: 8 }}>
-                  <div className="skeleton-shimmer" style={{ height: 14, width: "40%", borderRadius: 4 }}></div>
-                  <div className="skeleton-shimmer" style={{ height: 18, width: "90%", borderRadius: 4 }}></div>
-                  <div className="skeleton-shimmer" style={{ height: 14, width: "70%", borderRadius: 4 }}></div>
+                  <div className="skeleton-shimmer" style={{ height: 14, width: "40%", borderRadius: 4 }} />
+                  <div className="skeleton-shimmer" style={{ height: 18, width: "90%", borderRadius: 4 }} />
+                  <div className="skeleton-shimmer" style={{ height: 14, width: "70%", borderRadius: 4 }} />
                 </div>
               </div>
             ))}
           </div>
         ) : (
-          <div className="grid-art">
-            {recent.map(a => (
-              <ArticleCard 
-                key={a.id} 
-                article={a} 
-                onClick={(art) => go("article", art)} 
-                coverHeight={140} 
-              />
-            ))}
-          </div>
+          <>
+            {featuredArticle && (
+              <a
+                href={detailPath("article", featuredArticle.id, featuredArticle.title)}
+                className="card home-featured-card"
+                onClick={(e) => {
+                  if (!isPlainLeftClick(e)) return
+                  e.preventDefault()
+                  go("article", featuredArticle)
+                }}
+              >
+                <div className="home-featured-media">
+                  {featuredArticle.coverUrl ? (
+                    <ImageWithFallback
+                      src={featuredArticle.coverUrl}
+                      alt={featuredArticle.title}
+                      style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                    />
+                  ) : (
+                    <div className="home-featured-placeholder">
+                      <span>{featuredArticle.coverEmoji || "📖"}</span>
+                    </div>
+                  )}
+                </div>
+                <div className="home-featured-body">
+                  <div className="home-featured-tags">
+                    <span className="badge badge-teal">บทความเด่นล่าสุด</span>
+                    {featuredArticle.category && <span className="tag tag-teal">{featuredArticle.category}</span>}
+                    {featuredArticle.type === "series" && featuredArticle.part && (
+                      <span className="tag tag-acc">ตอนที่ {featuredArticle.part}</span>
+                    )}
+                  </div>
+                  <h2 className="home-featured-title">{featuredArticle.title}</h2>
+                  {featuredArticle.excerpt && (
+                    <p className="home-featured-excerpt">{featuredArticle.excerpt}</p>
+                  )}
+                  <div className="home-featured-meta">
+                    <span>{featuredArticle.author || "Talib Club"}{featuredArticle.date ? ` · ${featuredArticle.date}` : ""}</span>
+                    <span className="home-featured-cta">อ่านบทความ →</span>
+                  </div>
+                </div>
+              </a>
+            )}
+
+            {secondaryArticles.length > 0 && (
+              <div className="grid-art" style={{ marginTop: 16 }}>
+                {secondaryArticles.map(a => (
+                  <ArticleCard
+                    key={a.id}
+                    article={a}
+                    onClick={(art) => go("article", art)}
+                    coverHeight={150}
+                  />
+                ))}
+              </div>
+            )}
+          </>
         )}
-      </div>
+      </section>
+
+      {/* PLATFORM FEATURES SHOWCASE */}
+      <section className="home-section">
+        <div className="sec-hd">
+          <span className="sec-title">เครื่องมือและพื้นที่การเรียนรู้</span>
+        </div>
+        <div className="home-features-grid">
+          {FEATURE_TILES.map(tile => (
+            <button
+              key={tile.id}
+              type="button"
+              className="card home-feature-tile"
+              onClick={() => go(tile.id)}
+            >
+              <div className="home-feature-top">
+                <span className="home-feature-icon">
+                  <i className={`ti ${tile.icon}`} />
+                </span>
+                <span className="home-feature-badge">{tile.badge}</span>
+              </div>
+              <div className="home-feature-title">{tile.title}</div>
+              <div className="home-feature-desc">{tile.desc}</div>
+            </button>
+          ))}
+        </div>
+      </section>
 
       {/* MEDIA + LIBRARY */}
-      <div className="grid2" style={{ marginBottom:32 }}>
+      <section className="grid2 home-section">
         {/* Media */}
         <div>
           <div className="sec-hd">
@@ -293,47 +384,52 @@ export default function Home({ go }) {
           </div>
           {loadingMedia ? (
             <div className="flex-col">
-              {[1, 2, 3].map(i => (
+              {[1, 2, 3, 4].map(i => (
                 <div key={i} className="card" style={{ padding: "12px 14px", display: "flex", alignItems: "center", gap: 10 }}>
-                  <div className="skeleton-shimmer" style={{ width: 32, height: 32, borderRadius: "50%", flexShrink: 0 }}></div>
+                  <div className="skeleton-shimmer" style={{ width: 36, height: 36, borderRadius: "50%", flexShrink: 0 }} />
                   <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 6 }}>
-                    <div className="skeleton-shimmer" style={{ height: 12, width: "70%", borderRadius: 4 }}></div>
-                    <div className="skeleton-shimmer" style={{ height: 10, width: "40%", borderRadius: 4 }}></div>
+                    <div className="skeleton-shimmer" style={{ height: 12, width: "70%", borderRadius: 4 }} />
+                    <div className="skeleton-shimmer" style={{ height: 10, width: "40%", borderRadius: 4 }} />
                   </div>
                 </div>
               ))}
             </div>
           ) : recentMedia.length === 0 ? (
-            <div className="card" style={{ padding:"20px 14px", textAlign:"center", color:"var(--t3)", fontSize:12 }}>
-              <i className="ti ti-player-play" style={{ fontSize:24, display:"block", marginBottom:8, opacity:.4 }}></i>
+            <div className="card" style={{ padding: "24px 16px", textAlign: "center", color: "var(--t3)", fontSize: 12 }}>
+              <i className="ti ti-player-play" style={{ fontSize: 24, display: "block", marginBottom: 8, opacity: 0.4 }} />
               <div>ยังไม่มีมีเดีย</div>
-              <button className="sec-link" style={{ marginTop:6, fontSize:11 }} onClick={() => go("media")}>ดูหน้ามีเดีย →</button>
+              <button className="sec-link" style={{ marginTop: 6, fontSize: 11 }} onClick={() => go("media")}>ดูหน้ามีเดีย →</button>
             </div>
           ) : (
             <div className="flex-col">
-              {recentMedia.slice(0, 3).map(m => (
-                <div key={m.id} className="card" style={{ padding:"11px 14px", display:"flex", alignItems:"center", gap:10, cursor:"pointer" }}
-                  onClick={() => go("media-detail", m)}>
-                  <div style={{
-                    width:32, height:32, borderRadius:"50%", background:"var(--acc2)",
-                    border:".5px solid var(--acc-br)", display:"flex", alignItems:"center",
-                    justifyContent:"center", flexShrink:0,
-                  }}>
-                    <i className={`ti ${
-                      m.type==="youtube" ? "ti-brand-youtube" :
-                      m.type==="spotify" ? "ti-brand-spotify" : "ti-video"
-                    }`} style={{ fontSize:14, color:
-                      m.type==="youtube" ? "#ff4444" :
-                      m.type==="spotify" ? "#1ed760" : "var(--teal)"
-                    }}></i>
+              {recentMedia.map(m => (
+                <div
+                  key={m.id}
+                  className="card home-list-card"
+                  onClick={() => go("media-detail", m)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go("media-detail", m) } }}
+                >
+                  <div className="home-list-icon-circle">
+                    <i
+                      className={`ti ${
+                        m.type === "youtube" ? "ti-brand-youtube" :
+                        m.type === "spotify" ? "ti-brand-spotify" : "ti-video"
+                      }`}
+                      style={{
+                        fontSize: 16,
+                        color: m.type === "youtube" ? "#ff4444" : m.type === "spotify" ? "#1ed760" : "var(--teal)"
+                      }}
+                    />
                   </div>
-                  <div style={{ flex:1, minWidth:0 }}>
-                    <div style={{ fontSize:12, fontWeight:500, color:"var(--text)",
-                      whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{m.title}</div>
-                    <div style={{ fontSize:10, color:"var(--t3)", fontWeight:300, marginTop:2 }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div className="home-list-title">{m.title}</div>
+                    <div className="home-list-sub">
                       {m.series || m.channel}{m.duration ? ` · ${m.duration}` : ""}
                     </div>
                   </div>
+                  <i className="ti ti-chevron-right home-list-chevron" />
                 </div>
               ))}
             </div>
@@ -343,17 +439,17 @@ export default function Home({ go }) {
         {/* Library */}
         <div>
           <div className="sec-hd">
-            <span className="sec-title">ห้องสมุด</span>
+            <span className="sec-title">ห้องสมุดล่าสุด</span>
             <button className="sec-link" onClick={() => go("library")}>ดูทั้งหมด →</button>
           </div>
           {loadingBooks ? (
             <div className="flex-col">
               {[1, 2, 3, 4].map(i => (
                 <div key={i} className="card" style={{ padding: "12px 14px", display: "flex", alignItems: "center", gap: 10 }}>
-                  <div className="skeleton-shimmer" style={{ width: 24, height: 24, borderRadius: 4, flexShrink: 0 }}></div>
+                  <div className="skeleton-shimmer" style={{ width: 36, height: 36, borderRadius: 8, flexShrink: 0 }} />
                   <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 6 }}>
-                    <div className="skeleton-shimmer" style={{ height: 12, width: "60%", borderRadius: 4 }}></div>
-                    <div className="skeleton-shimmer" style={{ height: 10, width: "30%", borderRadius: 4 }}></div>
+                    <div className="skeleton-shimmer" style={{ height: 12, width: "60%", borderRadius: 4 }} />
+                    <div className="skeleton-shimmer" style={{ height: 10, width: "30%", borderRadius: 4 }} />
                   </div>
                 </div>
               ))}
@@ -361,100 +457,51 @@ export default function Home({ go }) {
           ) : (
             <div className="flex-col">
               {newBooks.map(b => (
-                <div key={b.id} className="card" style={{
-                  padding:"11px 14px", display:"flex", alignItems:"center",
-                  justifyContent:"space-between", gap:10, cursor:"pointer"
-                }} onClick={() => go("library-detail", b)}>
-                  <div style={{ display:"flex", alignItems:"center", gap:10 }}>
-                    <i className={`ti ${b.type==="วารสาร" ? "ti-news" : b.type==="PDF" ? "ti-file-text" : "ti-book"}`}
-                      style={{ fontSize:16, color:"var(--teal)", flexShrink:0 }}></i>
-                    <div>
-                      <div style={{ fontSize:12, fontWeight:500, color:"var(--text)" }}>{b.title}</div>
-                      <div style={{ fontSize:10, color:"var(--t3)", fontWeight:300 }}>{b.type} · {b.year}</div>
+                <div
+                  key={b.id}
+                  className="card home-list-card"
+                  onClick={() => go("library-detail", b)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go("library-detail", b) } }}
+                >
+                  <div className="home-list-icon-square">
+                    <i
+                      className={`ti ${b.type === "วารสาร" ? "ti-news" : b.type === "PDF" ? "ti-file-text" : "ti-book"}`}
+                      style={{ fontSize: 17, color: "var(--teal)" }}
+                    />
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div className="home-list-title">{b.title}</div>
+                    <div className="home-list-sub">
+                      {[b.type, b.year, b.category].filter(Boolean).join(" · ")}
                     </div>
                   </div>
-                  {b.isNew && <span className="tag tag-new" style={{ flexShrink:0 }}>ใหม่</span>}
+                  {b.isNew && <span className="tag tag-new" style={{ flexShrink: 0 }}>ใหม่</span>}
+                  <i className="ti ti-chevron-right home-list-chevron" />
                 </div>
               ))}
             </div>
           )}
         </div>
-      </div>
+      </section>
 
       {/* DONATE */}
-      <div style={{
-        background:"var(--acc2)", border:".5px solid var(--acc-br)", borderRadius:14,
-        padding:"18px 20px", display:"flex", alignItems:"center",
-        justifyContent:"space-between", gap:16, flexWrap:"wrap"
-      }}>
+      <section className="home-donate-card">
         <div>
-          <div style={{ fontSize:14, fontWeight:500, color:"var(--text)", marginBottom:4 }}>
-            <i className="ti ti-heart" style={{ marginRight:6, color:"var(--teal)" }}></i>
+          <div className="home-donate-title">
+            <i className="ti ti-heart" style={{ color: "var(--teal)", fontSize: 18 }} />
             ร่วมสนับสนุน Talib Club
           </div>
-          <div style={{ fontSize:12, color:"var(--t2)", fontWeight:300 }}>
-            เงินบริจาคของท่านช่วยเผยแพร่ความรู้อิสลามในภาษาไทย
-          </div>
+          <p className="home-donate-desc">
+            เงินบริจาคของท่านช่วยผลิตบทความวิชาการ แปลตำรา และเผยแพร่ความรู้อิสลามในภาษาไทยอย่างต่อเนื่อง
+          </p>
         </div>
-     <button 
-  onClick={() => go('donate')} 
-  className="btn btn-teal"
->
-  ร่วมสมทบทุน
-</button>
-      </div>
-
-      {/* FOOTER */}
-      <Footer site={site} />
-    </div>
-  )
-}
-
-function Footer({ site }) {
-  const links = [
-    { key: "facebook", icon: "ti-brand-facebook" },
-    { key: "youtube", icon: "ti-brand-youtube" },
-    { key: "spotify", icon: "ti-brand-spotify" },
-    { key: "instagram", icon: "ti-brand-instagram" },
-    { key: "tiktok", icon: "ti-brand-tiktok" },
-  ].map(item => ({ ...item, url: site?.social?.[item.key] }))
-   .filter(item => item.url && /^https?:\/\//i.test(item.url))
-
-  return (
-    <footer style={{ padding: "32px 0 20px", marginTop: "40px", textAlign: "center", borderTop: ".5px solid var(--br2)" }}>
-      
-      {/* ส่วนคำขวัญ QURAN SUNNAH */}
-      <div style={{ fontSize: "14px", color: "var(--text)", fontWeight: 500, letterSpacing: "0.5px", marginBottom: "6px", textTransform: "uppercase" }}>
-        Quran, Sunnah <span style={{fontWeight: 300, fontSize: "13px"}}>and the understanding of Salaf</span>
-      </div>
-
-      {/* Copyright */}
-      <div style={{ fontSize: "12px", color: "var(--t3)", marginBottom: "20px", fontWeight: 300 }}>
-        All Rights Reserved for Talib Club {new Date().getFullYear()} ©
-      </div>
-
-      {/* กลุ่มปุ่มโซเชียล และ ปุ่มขึ้นบน (จัดให้อยู่ด้วยกัน) */}
-      <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-        {links.map(item => (
-          <a key={item.key} href={item.url} target="_blank" rel="noreferrer" aria-label={item.key} title={item.key}
-             style={{ width: "36px", height: "36px", backgroundColor: "var(--card)", border: ".5px solid var(--br)", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--t2)", textDecoration: "none", transition: "0.2s" }}
-             onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = "var(--teal)"; e.currentTarget.style.color = "#fff"; e.currentTarget.style.borderColor = "var(--teal)"; }}
-             onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = "var(--card)"; e.currentTarget.style.color = "var(--t2)"; e.currentTarget.style.borderColor = "var(--br)"; }}
-          >
-            <i className={`ti ${item.icon}`} style={{ fontSize: "16px" }}></i>
-          </a>
-        ))}
-
-        {/* ปุ่มลูกศรขึ้นบน (เอา absolute ออก แล้วเรียงต่อกันแทน) */}
-        <button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} aria-label="กลับขึ้นด้านบน" title="กลับขึ้นด้านบน" 
-                style={{ width: "36px", height: "36px", backgroundColor: "var(--teal-bg)", border: "1px solid rgba(15,110,86,0.1)", borderRadius: "50%", color: "var(--teal)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", transition: "0.2s", marginLeft: "10px" }}
-                onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = "var(--teal)"; e.currentTarget.style.color = "#fff"; }}
-                onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = "var(--teal-bg)"; e.currentTarget.style.color = "var(--teal)"; }}
-        >
-          <i className="ti ti-arrow-up" style={{ fontSize: "16px" }}></i>
+        <button onClick={() => go("donate")} className="btn btn-teal">
+          <i className="ti ti-heart-handshake" style={{ fontSize: 16 }} />
+          ร่วมสมทบทุน
         </button>
-      </div>
-
-    </footer>
+      </section>
+    </div>
   )
 }

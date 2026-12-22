@@ -1,7 +1,38 @@
 import { createContext, useContext, useState, useRef, useEffect, useCallback, useMemo } from "react"
 import toast from "react-hot-toast"
+import { SURA_LIST } from "../data/surahs.js"
 
 const AppAudioContext = createContext(null)
+
+// Precompute cumulative ayah offsets for O(1) global ayah number lookup (1..6236)
+const SURA_OFFSETS = (() => {
+  const offsets = {}
+  let acc = 0
+  for (const s of SURA_LIST) {
+    offsets[Number(s.number)] = acc
+    acc += Number(s.numberOfAyahs || 0)
+  }
+  return offsets
+})()
+
+function getGlobalAyahNumber(sura, aya) {
+  const base = SURA_OFFSETS[Number(sura)]
+  if (typeof base !== "number") return null
+  return base + Number(aya)
+}
+
+function getAudioUrls(sura, aya) {
+  const suraStr = String(sura).padStart(3, "0")
+  const ayaStr = String(aya).padStart(3, "0")
+  const globalAyah = getGlobalAyahNumber(sura, aya)
+  const urls = []
+  if (globalAyah) {
+    urls.push(`https://cdn.islamic.network/quran/audio/128/ar.alafasy/${globalAyah}.mp3`)
+  }
+  urls.push(`https://everyayah.com/data/Alafasy_128kbps/${suraStr}${ayaStr}.mp3`)
+  urls.push(`https://verses.quran.com/Alafasy/mp3/${suraStr}${ayaStr}.mp3`)
+  return urls
+}
 
 export function AudioProvider({ children }) {
   const [playingAudio, setPlayingAudio] = useState(null) // { sura, aya, suraName }
@@ -9,81 +40,165 @@ export function AudioProvider({ children }) {
   const [autoplayNext, setAutoplayNext] = useState(false)
   const autoplayNextRef = useRef(false)
   const audioRef = useRef(null)
-  const playlistRef = useRef([]) // List of verses in current surah for autoplay
+  const preloadRef = useRef(null)
+  const playlistRef = useRef([])
+  const currentMetaRef = useRef(null)
+  const playRef = useRef(null)
 
   useEffect(() => {
     autoplayNextRef.current = autoplayNext
   }, [autoplayNext])
+
+  // Lazily create a single persistent HTMLAudioElement so iOS/Android preserve background playback
+  const getPersistentAudio = useCallback(() => {
+    if (!audioRef.current) {
+      const el = new Audio()
+      el.preload = "auto"
+      el.setAttribute("playsinline", "true")
+      audioRef.current = el
+    }
+    return audioRef.current
+  }, [])
+
+  const updateMediaSession = useCallback((meta, playbackState) => {
+    if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return
+    try {
+      if (meta && typeof window !== "undefined" && "MediaMetadata" in window) {
+        navigator.mediaSession.metadata = new window.MediaMetadata({
+          title: `ซูเราะฮ์ ${meta.suraName || meta.sura} · อายะฮ์ที่ ${meta.aya}`,
+          artist: "Mishary Rashid Alafasy",
+          album: "อัลกุรอาน · Talib Club",
+          artwork: [
+            { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
+            { src: "/icon-512.png", sizes: "512x512", type: "image/png" },
+          ],
+        })
+      }
+      navigator.mediaSession.playbackState = playbackState
+    } catch { /* ignore unsupported mediaSession props */ }
+  }, [])
 
   const stop = useCallback(() => {
     if (audioRef.current) {
       audioRef.current.pause()
       audioRef.current.onended = null
       audioRef.current.onerror = null
-      audioRef.current = null
+      audioRef.current.removeAttribute("src")
+      audioRef.current.load()
     }
+    currentMetaRef.current = null
     setAudioState("stopped")
     setPlayingAudio(null)
+    updateMediaSession(null, "none")
+  }, [updateMediaSession])
+
+  const preloadNextAyah = useCallback((sura, aya) => {
+    const list = playlistRef.current
+    const idx = list.findIndex(item => Number(item.sura) === Number(sura) && Number(item.aya) === Number(aya))
+    if (idx !== -1 && idx < list.length - 1) {
+      const nextVerse = list[idx + 1]
+      const urls = getAudioUrls(nextVerse.sura, nextVerse.aya)
+      if (!preloadRef.current) {
+        preloadRef.current = new Audio()
+        preloadRef.current.preload = "auto"
+      }
+      if (preloadRef.current.src !== urls[0]) {
+        preloadRef.current.src = urls[0]
+        preloadRef.current.load()
+      }
+    }
   }, [])
 
-  // M1: Use ref to break circular dependency between play and handleNext
-  const playRef = useRef(null)
-
-  const handleNext = useCallback((sura, aya, suraName) => {
+  const handleStep = useCallback((delta) => {
+    const cur = currentMetaRef.current
+    if (!cur) return
     const list = playlistRef.current
-    const currentIndex = list.findIndex(item => Number(item.sura) === Number(sura) && Number(item.aya) === Number(aya))
-    if (currentIndex !== -1 && currentIndex < list.length - 1) {
-      const nextVerse = list[currentIndex + 1]
-      playRef.current?.(nextVerse.sura, nextVerse.aya, suraName, list)
-    } else {
+    const idx = list.findIndex(item => Number(item.sura) === Number(cur.sura) && Number(item.aya) === Number(cur.aya))
+    const targetIdx = idx + delta
+    if (idx !== -1 && targetIdx >= 0 && targetIdx < list.length) {
+      const target = list[targetIdx]
+      const targetSuraName = SURA_LIST.find(s => Number(s.number) === Number(target.sura))?.englishName || cur.suraName
+      playRef.current?.(target.sura, target.aya, targetSuraName, list, autoplayNextRef.current)
+    } else if (delta > 0) {
       stop()
     }
   }, [stop])
 
-  const play = useCallback((sura, aya, suraName, playlist = []) => {
-    if (audioRef.current) {
-      audioRef.current.pause()
-      audioRef.current.onended = null
-      audioRef.current.onerror = null
+  const play = useCallback((sura, aya, suraName, playlist = [], forceAutoplay = null) => {
+    if (typeof forceAutoplay === "boolean") {
+      autoplayNextRef.current = forceAutoplay
+      setAutoplayNext(forceAutoplay)
     }
 
-    playlistRef.current = playlist
-    const suraStr = String(sura).padStart(3, "0")
-    const ayaStr = String(aya).padStart(3, "0")
-    const url = `https://www.everyayah.com/data/Alafasy_128kbps/${suraStr}${ayaStr}.mp3`
+    const numSura = Number(sura)
+    const numAya = Number(aya)
+    if (!numSura || !numAya) return
 
-    const audio = new Audio(url)
-    audioRef.current = audio
-    setPlayingAudio({ sura: Number(sura), aya: Number(aya), suraName })
+    playlistRef.current = Array.isArray(playlist) && playlist.length > 0
+      ? playlist
+      : [{ sura: numSura, aya: numAya }]
+
+    const resolvedName = suraName || SURA_LIST.find(s => Number(s.number) === numSura)?.englishName || `ซูเราะฮ์ที่ ${numSura}`
+    const meta = { sura: numSura, aya: numAya, suraName: resolvedName }
+    currentMetaRef.current = meta
+    setPlayingAudio(meta)
     setAudioState("playing")
+    updateMediaSession(meta, "playing")
 
-    audio.play().catch(err => {
-      console.error("Audio playback failed", err)
-      toast.error("ไม่สามารถเล่นเสียงอายะฮ์นี้ได้ชั่วคราว")
-      stop()
-    })
+    const urls = getAudioUrls(numSura, numAya)
+    let fallbackIdx = 0
+    const audio = getPersistentAudio()
 
-    audio.onerror = (e) => {
-      console.error("Audio failed to load", e)
-      toast.error("การโหลดเสียงอ่านล้มเหลว กรุณาตรวจสอบอินเทอร์เน็ต")
-      
-      if (autoplayNextRef.current) {
-        handleNext(sura, aya, suraName)
-      } else {
-        stop()
+    const startSource = (srcUrl) => {
+      audio.onended = null
+      audio.onerror = null
+      audio.src = srcUrl
+      audio.load()
+
+      audio.onerror = () => {
+        if (fallbackIdx + 1 < urls.length) {
+          fallbackIdx += 1
+          startSource(urls[fallbackIdx])
+        } else {
+          toast.error("ไม่สามารถโหลดเสียงอ่านอายะฮ์นี้ได้ กรุณาตรวจสอบอินเทอร์เน็ต", { id: "quran-audio-err" })
+          if (autoplayNextRef.current) {
+            handleStep(1)
+          } else {
+            stop()
+          }
+        }
+      }
+
+      audio.onended = () => {
+        if (autoplayNextRef.current) {
+          handleStep(1)
+        } else {
+          stop()
+        }
+      }
+
+      const playPromise = audio.play()
+      if (playPromise && typeof playPromise.catch === "function") {
+        playPromise.catch((err) => {
+          // Ignore AbortError caused by rapid track switching
+          if (err?.name === "AbortError") return
+          if (fallbackIdx + 1 < urls.length) {
+            fallbackIdx += 1
+            startSource(urls[fallbackIdx])
+          } else {
+            console.error("Audio playback failed", err)
+            toast.error("เบราว์เซอร์บล็อกเสียงอัตโนมัติ กรุณากดเล่นอีกครั้ง", { id: "quran-audio-err" })
+            setAudioState("paused")
+            updateMediaSession(meta, "paused")
+          }
+        })
       }
     }
 
-    audio.onended = () => {
-      if (autoplayNextRef.current) {
-        handleNext(sura, aya, suraName)
-      } else {
-        stop()
-      }
-    }
-  }, [handleNext, stop])
+    startSource(urls[0])
+    preloadNextAyah(numSura, numAya)
+  }, [getPersistentAudio, handleStep, preloadNextAyah, stop, updateMediaSession])
 
-  // Keep ref in sync with latest play function
   useEffect(() => {
     playRef.current = play
   }, [play])
@@ -92,18 +207,34 @@ export function AudioProvider({ children }) {
     if (audioRef.current) {
       audioRef.current.pause()
       setAudioState("paused")
+      updateMediaSession(currentMetaRef.current, "paused")
     }
-  }, [])
+  }, [updateMediaSession])
 
   const resume = useCallback(() => {
-    if (audioRef.current && audioState === "paused") {
-      audioRef.current.play().catch(err => {
+    if (audioRef.current) {
+      audioRef.current.play().then(() => {
+        setAudioState("playing")
+        updateMediaSession(currentMetaRef.current, "playing")
+      }).catch(err => {
         console.error("Audio resume failed", err)
         stop()
       })
-      setAudioState("playing")
     }
-  }, [audioState, stop])
+  }, [stop, updateMediaSession])
+
+  // Register Lock Screen / Background Media Session controls
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return
+    const ms = navigator.mediaSession
+    try {
+      ms.setActionHandler("play", () => resume())
+      ms.setActionHandler("pause", () => pause())
+      ms.setActionHandler("stop", () => stop())
+      ms.setActionHandler("nexttrack", () => handleStep(1))
+      ms.setActionHandler("previoustrack", () => handleStep(-1))
+    } catch { /* some browsers omit certain handlers */ }
+  }, [resume, pause, stop, handleStep])
 
   useEffect(() => {
     return () => {
@@ -111,7 +242,6 @@ export function AudioProvider({ children }) {
         audioRef.current.pause()
         audioRef.current.onended = null
         audioRef.current.onerror = null
-        audioRef.current = null
       }
     }
   }, [])

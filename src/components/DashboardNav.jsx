@@ -116,11 +116,11 @@ export default function DashboardNav({
   }
 
   return (
-    <div className="grid3" style={{ gap: 12 }}>
-      {navItems.map((item, index) => (
+    <div className="dashboard-nav-grid">
+      {navItems.map((item) => (
         <button
           key={item.view}
-          className="card dashboard-card"
+          className="card dashboard-card dashboard-nav-tile"
           onClick={() => handleClick(item.view)}
         >
           <div

@@ -1,18 +1,58 @@
 import { useEffect, useRef, useState, useMemo } from "react"
 import { Link } from "react-router-dom"
-import { SITE } from "../data/index.js"
 
 import { getPagePath } from "../utils/url.js"
 import toast from "react-hot-toast"
 import { confirmAction } from "../utils/feedback.jsx"
-import { useContentCollection, useUserDoc, invalidateContentCache } from "../lib/contentStore.js"
-import { ARTICLES, BOOKS } from "../data/index.js"
+import { useUserDoc, invalidateContentCache } from "../lib/contentStore.js"
 import { usePWA } from "../hooks/usePWA.js"
 import { AccountDropdown, AccountDrawer } from "./nav/AccountComponents.jsx"
 import { NotificationDropdown, NotificationDrawer } from "./nav/NotificationComponents.jsx"
-// M2: Import shared utilities instead of duplicating them
-import { getMs as getTimeMs, getLocalDayKey } from "../utils/streak.js"
+import { getLocalDayKey } from "../utils/streak.js"
 import { safeDateNow } from "../utils/time.js"
+import { isJournal, getTimestampMs } from "../utils/library.js"
+
+function parseNotifDateMs(dateStr) {
+  if (!dateStr || typeof dateStr !== "string") return 0
+  const match = dateStr.trim().match(/^(\d{4})-(\d{2})-(\d{2})/)
+  if (match) {
+    let year = parseInt(match[1], 10)
+    const month = parseInt(match[2], 10) - 1
+    const day = parseInt(match[3], 10)
+    if (year > 2400) year -= 543
+    return new Date(year, month, day).getTime()
+  }
+  const parsed = Date.parse(dateStr)
+  return Number.isNaN(parsed) ? 0 : parsed
+}
+
+function getNotifDocTime(doc, preferPublishDate = false) {
+  if (preferPublishDate) {
+    return parseNotifDateMs(doc?.date) || getTimestampMs(doc?.createdAt) || getTimestampMs(doc?.updatedAt) || 0
+  }
+  return getTimestampMs(doc?.createdAt) || parseNotifDateMs(doc?.date) || getTimestampMs(doc?.updatedAt) || 0
+}
+
+function sortBookDocsForNotif(items) {
+  return [...items].sort((a, b) => {
+    const isJA = isJournal(a.type)
+    const isJB = isJournal(b.type)
+    if (isJA && isJB) {
+      const issA = Number(a.issueNumber) || 0
+      const issB = Number(b.issueNumber) || 0
+      if (issA !== issB) return issB - issA
+    }
+    const tA = getTimestampMs(a.createdAt)
+    const tB = getTimestampMs(b.createdAt)
+    if (tA !== tB) return tB - tA
+    let yA = Number(a.year) || 0
+    if (yA > 2400) yA -= 543
+    let yB = Number(b.year) || 0
+    if (yB > 2400) yB -= 543
+    if (yA !== yB) return yB - yA
+    return getTimestampMs(b.updatedAt) - getTimestampMs(a.updatedAt)
+  })
+}
 
 
 
@@ -30,6 +70,11 @@ function normalizeStreakSettings(settings, uid) {
 }
 
 
+const SEARCH_SHORTCUT_LABEL =
+  typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.userAgent || "")
+    ? "⌘K"
+    : "Ctrl+K"
+
 const NAV_LINKS = [
   { id: "home", label: "หน้าหลัก", icon: "ti-home" },
   { id: "articles", label: "บทความ", icon: "ti-file-text" },
@@ -39,113 +84,204 @@ const NAV_LINKS = [
   { id: "openhouse", label: "แหล่งเรียนรู้", icon: "ti-map" },
 ]
 
-export default function Nav({ page, go, theme, setTheme, authState, readingSessions: readingSessionsProp }) {
+export default function Nav({ page, go, theme, setTheme, authState, readingSessions: readingSessionsProp, countdownText = "", onOpenSearch, onOpenFeedback }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
   const [notificationOpen, setNotificationOpen] = useState(false)
-  const [isMobile, setIsMobile] = useState(window.innerWidth < 768)
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 960)
   const [dynamicNotifications, setDynamicNotifications] = useState([])
   const accountRef = useRef(null)
   const notificationRef = useRef(null)
   const goRef = useRef(go)
+  const uid = authState?.user?.uid
 
   useEffect(() => { goRef.current = go }, [go])
 
+  // True Realtime Firestore listeners (onSnapshot) for logged-in users with live toast alerts
   useEffect(() => {
-    let unsubs = []
-    async function setupDynamicNotifications() {
+    if (!uid) {
+      setDynamicNotifications([])
+      return
+    }
+    let cancelled = false
+    const unsubs = []
+    const latestDocs = { announcement: null, article: null, media: null, journal: null, book: null, campaign: null }
+    const initialized = { announcement: false, article: false, media: false, journal: false, book: false, campaign: false }
+    const prevIds = { announcement: null, article: null, media: null, journal: null, book: null, campaign: null }
+
+    const buildNotifs = () => {
+      const list = []
+      const { announcement, article, media, journal, book, campaign } = latestDocs
+
+      if (announcement) {
+        const targetUrl = typeof announcement.url === "string" && announcement.url.startsWith("/") ? announcement.url : "/"
+        list.push({
+          id: `ann-${announcement.id}`,
+          title: `📢 ${announcement.title || "ประกาศจาก Talib Club"}`,
+          desc: announcement.body || "",
+          time: "ประกาศด่วน",
+          icon: "ti-speakerphone",
+          color: "#f59e0b",
+          onClick: () => {
+            const seg = targetUrl.replace(/^\//, "").split("/")[0] || "home"
+            goRef.current(seg === "" ? "home" : seg)
+            setMenuOpen(false); setAccountOpen(false); setNotificationOpen(false)
+          }
+        })
+      }
+
+      if (article) {
+        list.push({
+          id: `art-${article.id}`,
+          title: "บทความวิชาการใหม่",
+          desc: `อ่านบทความล่าสุด: "${article.title}" โดย ${article.author || "Talib Club"}`,
+          time: article.date || "เมื่อเร็วๆ นี้",
+          icon: "ti-file-text",
+          color: "var(--teal)",
+          onClick: () => { goRef.current("article", article); setMenuOpen(false); setAccountOpen(false); setNotificationOpen(false) }
+        })
+      }
+
+      if (media) {
+        list.push({
+          id: `media-${media.id}`,
+          title: "คลิปวิดีโอใหม่",
+          desc: `รับชม: "${media.title}"`,
+          time: media.date || "เมื่อเร็วๆ นี้",
+          icon: "ti-brand-youtube",
+          color: "#e05555",
+          onClick: () => { goRef.current("media-detail", media); setMenuOpen(false); setAccountOpen(false); setNotificationOpen(false) }
+        })
+      }
+
+      if (journal) {
+        list.push({
+          id: `journal-${journal.id}`,
+          title: "วารสารฉบับใหม่",
+          desc: `วารสารล่าสุด: "${journal.title}"${journal.issueNumber !== undefined && journal.issueNumber !== "" ? ` เล่มที่ ${journal.issueNumber}` : ""}`,
+          time: "เมื่อเร็วๆ นี้",
+          icon: "ti-news",
+          color: "rgb(255, 179, 0)",
+          onClick: () => { goRef.current("library-detail", journal); setMenuOpen(false); setAccountOpen(false); setNotificationOpen(false) }
+        })
+      }
+
+      if (book && book.id !== journal?.id) {
+        const isJr = isJournal(book.type)
+        list.push({
+          id: `book-${book.id}`,
+          title: isJr ? "วารสารฉบับใหม่" : "หนังสือและตำราใหม่",
+          desc: isJr
+            ? `วารสารล่าสุด: "${book.title}"${book.issueNumber !== undefined && book.issueNumber !== "" ? ` เล่มที่ ${book.issueNumber}` : ""}`
+            : `ดาวน์โหลดผลงานล่าสุด: "${book.title}"${book.category ? ` หมวดหมู่ ${book.category}` : ""}`,
+          time: "เมื่อเร็วๆ นี้",
+          icon: isJr ? "ti-news" : "ti-book",
+          color: "rgb(255, 179, 0)",
+          onClick: () => { goRef.current("library-detail", book); setMenuOpen(false); setAccountOpen(false); setNotificationOpen(false) }
+        })
+      }
+
+      if (campaign) {
+        list.push({
+          id: `camp-${campaign.id}`,
+          title: "แจกหนังสือ/ตำราใหม่",
+          desc: `แคมเปญใหม่: "${campaign.title || campaign.items?.[0]?.name || "แจกหนังสือฟรี"}" มารับได้เลย!`,
+          time: "เมื่อเร็วๆ นี้",
+          icon: "ti-gift",
+          color: "var(--teal)",
+          onClick: () => { goRef.current("books"); setMenuOpen(false); setAccountOpen(false); setNotificationOpen(false) }
+        })
+      }
+
+      return list
+    }
+
+    const notifyLiveArrival = (key, doc) => {
+      if (!doc) return
+      const labelMap = {
+        announcement: `📢 ${doc.title || "ประกาศใหม่"}: ${doc.body || ""}`,
+        article: `บทความใหม่: "${doc.title}"`,
+        media: `มีเดียใหม่: "${doc.title}"`,
+        journal: `วารสารใหม่: "${doc.title}"${doc.issueNumber ? ` เล่มที่ ${doc.issueNumber}` : ""}`,
+        book: `${isJournal(doc.type) ? "วารสารใหม่" : "หนังสือใหม่"}: "${doc.title}"`,
+        campaign: `แคมเปญแจกหนังสือใหม่: "${doc.title || doc.items?.[0]?.name || "แจกหนังสือฟรี"}"`,
+      }
+      const cacheKeyMap = { article: "articles", media: "media", journal: "books", book: "books" }
+      if (cacheKeyMap[key]) invalidateContentCache(cacheKeyMap[key])
+
+      toast(labelMap[key] || "มีการอัปเดตเนื้อหาใหม่", {
+        icon: "🔔",
+        duration: 5000,
+      })
+    }
+
+    async function setupRealtimeNotifications() {
       try {
         const { collection, query, orderBy, limit, onSnapshot } = await import("firebase/firestore")
         const { db } = await import("../lib/firebase.js")
-        
-        const latestDocs = { article: null, media: null, book: null, campaign: null }
+        if (cancelled) return
 
-        const updateNotifs = () => {
-          const newNotifs = []
-          const { article, media, book, campaign } = latestDocs
-          
-          if (article) {
-            newNotifs.push({
-              id: `art-${article.id}`,
-              title: "บทความวิชาการใหม่",
-              desc: `อ่านบทความล่าสุด: "${article.title}" โดย ${article.author || "Talib Club"}`,
-              time: article.date || "เมื่อเร็วๆ นี้",
-              icon: "ti-file-text",
-              color: "var(--teal)",
-              onClick: () => { goRef.current("article", article); setMenuOpen(false); setAccountOpen(false); setNotificationOpen(false) }
-            })
-          }
-          
-          if (media) {
-            newNotifs.push({
-              id: `media-${media.id}`,
-              title: "คลิปวิดีโอใหม่",
-              desc: `รับชม: "${media.title}"`,
-              time: media.date || "เมื่อเร็วๆ นี้",
-              icon: "ti-brand-youtube",
-              color: "#e05555",
-              onClick: () => { goRef.current("media-detail", media); setMenuOpen(false); setAccountOpen(false); setNotificationOpen(false) }
-            })
-          }
-          
-          if (book) {
-            newNotifs.push({
-              id: `book-${book.id}`,
-              title: "หนังสือและตำราใหม่",
-              desc: `ดาวน์โหลดผลงานล่าสุด: "${book.title}" หมวดหมู่ ${book.category}`,
-              time: "เมื่อเร็วๆ นี้",
-              icon: "ti-book",
-              color: "rgb(255, 179, 0)",
-              onClick: () => { goRef.current("library-detail", book); setMenuOpen(false); setAccountOpen(false); setNotificationOpen(false) }
-            })
-          }
-
-          if (campaign) {
-            newNotifs.push({
-              id: `camp-${campaign.id}`,
-              title: "แจกหนังสือ/ตำราใหม่",
-              desc: `แคมเปญใหม่: "${campaign.title || campaign.items?.[0]?.name || "แจกหนังสือฟรี"}" มารับได้เลย!`,
-              time: "เมื่อเร็วๆ นี้",
-              icon: "ti-gift",
-              color: "var(--teal)",
-              onClick: () => { goRef.current("books"); setMenuOpen(false); setAccountOpen(false); setNotificationOpen(false) }
-            })
-          }
-          
-          setDynamicNotifications(newNotifs)
-        }
-
-        const watchLatestDoc = (colName, orderField, key) => {
-          const q = query(collection(db, colName), orderBy(orderField, "desc"), limit(10))
+        const watchLatest = (colName, orderField, key, pickLatest, maxDocs = 15) => {
+          const q = query(collection(db, colName), orderBy(orderField, "desc"), limit(maxDocs))
           const unsub = onSnapshot(q, (snap) => {
-            if (snap.empty) {
-              latestDocs[key] = null
-            } else {
-              const docs = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-              const validDoc = docs.find(d => d.deleted !== true)
-              latestDocs[key] = validDoc || null
+            if (cancelled) return
+            const docs = snap.empty ? [] : snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(d => d.deleted !== true)
+            const picked = pickLatest(docs)
+            latestDocs[key] = picked || null
+
+            if (!initialized[key]) {
+              initialized[key] = true
+              prevIds[key] = picked?.id || null
+            } else if (picked?.id && picked.id !== prevIds[key]) {
+              prevIds[key] = picked.id
+              notifyLiveArrival(key, picked)
             }
-            updateNotifs()
-          }, (err) => console.error("Error watching notifications:", err))
+
+            setDynamicNotifications(buildNotifs())
+          }, (err) => console.error(`Error watching realtime notifications (${colName}):`, err))
           unsubs.push(unsub)
         }
 
-        watchLatestDoc("content_articles", "date", "article")
-        watchLatestDoc("content_media", "date", "media")
-        watchLatestDoc("content_books", "createdAt", "book")
-        watchLatestDoc("book_campaigns", "createdAt", "campaign")
-        
-      } catch(e) {
-        console.error("Failed to setup dynamic notifications:", e)
+        watchLatest("announcements", "createdAt", "announcement", (docs) =>
+          [...docs].sort((a, b) => getNotifDocTime(b) - getNotifDocTime(a))[0],
+          5
+        )
+        watchLatest("content_articles", "date", "article", (docs) =>
+          [...docs].sort((a, b) => getNotifDocTime(b, true) - getNotifDocTime(a, true))[0],
+          15
+        )
+        watchLatest("content_media", "date", "media", (docs) =>
+          [...docs].sort((a, b) => getNotifDocTime(b, true) - getNotifDocTime(a, true))[0],
+          15
+        )
+        // Dedicated query for latest Journal by issueNumber desc (fetch up to 50 so numeric sort handles string/number issueNumbers)
+        watchLatest("content_books", "issueNumber", "journal", (docs) =>
+          sortBookDocsForNotif(docs.filter(d => isJournal(d.type)))[0],
+          50
+        )
+        // Dedicated query for latest Book/PDF by createdAt desc
+        watchLatest("content_books", "createdAt", "book", (docs) =>
+          sortBookDocsForNotif(docs.filter(d => !isJournal(d.type)))[0],
+          15
+        )
+        watchLatest("book_campaigns", "createdAt", "campaign", (docs) =>
+          docs
+            .filter(d => d.status !== "closed" && d.status !== "inactive")
+            .sort((a, b) => getNotifDocTime(b) - getNotifDocTime(a))[0],
+          10
+        )
+      } catch (e) {
+        console.error("Failed to setup realtime notifications:", e)
       }
     }
-    
-    setupDynamicNotifications()
-    
+
+    setupRealtimeNotifications()
+
     return () => {
+      cancelled = true
       unsubs.forEach(unsub => unsub && unsub())
     }
-  }, [])
+  }, [uid])
 
   useEffect(() => {
     document.body.classList.toggle("menu-open", menuOpen)
@@ -154,14 +290,12 @@ export default function Nav({ page, go, theme, setTheme, authState, readingSessi
 
   const {
     isInstallable,
-    isInstalled,
     installApp,
     pushState,
     togglePushSubscription
   } = usePWA(authState?.user, authState?.isStaff)
 
-  const uid = authState?.user?.uid
-  const readingSessions = readingSessionsProp ?? []
+  const readingSessions = useMemo(() => readingSessionsProp ?? [], [readingSessionsProp])
   const { item: streakRecord } = useUserDoc("reading_streaks", uid, uid, null)
 
   const userSettings = useMemo(() => {
@@ -170,8 +304,8 @@ export default function Nav({ page, go, theme, setTheme, authState, readingSessi
   }, [streakRecord, uid])
 
   const hasReadToday = useMemo(() => {
-    if (!uid || !readingSessions) return false
-    const today = getLocalDayKey(Date.now())
+    if (!uid || !readingSessions.length) return false
+    const today = getLocalDayKey(safeDateNow())
     return readingSessions.some(
       session => session.uid === uid && 
       session.verified && 
@@ -179,57 +313,28 @@ export default function Nav({ page, go, theme, setTheme, authState, readingSessi
     )
   }, [readingSessions, uid])
 
-  const [timeRemaining, setTimeRemaining] = useState("") // Countdown timer for 23:00 - 00:00
-
-  // We keep a record of times we've alerted today to prevent duplicate alerts in the same minute
+  // Record times we've alerted today to prevent duplicate alerts in the same minute
   const alertedTimesRef = useRef({ date: "", times: new Set() })
 
+  // Custom reading reminders: check every 30s (instead of every 1s)
   useEffect(() => {
+    if (!uid || !userSettings?.remindersEnabled || hasReadToday) return
     let timer = null
     const tick = () => {
       const now = new Date(safeDateNow())
       const todayStr = getLocalDayKey(now.getTime())
-      
-      // Reset alerted times if day changed
       if (alertedTimesRef.current.date !== todayStr) {
         alertedTimesRef.current = { date: todayStr, times: new Set() }
       }
-
-      // Check current time
-      const currentHours = String(now.getHours()).padStart(2, "0")
-      const currentMinutes = String(now.getMinutes()).padStart(2, "0")
-      const hm = `${currentHours}:${currentMinutes}`
-
-      // Calculate countdown time if it's 23:00-00:00
-      if (now.getHours() === 23) {
-        const secondsRemaining = 3600 - (now.getMinutes() * 60 + now.getSeconds())
-        const m = Math.floor(secondsRemaining / 60)
-        const s = secondsRemaining % 60
-        setTimeRemaining(`${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`)
-      } else {
-        setTimeRemaining(prev => (prev ? "" : prev))
-      }
-
-      // Check custom reminder matching
-      if (
-        userSettings?.remindersEnabled && 
-        userSettings.reminderTimes.includes(hm) && 
-        !hasReadToday && 
-        !alertedTimesRef.current.times.has(hm)
-      ) {
+      const hm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`
+      if (userSettings.reminderTimes.includes(hm) && !alertedTimesRef.current.times.has(hm)) {
         alertedTimesRef.current.times.add(hm)
-        
-        // Show Toast
         toast("📚 ได้เวลาอ่านหนังสือรายวันแล้ว! ช่วยรักษา Streak ของคุณด้วยการอ่านหนังสือสักนิด", {
           icon: "🔔",
           duration: 6000
         })
-
-        // Trigger PWA/OS Alert if supported & permitted
-        // M3: Guard against browsers without Notification API (e.g. iOS Safari)
         if (typeof Notification !== "undefined" && Notification.permission === "granted") {
           new Notification("📚 ได้เวลาอ่านหนังสือแล้ว!", {
-            // M4: Fixed Thai typo ("of" → "ของ")
             body: "รักษา Streak ต่อเนื่องของท่านด้วยการอ่านบทความหรือหนังสืออย่างน้อย 10 นาทีวันนี้",
             icon: "/icon-192.png"
           })
@@ -237,7 +342,7 @@ export default function Nav({ page, go, theme, setTheme, authState, readingSessi
       }
     }
 
-    const start = () => { if (!timer) timer = setInterval(tick, 1000) }
+    const start = () => { if (!timer) { tick(); timer = setInterval(tick, 30000) } }
     const stop = () => { if (timer) { clearInterval(timer); timer = null } }
     const onVis = () => (document.hidden ? stop() : start())
 
@@ -248,7 +353,7 @@ export default function Nav({ page, go, theme, setTheme, authState, readingSessi
       stop()
       document.removeEventListener("visibilitychange", onVis)
     }
-  }, [userSettings, hasReadToday])
+  }, [uid, userSettings, hasReadToday])
 
 
   const notifications = useMemo(() => {
@@ -279,30 +384,28 @@ export default function Nav({ page, go, theme, setTheme, authState, readingSessi
       onClick: () => nav("member", { view: "profile" })
     })
 
-    // 5. Mandatory 23:00 Countdown (bypasses remindersEnabled)
-    if (uid && !hasReadToday) {
-      const now = new Date()
-      if (now.getHours() === 23) {
-        list.unshift({
-          id: "streak-countdown",
-          title: "⚠️ วันนี้คุณยังไม่ได้อ่านหนังสือ!",
-          desc: `กรุณาเข้ามาอ่านหนังสือเพื่อรักษา Streak ของคุณ! เวลาคงเหลือ: ${timeRemaining || "59:59"} นาที`,
-          time: "ด่วนที่สุด",
-          icon: "ti-alert-triangle",
-          color: "#ff4444",
-          onClick: () => nav("reader")
-        })
-      }
+    // 5. Mandatory 23:00 Countdown (uses countdownText from App)
+    if (uid && !hasReadToday && countdownText) {
+      list.unshift({
+        id: "streak-countdown",
+        title: "⚠️ วันนี้คุณยังไม่ได้อ่านหนังสือ!",
+        desc: `กรุณาเข้ามาอ่านหนังสือเพื่อรักษา Streak ของคุณ! เวลาคงเหลือ: ${countdownText} นาที`,
+        time: "ด่วนที่สุด",
+        icon: "ti-alert-triangle",
+        color: "#ff4444",
+        onClick: () => nav("reader")
+      })
     }
 
     // 6. Daily Reading Reminders (gated by remindersEnabled)
     if (uid && userSettings?.remindersEnabled && !hasReadToday) {
+      const nowMs = safeDateNow()
       userSettings.reminderTimes.forEach(timeStr => {
         const [h, m] = timeStr.split(":").map(Number)
-        const remDate = new Date()
+        const remDate = new Date(nowMs)
         remDate.setHours(h, m, 0, 0)
         
-        if (Date.now() >= remDate.getTime()) {
+        if (nowMs >= remDate.getTime()) {
           list.push({
             id: `reminder-${timeStr}`,
             title: "🔔 แจ้งเตือนเวลาอ่านหนังสือ",
@@ -317,7 +420,7 @@ export default function Nav({ page, go, theme, setTheme, authState, readingSessi
     }
 
     return list
-  }, [dynamicNotifications, authState?.user, authState?.profile, uid, userSettings, hasReadToday, timeRemaining])
+  }, [dynamicNotifications, uid, userSettings, hasReadToday, countdownText])
 
   const [seenIds, setSeenIds] = useState(() => {
     try {
@@ -337,15 +440,26 @@ export default function Nav({ page, go, theme, setTheme, authState, readingSessi
 
   const [unreadCount, setUnreadCount] = useState(0)
 
+  // Sync read/dismissed notifications across open tabs in realtime
+  useEffect(() => {
+    const onStorage = (e) => {
+      if (e.key === "talib_seen_notifications") {
+        try { setSeenIds(JSON.parse(e.newValue || "[]")) } catch { /* ignore */ }
+      } else if (e.key === "talib_dismissed_notifications") {
+        try { setDismissedIds(JSON.parse(e.newValue || "[]")) } catch { /* ignore */ }
+      }
+    }
+    window.addEventListener("storage", onStorage)
+    return () => window.removeEventListener("storage", onStorage)
+  }, [])
+
   // Filter visible (non-dismissed) notifications
-  const visibleNotifications = useMemo(() => {
-    return notifications.filter(n => !dismissedIds.includes(n.id))
-  }, [notifications, dismissedIds])
+  const visibleNotifications = notifications.filter(n => !dismissedIds.includes(n.id))
 
   useEffect(() => {
     const unseen = visibleNotifications.filter(n => !seenIds.includes(n.id))
     setUnreadCount(unseen.length)
-  }, [visibleNotifications, seenIds])
+  }, [notifications, dismissedIds, seenIds])
 
   const markAllAsRead = () => {
     try {
@@ -383,7 +497,7 @@ export default function Nav({ page, go, theme, setTheme, authState, readingSessi
 
   useEffect(() => {
     const fn = () => {
-      const mobile = window.innerWidth < 768
+      const mobile = window.innerWidth < 960
       setIsMobile(mobile)
       if (!mobile) setMenuOpen(false)
     }
@@ -441,7 +555,7 @@ export default function Nav({ page, go, theme, setTheme, authState, readingSessi
         if (authState?.logout) await authState.logout();
         toast.success("ออกจากระบบสำเร็จ", { id: toastId });
         nav("home"); // เปลี่ยนหน้าแบบ SPA ลื่นๆ โดยไม่ต้องรีโหลดหน้าเว็บใหม่
-      } catch (error) {
+      } catch {
         toast.error("เกิดข้อผิดพลาดในการออกจากระบบ", { id: toastId });
       }
     }, 400);
@@ -487,6 +601,52 @@ export default function Nav({ page, go, theme, setTheme, authState, readingSessi
         )}
 
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          {onOpenSearch && (
+            <button
+              type="button"
+              onClick={onOpenSearch}
+              className="nav-search-btn"
+              title={`ค้นหาทั้งเว็บ (${SEARCH_SHORTCUT_LABEL})`}
+              aria-label="ค้นหาทั้งเว็บไซต์"
+            >
+              <i className="ti ti-search" style={{ fontSize: 16 }} />
+              {!isMobile && (
+                <>
+                  <span className="nav-search-text">ค้นหา...</span>
+                  <kbd className="nav-search-kbd">{SEARCH_SHORTCUT_LABEL}</kbd>
+                </>
+              )}
+            </button>
+          )}
+          {onOpenFeedback && (
+            <button
+              type="button"
+              onClick={onOpenFeedback}
+              style={{
+                background: "var(--teal-bg)",
+                border: "0.5px solid rgba(15, 110, 86, 0.25)",
+                cursor: "pointer",
+                color: "var(--teal)",
+                padding: isMobile ? 0 : "0 11px",
+                borderRadius: 20,
+                width: isMobile ? 34 : "auto",
+                height: 34,
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 5,
+                fontSize: 12,
+                fontWeight: 500,
+                fontFamily: "'Prompt', sans-serif",
+                whiteSpace: "nowrap",
+              }}
+              title="เสนอฟีเจอร์ / แจ้งปัญหา"
+              aria-label="เสนอฟีเจอร์หรือแจ้งปัญหา"
+            >
+              <i className="ti ti-message-plus" style={{ fontSize: 16 }} />
+              {!isMobile && <span>แจ้งปัญหา</span>}
+            </button>
+          )}
           {authState?.user && (
             <div ref={notificationRef} style={{ position: "relative" }}>
               <button
@@ -508,14 +668,24 @@ export default function Nav({ page, go, theme, setTheme, authState, readingSessi
                 {unreadCount > 0 && (
                   <span style={{
                     position: "absolute",
-                    top: 2,
-                    right: 2,
-                    width: 8,
-                    height: 8,
-                    borderRadius: "50%",
+                    top: -2,
+                    right: -2,
+                    minWidth: 16,
+                    height: 16,
+                    padding: "0 4px",
+                    borderRadius: 99,
                     background: "#e05555",
-                    border: "1.5px solid var(--nav-bg)"
-                  }} />
+                    color: "#fff",
+                    fontSize: 9.5,
+                    fontWeight: 700,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    border: "1.5px solid var(--nav-bg)",
+                    lineHeight: 1,
+                  }}>
+                    {unreadCount > 9 ? "9+" : unreadCount}
+                  </span>
                 )}
               </button>
 
@@ -548,6 +718,7 @@ export default function Nav({ page, go, theme, setTheme, authState, readingSessi
                 display: "flex", alignItems: "center", justifyContent: "center",
                 gap: "6px", // เพิ่มช่องไฟระหว่างไอคอนและข้อความ
                 fontFamily: "'Prompt',sans-serif", fontWeight: 600,
+                whiteSpace: "nowrap",
               }}
               title={authState?.user ? "บัญชีของฉัน" : "เข้าสู่ระบบ"}
               aria-label={authState?.user ? "เมนูบัญชี" : "เข้าสู่ระบบ"}
@@ -642,7 +813,39 @@ export default function Nav({ page, go, theme, setTheme, authState, readingSessi
                 {l.label}
               </Link>
             ))}
-             <Link to={getPagePath(authState?.user ? "member" : "auth")} onClick={() => nav(authState?.user ? "member" : "auth", null, true)} style={mobileButtonStyle(page, authState?.user ? "member" : "auth")}>
+            <div style={{ height: 1, background: "var(--br2)", margin: "8px 0" }} />
+            <Link to={getPagePath("quran")} onClick={() => nav("quran", null, true)} style={mobileButtonStyle(page, "quran")}>
+              <i className="ti ti-book-2" style={{ marginRight: 15 }}></i>
+              อัลกุรอาน
+            </Link>
+            <Link to={getPagePath("duas")} onClick={() => nav("duas", null, true)} style={mobileButtonStyle(page, "duas")}>
+              <i className="ti ti-sparkles" style={{ marginRight: 15 }}></i>
+              คลังดุอาอ์ศอเฮียะฮ์
+            </Link>
+            <Link to={getPagePath("reader")} onClick={() => nav("reader", null, true)} style={mobileButtonStyle(page, "reader")}>
+              <i className="ti ti-notebook" style={{ marginRight: 15 }}></i>
+              ห้องอ่าน &amp; สมุดโน้ต
+            </Link>
+            <Link to={getPagePath("books")} onClick={() => nav("books", null, true)} style={mobileButtonStyle(page, "books")}>
+              <i className="ti ti-gift" style={{ marginRight: 15 }}></i>
+              แคมเปญแจกหนังสือ
+            </Link>
+            <Link to={getPagePath("donate")} onClick={() => nav("donate", null, true)} style={mobileButtonStyle(page, "donate")}>
+              <i className="ti ti-heart" style={{ marginRight: 15 }}></i>
+              ร่วมสมทบทุน
+            </Link>
+            {onOpenFeedback && (
+              <button
+                type="button"
+                onClick={() => { setMenuOpen(false); onOpenFeedback() }}
+                style={mobileButtonStyle(page, "feedback")}
+              >
+                <i className="ti ti-message-plus" style={{ marginRight: 15 }}></i>
+                เสนอฟีเจอร์ / แจ้งปัญหา
+              </button>
+            )}
+            <div style={{ height: 1, background: "var(--br2)", margin: "8px 0" }} />
+            <Link to={getPagePath(authState?.user ? "member" : "auth")} onClick={() => nav(authState?.user ? "member" : "auth", null, true)} style={mobileButtonStyle(page, authState?.user ? "member" : "auth")}>
               <i className={`ti ${authState?.user ? "ti-user-circle" : "ti-login"}`} style={{ marginRight: 15 }}></i>
               {authState?.user ? "บัญชีของฉัน" : "เข้าสู่ระบบ"}
             </Link>
@@ -673,7 +876,8 @@ function DesktopNavButton({ item, page, nav }) {
       fontWeight: active ? 500 : 400,
       fontFamily: "'Prompt',sans-serif",
       textDecoration: "none",
-      display: "inline-block"
+      display: "inline-block",
+      whiteSpace: "nowrap"
     }}>
       {item.label}
     </Link>

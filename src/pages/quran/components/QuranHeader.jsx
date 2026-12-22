@@ -32,7 +32,8 @@ export default function QuranHeader({
   setSelectedPage,
   showTajweedLegend,
   setShowTajweedLegend,
-  scrollToReadingArea
+  scrollToReadingArea,
+  onEnterFocus
 }) {
   return (
     <>
@@ -58,6 +59,31 @@ export default function QuranHeader({
               <div style={{ fontSize: 32, fontFamily: "'Amiri', serif", color: "var(--teal)", textShadow: "0 0 1px rgba(45,190,160,0.1)" }}>
                 {currentSuraInfo.name}
               </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
+              {onEnterFocus && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={onEnterFocus}
+                  style={{
+                    background: "var(--bg2)",
+                    border: "0.5px solid var(--br)",
+                    color: "var(--text)",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 5,
+                    fontSize: 11,
+                    padding: "4px 11px",
+                    borderRadius: 12,
+                    cursor: "pointer",
+                    fontWeight: 500,
+                  }}
+                  title="ซ่อนแถบข้างและการ์ดส่วนเกินเพื่อโฟกัสการอ่าน"
+                >
+                  <i className="ti ti-arrows-maximize" style={{ fontSize: 12 }} />
+                  โหมดโฟกัส
+                </button>
+              )}
               {!selectedPage && (
                 <button
                   className="btn"
@@ -69,8 +95,7 @@ export default function QuranHeader({
                     } else {
                       const currentList = selectedPage ? pageVerses : verses
                       if (currentList.length > 0) {
-                        setAutoplayNext(true)
-                        play(currentList[0].sura, currentList[0].aya, SURA_LIST.find(s => Number(s.number) === Number(currentList[0].sura))?.englishName || "", currentList)
+                        play(currentList[0].sura, currentList[0].aya, SURA_LIST.find(s => Number(s.number) === Number(currentList[0].sura))?.englishName || "", currentList, true)
                       }
                     }
                   }}
@@ -93,6 +118,7 @@ export default function QuranHeader({
                   {(audioState === "playing" && autoplayNext) ? "หยุดเล่นเสียง" : "ฟังเสียงทั้งซูเราะฮ์"}
                 </button>
               )}
+              </div>
             </div>
           </div>
 
@@ -136,77 +162,41 @@ export default function QuranHeader({
               {isMobile ? (
                 // MOBILE LAYOUT
                 <div style={{ display: "flex", flexDirection: "column", gap: 12, width: "100%" }}>
-                  {/* Mode Segmented Control */}
-                  <div style={{ display: "flex", background: "var(--quran-br2)", padding: 3, borderRadius: 10, width: "100%", border: "0.5px solid var(--quran-br2)" }}>
-                    <button
-                      className={`mode-btn ${mode === "translation" ? "active" : ""}`}
-                      onClick={() => setMode("translation")}
-                      style={{
-                        flex: 1,
-                        padding: "8px 4px",
-                        borderRadius: 8,
-                        border: "none",
-                        background: mode === "translation" ? "var(--quran-teal)" : "transparent",
-                        color: mode === "translation" ? "#fff" : "var(--quran-t2)",
-                        fontSize: "11px",
-                        fontWeight: mode === "translation" ? 500 : 400,
-                        cursor: "pointer",
-                        transition: "all 0.2s ease",
-                        textAlign: "center",
-                        whiteSpace: "normal", // FIXED OVERFLOW 
-                        wordBreak: "keep-all",
-                        lineHeight: 1.3
-                      }}
-                    >
-                      แปลทีละอายะฮ์
-                    </button>
-                    <button
-                      className={`mode-btn ${mode === "tafsir" ? "active" : ""}`}
-                      onClick={() => setMode("tafsir")}
-                      style={{
-                        flex: 1,
-                        padding: "8px 4px",
-                        borderRadius: 8,
-                        border: "none",
-                        background: mode === "tafsir" ? "var(--quran-teal)" : "transparent",
-                        color: mode === "tafsir" ? "#fff" : "var(--quran-t2)",
-                        fontSize: "11px",
-                        fontWeight: mode === "tafsir" ? 500 : 400,
-                        cursor: "pointer",
-                        transition: "all 0.2s ease",
-                        textAlign: "center",
-                        whiteSpace: "normal", // FIXED OVERFLOW 
-                        wordBreak: "keep-all",
-                        lineHeight: 1.3
-                      }}
-                    >
-                      คำแปล + ตัฟซีร
-                    </button>
-                    <button
-                      className={`mode-btn ${mode === "mushaf" ? "active" : ""}`}
-                      onClick={() => setMode("mushaf")}
-                      style={{
-                        flex: 1,
-                        padding: "8px 4px",
-                        borderRadius: 8,
-                        border: "none",
-                        background: mode === "mushaf" ? "var(--quran-teal)" : "transparent",
-                        color: mode === "mushaf" ? "#fff" : "var(--quran-t2)",
-                        fontSize: "11px",
-                        fontWeight: mode === "mushaf" ? 500 : 400,
-                        cursor: "pointer",
-                        transition: "all 0.2s ease",
-                        textAlign: "center",
-                        whiteSpace: "normal", // FIXED OVERFLOW 
-                        wordBreak: "keep-all",
-                        lineHeight: 1.3
-                      }}
-                    >
-                      มุศฮัฟล้วน
-                    </button>
+                  {/* Mode Segmented Control — Balanced 2x2 Grid on Mobile */}
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 4, background: "var(--quran-br2)", padding: 4, borderRadius: 12, width: "100%", border: "0.5px solid var(--quran-br2)" }}>
+                    {[
+                      { id: "translation", label: "แปลทีละอายะฮ์" },
+                      { id: "tafsir", label: "คำแปล + ตัฟซีร" },
+                      { id: "mushaf", label: "มุศฮัฟล้วน" },
+                      { id: "mindmap", label: "แผนภาพซูเราะฮ์" },
+                    ].map(opt => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        className={`mode-btn ${mode === opt.id ? "active" : ""}`}
+                        onClick={() => setMode(opt.id)}
+                        style={{
+                          padding: "8px 6px",
+                          borderRadius: 8,
+                          border: "none",
+                          background: mode === opt.id ? "var(--quran-teal)" : "transparent",
+                          color: mode === opt.id ? "#fff" : "var(--quran-t2)",
+                          fontSize: "11.5px",
+                          fontWeight: mode === opt.id ? 600 : 400,
+                          cursor: "pointer",
+                          transition: "all 0.2s ease",
+                          textAlign: "center",
+                          whiteSpace: "nowrap",
+                          lineHeight: 1.3
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
                   </div>
 
-                  {/* Sizer Stepper Grid */}
+                  {/* Sizer Stepper Grid (hidden in Mindmap mode) */}
+                  {mode !== "mindmap" && (
                   <div style={{ display: "grid", gridTemplateColumns: mode === "mushaf" ? "1fr" : "1fr 1fr", gap: 6, width: "100%" }}>
                     <div style={{
                       display: "flex",
@@ -294,33 +284,46 @@ export default function QuranHeader({
                       </div>
                     )}
                   </div>
+                  )}
                 </div>
               ) : (
                 // DESKTOP/TABLET LAYOUT
                 <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
                   {/* Mode Select Buttons */}
-                  <div style={{ display: "flex", gap: 6 }}>
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                     <button
+                      type="button"
                       className={`mode-btn ${mode === "translation" ? "active" : ""}`}
                       onClick={() => setMode("translation")}
                     >
                       แปลทีละอายะฮ์
                     </button>
                     <button
+                      type="button"
                       className={`mode-btn ${mode === "tafsir" ? "active" : ""}`}
                       onClick={() => setMode("tafsir")}
                     >
                       คำแปล + ตัฟซีรย่อ
                     </button>
                     <button
+                      type="button"
                       className={`mode-btn ${mode === "mushaf" ? "active" : ""}`}
                       onClick={() => setMode("mushaf")}
                     >
-                      มุศฮัฟ (ภาษาอาหรับล้วน)
+                      มุศฮัฟล้วน
+                    </button>
+                    <button
+                      type="button"
+                      className={`mode-btn ${mode === "mindmap" ? "active" : ""}`}
+                      onClick={() => setMode("mindmap")}
+                    >
+                      <i className="ti ti-sitemap" style={{ marginRight: 4, fontSize: 13 }} />
+                      แผนภาพซูเราะฮ์
                     </button>
                   </div>
 
-                  {/* Font Resizing Controls */}
+                  {/* Font Resizing Controls (hidden in Mindmap mode) */}
+                  {mode !== "mindmap" && (
                   <div style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                       <span style={{ fontSize: 11, color: "var(--quran-t2)" }}>อาหรับ:</span>
@@ -337,6 +340,7 @@ export default function QuranHeader({
                       </div>
                     )}
                   </div>
+                  )}
                 </div>
               )}
 

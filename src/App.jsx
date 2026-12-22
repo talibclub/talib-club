@@ -1,8 +1,12 @@
-import { Component, useEffect, useState, lazy, Suspense, useRef, useMemo } from "react"
+import { Component, useCallback, useEffect, useState, lazy, Suspense, useRef, useMemo } from "react"
 import { useNavigate, useLocation, useSearchParams, Routes, Route, Navigate } from "react-router-dom"
 import { useTheme } from "./hooks/useTheme.js"
 import { useAuth } from "./hooks/useAuth.js"
 import Nav from "./components/Nav.jsx"
+import SiteFooter from "./components/SiteFooter.jsx"
+import MobileBottomNav from "./components/MobileBottomNav.jsx"
+import GlobalSearchModal from "./components/GlobalSearchModal.jsx"
+import FeedbackModal from "./components/FeedbackModal.jsx"
 import { useAudio } from "./context/AudioContext.jsx"
 import { getPagePath } from "./utils/url.js"
 
@@ -36,8 +40,8 @@ const LibraryDetail = lazyWithRetry(() => import("./pages/LibraryDetail.jsx"))
 const Media = lazyWithRetry(() => import("./pages/Media.jsx"))
 const MediaDetail = lazyWithRetry(() => import("./pages/MediaDetail.jsx"))
 const Scholars = lazyWithRetry(() => import("./pages/Scholars.jsx"))
-const Quran = lazyWithRetry(() => import("./pages/Quran.jsx"))
 const Tracking = lazyWithRetry(() => import("./pages/Tracking.jsx"))
+const NotFound = lazyWithRetry(() => import("./pages/NotFound.jsx"))
 const Auth = lazyWithRetry(() => import("./pages/Auth.jsx"))
 const MemberDashboard = lazyWithRetry(() => import("./pages/MemberDashboard.jsx"))
 const StaffDashboard = lazyWithRetry(() => import("./pages/StaffDashboard.jsx"))
@@ -50,6 +54,8 @@ const OpenHouse = lazyWithRetry(() => import("./pages/OpenHouse.jsx"))
 const OpenHouseCampus = lazyWithRetry(() => import("./pages/OpenHouseCampus.jsx"))
 const BookCampaigns = lazyWithRetry(() => import("./pages/BookCampaigns.jsx"))
 const BookRegistration = lazyWithRetry(() => import("./pages/BookRegistration.jsx"))
+const Duas = lazyWithRetry(() => import("./pages/Duas.jsx"))
+const Quran = lazyWithRetry(() => import("./pages/Quran.jsx"))
 import { Toaster } from "react-hot-toast"
 import PWAInstallBanner from "./components/PWAInstallBanner.jsx"
 import "./styles/global.css"
@@ -57,8 +63,13 @@ import "./styles/dashboard.css"
 import { useContentCollection } from "./lib/contentStore.js"
 import { syncServerTime, safeDateNow } from "./utils/time.js"
 
-import { getMs, getLocalDayKey } from "./utils/streak.js"
+import { getLocalDayKey } from "./utils/streak.js"
 import { attemptStaleBundleRecovery } from "./utils/recovery.js"
+
+const NAV_HIDDEN_PAGES = new Set(["duas"])
+const FOOTER_HIDDEN_PAGES = new Set(["reader", "admin", "staff-work", "staff-translation", "staff-members", "quran", "duas"])
+const BOTTOM_NAV_HIDDEN_PAGES = new Set(["reader", "admin", "staff-work", "staff-translation", "staff-members", "duas"])
+const WIDE_PAGES = new Set(["quran", "member", "admin", "staff", "staff-work", "staff-translation", "staff-members"])
 
 const urlToPage = {
   "": "home",
@@ -84,6 +95,7 @@ const urlToPage = {
   "openhouse-campus": "openhouse-campus",
   "books": "books",
   "book-register": "book-register",
+  "duas": "duas",
 }
 
 export default function App() {
@@ -111,7 +123,21 @@ export default function App() {
     return Object.keys(parsed).length > 0 ? parsed : null
   }, [location.state, searchString])
   const [countdownText, setCountdownText] = useState("")
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
   const { playingAudio, audioState, autoplayNext, setAutoplayNext, pause, resume, stop } = useAudio()
+
+  // Global Cmd+K / Ctrl+K shortcut for search
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault()
+        setSearchOpen(prev => !prev)
+      }
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [])
 
   // Sync server time offset on mount
   useEffect(() => {
@@ -123,31 +149,45 @@ export default function App() {
     window.scrollTo(0, 0)
   }, [location.pathname])
 
-  // Site Visit Tracker
+  // Site Visit & Page Navigation Activity Tracker (logs each route visit, capped per session)
+  const lastLoggedVisitRef = useRef({ key: "", ts: 0 })
   useEffect(() => {
-    if (authState?.loading) return; // Wait for auth to resolve
-    
+    if (authState?.loading) return
+
+    const fullPath = (location.pathname + location.search).slice(0, 250) || "/"
+    const currentUid = authState?.user?.uid || "unknown"
+    const dedupKey = `${currentUid}:${fullPath}`
+    const nowMs = Date.now()
+
+    // Avoid duplicate logs for the same path within 15 seconds
+    if (lastLoggedVisitRef.current.key === dedupKey && nowMs - lastLoggedVisitRef.current.ts < 15000) {
+      return
+    }
+
+    const sessionCount = Number(sessionStorage.getItem("talib_visit_log_count") || "0")
+    if (sessionCount >= 30) return
+
+    lastLoggedVisitRef.current = { key: dedupKey, ts: nowMs }
+
     const logVisit = async () => {
       try {
-        if (!sessionStorage.getItem("talib_visited_session")) {
-          sessionStorage.setItem("talib_visited_session", "true")
-          const { addDoc, collection, serverTimestamp } = await import("firebase/firestore")
-          const { db } = await import("./lib/firebase.js")
-          await addDoc(collection(db, "site_visits"), {
-            createdAt: serverTimestamp(),
-            userAgent: navigator.userAgent,
-            path: window.location.pathname,
-            uid: authState?.user?.uid || "unknown",
-            displayName: authState?.user?.displayName || "unknown",
-            email: authState?.user?.email || "unknown"
-          })
-        }
+        sessionStorage.setItem("talib_visit_log_count", String(sessionCount + 1))
+        const { addDoc, collection, serverTimestamp } = await import("firebase/firestore")
+        const { db } = await import("./lib/firebase.js")
+        await addDoc(collection(db, "site_visits"), {
+          createdAt: serverTimestamp(),
+          userAgent: String(navigator.userAgent || "").slice(0, 500),
+          path: fullPath,
+          uid: currentUid.slice(0, 120),
+          displayName: String(authState?.profile?.displayName || authState?.user?.displayName || "unknown").slice(0, 250),
+          email: String(authState?.user?.email || "unknown").slice(0, 250),
+        })
       } catch (err) {
-        console.error("Failed to log visit:", err)
+        if (import.meta.env.DEV) console.error("Failed to log visit:", err)
       }
     }
     logVisit()
-  }, [authState?.loading, authState?.user])
+  }, [authState?.loading, authState?.user, authState?.profile?.displayName, location.pathname, location.search])
 
   useEffect(() => {
     window.__isStaff = authState?.isStaff;
@@ -182,11 +222,20 @@ export default function App() {
     return () => clearInterval(interval)
   }, [uid])
 
-  // --- Realtime Countdown Banner (1s tick, 23:00 hour) ---
-  // H5: Uses visibilitychange to pause when tab is hidden (saves CPU/battery)
+  // --- Realtime Countdown Banner (adaptive: 1s during 23:00 hour, 30s otherwise) ---
   useEffect(() => {
-    if (!uid) return
-    let interval = null
+    if (!uid) {
+      setCountdownText("")
+      return
+    }
+    let timerId = null
+
+    const scheduleNext = (delay) => {
+      clearTimeout(timerId)
+      if (!document.hidden) {
+        timerId = setTimeout(tick, delay)
+      }
+    }
 
     const tick = () => {
       const now = new Date(safeDateNow())
@@ -204,37 +253,42 @@ export default function App() {
           const m = Math.floor(secondsLeft / 60)
           const s = secondsLeft % 60
           setCountdownText(`${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`)
+          scheduleNext(1000)
+          return
         } else {
           setCountdownText("")
           if (countdownNotifRef.current) {
             countdownNotifRef.current.close()
             countdownNotifRef.current = null
           }
+          scheduleNext(30000)
+          return
         }
       } else {
-        setCountdownText("")
+        setCountdownText(prev => (prev ? "" : prev))
+        scheduleNext(30000)
       }
     }
 
-    const start = () => { if (!interval) interval = setInterval(tick, 1000) }
-    const stopTick = () => { clearInterval(interval); interval = null }
-    const onVisibility = () => document.hidden ? stopTick() : start()
+    const onVisibility = () => {
+      if (document.hidden) {
+        clearTimeout(timerId)
+        timerId = null
+      } else {
+        tick()
+      }
+    }
 
     document.addEventListener('visibilitychange', onVisibility)
-    start()
+    tick()
 
     return () => {
-      stopTick()
+      clearTimeout(timerId)
       document.removeEventListener('visibilitychange', onVisibility)
     }
   }, [uid, readingSessions])
 
-
-
-
-
-
-  const go = (p, data = null, options = {}) => {
+  const go = useCallback((p, data = null, options = {}) => {
     const urlPath = getPagePath(p, data);
     const currentFull = location.pathname + location.search;
     const autoFrom = p === "auth" && location.pathname !== "/" && location.pathname !== "/auth" ? currentFull : undefined;
@@ -249,34 +303,31 @@ export default function App() {
     if (!options.noScroll) {
       window.scrollTo(0, 0)
     }
-  }
+  }, [location.pathname, location.search, navigate])
 
-  if (authState.loading) {
-    return (
-      <div className={`app ${theme}`} style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100vh", width: "100vw", background: "var(--bg)" }}>
-        <div style={{ textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", animation: "pageFadeIn 0.5s ease-out" }}>
-          <span style={{ fontFamily: '"Times New Roman", Times, serif', color: "var(--text)", fontSize: "48px", fontWeight: "bold", letterSpacing: "2px", textTransform: "uppercase", marginBottom: 32, animation: "countdown-pulse 2.5s infinite" }}>
-            Talib
-          </span>
-          <i className="ti ti-loader-2 spin" style={{ fontSize: 36, color: "var(--teal)", marginBottom: 20 }}></i>
-          <p style={{ color: "var(--t2)", fontSize: 15, fontWeight: 500, letterSpacing: 0.5 }}>กำลังเตรียมความพร้อมของระบบ...</p>
-        </div>
-      </div>
-    )
-  }
+  const showNav = !NAV_HIDDEN_PAGES.has(page)
+  const showFooter = !FOOTER_HIDDEN_PAGES.has(page)
+  const showBottomNav = !BOTTOM_NAV_HIDDEN_PAGES.has(page)
 
   return (
-    <div className={`app ${theme}`}>
+    <div className={`app ${theme} ${showBottomNav ? "has-bottom-nav" : ""}`}>
       <Toaster position="top-right" toastOptions={{ style: { fontFamily: "'Prompt', sans-serif", fontSize: 14 } }} />
       
-      <Nav
-        page={page}
-        go={go}
-        theme={theme}
-        setTheme={setTheme}
-        authState={authState}
-        readingSessions={readingSessions}
-      />
+      {showNav && (
+        <Nav
+          page={page}
+          go={go}
+          theme={theme}
+          setTheme={setTheme}
+          authState={authState}
+          readingSessions={readingSessions}
+          countdownText={countdownText}
+          onOpenSearch={() => setSearchOpen(true)}
+          onOpenFeedback={() => setFeedbackOpen(true)}
+        />
+      )}
+      <GlobalSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} go={go} />
+      <FeedbackModal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} authState={authState} />
       {countdownText && (
         <div
           className="countdown-banner"
@@ -304,11 +355,11 @@ export default function App() {
           <i className="ti ti-chevron-right" style={{ fontSize: 14, opacity: 0.7 }} />
         </div>
       )}
-      <main className={`${page === "quran" || page === "member" ? "wide" : ""} fade-in-active`}>
+      <main className={`${page === "duas" ? "sanctuary-main" : WIDE_PAGES.has(page) ? "wide" : ""} fade-in-active`}>
         <PageErrorBoundary resetKey={`${page}:${JSON.stringify(ctx || {})}`} go={go}>
-          <Suspense fallback={<LoadingState />}>
+          <Suspense fallback={<LoadingState message="กำลังโหลดหน้าเว็บ..." />}>
             <Routes>
-              <Route path="/" element={<Home go={go} />} />
+              <Route path="/" element={<Home go={go} authState={authState} readingSessions={readingSessions} onOpenSearch={() => setSearchOpen(true)} />} />
               <Route path="/articles" element={<Articles go={go} authState={authState} ctx={ctx} />} />
               <Route path="/article" element={<ArticleDetail item={ctx} go={go} authState={authState} />} />
               <Route path="/article/:id" element={<ArticleDetail item={ctx} go={go} authState={authState} />} />
@@ -335,9 +386,7 @@ export default function App() {
               <Route path="/media-detail/:id/:slug" element={<MediaDetail item={ctx} go={go} authState={authState} />} />
               <Route path="/scholars" element={<Scholars />} />
               <Route path="/quran" element={
-                <RequireLogin authState={authState}>
-                  <MemberDashboard authState={authState} go={go} initialView="quran" ctx={ctx} />
-                </RequireLogin>
+                <Quran authState={authState} initialSura={ctx?.sura} initialAyah={ctx?.ayah} />
               } />
               <Route path="/tracking-system" element={<Tracking authState={authState} />} />
               <Route path="/auth" element={<Auth authState={authState} go={go} />} />
@@ -376,18 +425,22 @@ export default function App() {
               <Route path="/openhouse-campus" element={<OpenHouseCampus go={go} ctx={ctx} />} />
               <Route path="/books" element={<BookCampaigns go={go} />} />
               <Route path="/book-register" element={<BookRegistration go={go} ctx={ctx} />} />
+              <Route path="/duas" element={<Duas go={go} theme={theme} setTheme={setTheme} />} />
               <Route path="/reader" element={
                 <RequireLogin authState={authState}>
                   <ReadingApp authState={authState} go={go} ctx={ctx} theme={theme} />
                 </RequireLogin>
               } />
-              <Route path="*" element={<Navigate to="/" replace />} />
+              <Route path="*" element={<NotFound go={go} />} />
             </Routes>
           </Suspense>
         </PageErrorBoundary>
       </main>
+      {showFooter && <SiteFooter go={go} onOpenFeedback={() => setFeedbackOpen(true)} />}
+      {page !== "reader" && page !== "duas" && !playingAudio && <ScrollToTopFab />}
+      {showBottomNav && <MobileBottomNav page={page} go={go} isLoggedIn={!!authState?.user} />}
       {playingAudio && (
-        <div style={{
+        <div className="floating-audio-player" style={{
           position: "fixed",
           bottom: 24,
           right: 24,
@@ -566,11 +619,37 @@ function RequireStaff({ authState, children }) {
   return children
 }
 
-function LoadingState() {
+function ScrollToTopFab() {
+  const [visible, setVisible] = useState(false)
+
+  useEffect(() => {
+    const onScroll = () => {
+      setVisible(window.scrollY > 360)
+    }
+    window.addEventListener("scroll", onScroll, { passive: true })
+    onScroll()
+    return () => window.removeEventListener("scroll", onScroll)
+  }, [])
+
+  return (
+    <button
+      type="button"
+      className={`scroll-top-fab ${visible ? "visible" : ""}`}
+      onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+      aria-label="กลับขึ้นด้านบน"
+      title="กลับขึ้นด้านบน"
+      tabIndex={visible ? 0 : -1}
+    >
+      <i className="ti ti-arrow-up" style={{ fontSize: 18 }} />
+    </button>
+  )
+}
+
+function LoadingState({ message = "กำลังตรวจสอบสถานะผู้ใช้..." }) {
   return (
     <div className="card" style={{ maxWidth: 420, margin: "44px auto", padding: 24, textAlign: "center" }}>
       <i className="ti ti-loader-2 spin" style={{ fontSize: 28, color: "var(--teal)" }}></i>
-      <p style={{ marginTop: 10 }}>กำลังตรวจสอบสถานะผู้ใช้...</p>
+      <p style={{ marginTop: 10 }}>{message}</p>
     </div>
   )
 }

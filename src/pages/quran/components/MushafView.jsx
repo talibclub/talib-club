@@ -20,11 +20,14 @@ export default function MushafView({
       className="mushaf-flow"
       style={{
         fontSize: `${arabicSize}px`,
-        fontFamily: quranFont === "UthmanicHafs" ? "'UthmanicHafs', serif" : quranFont === "Amiri" ? "'Amiri', serif" : "'Noto Naskh Arabic', serif",
+        fontFamily: quranFont === "UthmanicHafs" ? "'UthmanicHafs', 'Amiri', 'Noto Naskh Arabic', serif" : quranFont === "Amiri" ? "'Amiri', 'Noto Naskh Arabic', serif" : "'Noto Naskh Arabic', 'Amiri', serif",
         color: "var(--text)",
         direction: "rtl",
         textAlign: isMobile ? "right" : "justify",
-        lineHeight: 2.3
+        lineHeight: 2.45,
+        maxWidth: 780,
+        margin: "0 auto",
+        width: "100%"
       }}
     >
       {verses && verses.length > 0 ? (

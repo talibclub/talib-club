@@ -1,4 +1,4 @@
-import { getDoc, doc, setDoc, deleteDoc } from "firebase/firestore"
+import { getDoc, doc, setDoc, deleteDoc, addDoc, collection, serverTimestamp } from "firebase/firestore"
 import { db, auth } from "../lib/firebase.js"
 
 const VAPID_PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY || '';
@@ -169,6 +169,20 @@ export async function triggerPushNotification(title, body, url = '/', filterOpti
         payload: { title, body, url }
       })
     });
+
+    // Mirror public broadcasts into Firestore `announcements` so all signed-in users
+    // receive them in realtime inside the in-app Notification Bell (even without Web Push).
+    if (!filterOptions?.isStaffOnly && auth.currentUser) {
+      addDoc(collection(db, "announcements"), {
+        title: String(title || "").slice(0, 200),
+        body: String(body || "").slice(0, 1000),
+        url: typeof url === "string" && url.startsWith("/") ? url.slice(0, 250) : "/",
+        createdBy: auth.currentUser.uid,
+        createdAt: serverTimestamp(),
+      }).catch((err) => {
+        if (import.meta.env.DEV) console.warn("Failed to mirror announcement:", err)
+      })
+    }
 
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "ส่งแจ้งเตือนไม่สำเร็จ");

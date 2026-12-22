@@ -302,4 +302,328 @@
           0% { background-position: 200% 0; }
           100% { background-position: -200% 0; }
         }
+
+        /* ═══════════════════════════════════════════════════════
+           SURAH MINDMAP DIAGRAM (SVG + Branch Tree)
+           ═══════════════════════════════════════════════════════ */
+        .qmm-wrap {
+          display: flex;
+          flex-direction: column;
+          gap: 16px;
+        }
+        .qmm-head {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 12px;
+        }
+        .qmm-title {
+          margin: 0 0 2px;
+          font-size: 17px;
+          font-weight: 600;
+          color: var(--quran-text);
+        }
+        .qmm-sub {
+          font-size: 12px;
+          color: var(--quran-t2);
+        }
+        .qmm-seg {
+          display: inline-flex;
+          background: var(--quran-br2);
+          padding: 3px;
+          border-radius: 10px;
+          gap: 2px;
+        }
+        .qmm-seg button {
+          border: none;
+          background: transparent;
+          color: var(--quran-t2);
+          padding: 6px 12px;
+          border-radius: 7px;
+          font-family: inherit;
+          font-size: 12px;
+          font-weight: 500;
+          cursor: pointer;
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          transition: all 0.15s;
+        }
+        .qmm-seg button.active {
+          background: var(--quran-card-bg);
+          color: var(--quran-teal);
+          font-weight: 600;
+          box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+        }
+        .qmm-hub {
+          padding: 14px 16px;
+          border-radius: 12px;
+          background: var(--quran-teal-bg);
+          border: 0.5px solid rgba(15, 110, 86, 0.25);
+        }
+        .qmm-hub-label {
+          display: inline-block;
+          font-size: 11px;
+          font-weight: 600;
+          color: var(--quran-teal);
+          margin-bottom: 4px;
+        }
+        .qmm-hub p {
+          margin: 0;
+          font-size: 13.5px;
+          color: var(--quran-text);
+          line-height: 1.65;
+        }
+        .qmm-svg-scroll {
+          overflow-x: auto;
+          border-radius: 14px;
+          border: 0.5px solid var(--quran-br);
+        }
+        .qmm-svg {
+          width: 100%;
+          min-width: 680px;
+          height: auto;
+          display: block;
+          font-family: 'Prompt', 'Sarabun', sans-serif;
+        }
+        .qmm-svg-bg {
+          fill: var(--bg2, #f4f2ec);
+        }
+        .qmm-svg-line {
+          stroke: var(--br, rgba(0, 0, 0, 0.18));
+        }
+        .qmm-svg-dot {
+          fill: var(--teal, #0f6e56);
+        }
+        .qmm-svg-root {
+          fill: var(--teal, #0f6e56);
+        }
+        .qmm-svg-root-ar {
+          fill: #ffffff;
+          font-family: 'Amiri', 'Noto Naskh Arabic', serif;
+        }
+        .qmm-svg-root-title {
+          fill: #ffffff;
+        }
+        .qmm-svg-root-meta {
+          fill: rgba(255, 255, 255, 0.8);
+        }
+        body.dark .qmm-svg-root-ar,
+        body.dark .qmm-svg-root-title {
+          fill: #06281f;
+        }
+        body.dark .qmm-svg-root-meta {
+          fill: rgba(6, 40, 31, 0.78);
+        }
+        .qmm-svg-node-group {
+          cursor: pointer;
+        }
+        .qmm-svg-node {
+          fill: var(--card, #ffffff);
+          stroke: var(--br, rgba(0, 0, 0, 0.12));
+          stroke-width: 1;
+          transition: stroke 0.15s;
+        }
+        .qmm-svg-node-group:hover .qmm-svg-node {
+          stroke: var(--teal, #0f6e56);
+          stroke-width: 1.5;
+        }
+        .qmm-svg-range {
+          fill: var(--teal, #0f6e56);
+        }
+        .qmm-svg-ntitle {
+          fill: var(--text, #1c1917);
+        }
+        .qmm-svg-nsum {
+          fill: var(--t2, #57534e);
+        }
+        .qmm-tree {
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+          padding-left: 16px;
+          border-left: 2px solid var(--quran-teal-bg);
+          margin-left: 4px;
+        }
+        .qmm-branch {
+          position: relative;
+          padding: 14px 16px;
+          border-radius: 12px;
+          background: var(--quran-bg);
+          border: 0.5px solid var(--quran-br);
+        }
+        .qmm-branch::before {
+          content: "";
+          position: absolute;
+          left: -18px;
+          top: 20px;
+          width: 14px;
+          height: 2px;
+          background: var(--quran-teal);
+          opacity: 0.5;
+        }
+        .qmm-branch-head {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 8px;
+          margin-bottom: 6px;
+        }
+        .qmm-branch-range {
+          font-size: 11px;
+          font-weight: 600;
+          color: var(--quran-teal);
+          background: var(--quran-teal-bg);
+          padding: 2px 9px;
+          border-radius: 99px;
+          white-space: nowrap;
+        }
+        .qmm-branch-head h4 {
+          margin: 0;
+          font-size: 14.5px;
+          font-weight: 600;
+          color: var(--quran-text);
+        }
+        .qmm-branch-sum {
+          margin: 0 0 10px;
+          font-size: 13px;
+          color: var(--quran-t2);
+          line-height: 1.7;
+        }
+        .qmm-asbab-list {
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+          margin-bottom: 10px;
+        }
+        .qmm-asbab-tag {
+          display: flex;
+          align-items: baseline;
+          flex-wrap: wrap;
+          gap: 6px;
+          padding: 7px 11px;
+          border-radius: 8px;
+          background: var(--quran-teal-bg);
+          border: 0.5px solid rgba(15, 110, 86, 0.22);
+          font-size: 12px;
+          color: var(--quran-text);
+          line-height: 1.55;
+        }
+        .qmm-asbab-tag a {
+          color: var(--quran-teal);
+          text-decoration: none;
+          font-size: 11px;
+          font-weight: 500;
+        }
+        .qmm-sub-box {
+          border-radius: 10px;
+          background: var(--quran-card-bg);
+          border: 0.5px solid var(--quran-br);
+          padding: 4px 10px;
+          margin-bottom: 12px;
+        }
+        .qmm-ayah-row {
+          width: 100%;
+          text-align: left;
+          background: transparent;
+          border: none;
+          border-top: 0.5px solid var(--quran-br2);
+          padding: 8px 4px;
+          display: grid;
+          grid-template-columns: 46px minmax(0, 1fr) 16px;
+          align-items: baseline;
+          gap: 8px;
+          cursor: pointer;
+          font-family: inherit;
+          color: var(--quran-text);
+          transition: background 0.12s;
+        }
+        .qmm-ayah-row:first-child {
+          border-top: none;
+        }
+        .qmm-ayah-row:hover {
+          background: var(--quran-teal-bg);
+          border-radius: 6px;
+        }
+        .qmm-ayah-num {
+          font-size: 11.5px;
+          font-weight: 600;
+          color: var(--quran-teal);
+          font-variant-numeric: tabular-nums;
+          font-family: 'IBM Plex Mono', monospace;
+        }
+        .qmm-ayah-text {
+          font-size: 12.5px;
+          color: var(--quran-t2);
+          line-height: 1.6;
+        }
+        .qmm-ayah-go {
+          font-size: 13px;
+          color: var(--quran-t3);
+          align-self: center;
+        }
+        .qmm-expand-btn {
+          width: 100%;
+          border: none;
+          border-top: 0.5px solid var(--quran-br2);
+          background: transparent;
+          color: var(--quran-teal);
+          padding: 8px 4px;
+          font-family: inherit;
+          font-size: 12px;
+          font-weight: 500;
+          cursor: pointer;
+          text-align: center;
+        }
+        .qmm-expand-btn:hover {
+          text-decoration: underline;
+        }
+        .qmm-branch-foot {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          flex-wrap: wrap;
+          gap: 8px;
+        }
+        .qmm-jump-btn {
+          border: 0.5px solid var(--quran-teal);
+          background: transparent;
+          color: var(--quran-teal);
+          padding: 5px 12px;
+          border-radius: 99px;
+          font-family: inherit;
+          font-size: 12px;
+          font-weight: 500;
+          cursor: pointer;
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          transition: all 0.15s;
+        }
+        .qmm-jump-btn:hover {
+          background: var(--quran-teal);
+          color: #fff;
+        }
+        .qmm-ref-link {
+          font-size: 11.5px;
+          color: var(--quran-t2);
+          text-decoration: none;
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+        }
+        .qmm-ref-link:hover {
+          color: var(--quran-teal);
+          text-decoration: underline;
+        }
+        .qmm-disclaimer {
+          margin: 4px 0 0;
+          font-size: 11.5px;
+          color: var(--quran-t3);
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          line-height: 1.5;
+        }
       

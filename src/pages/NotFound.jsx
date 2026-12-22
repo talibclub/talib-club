@@ -15,22 +15,30 @@ export default function NotFound({ go }) {
   }
 
   return (
-    <div style={{ maxWidth: 640, margin: "0 auto", padding: "60px 20px", textAlign: "center" }}>
+    <div style={{ maxWidth: 560, margin: "0 auto", padding: "64px 20px", textAlign: "center" }}>
       <SEOHead
         title="ไม่พบหน้าที่ต้องการ | Talib Club"
         description="ขออภัย ไม่พบหน้าที่คุณต้องการ อาจถูกย้ายหรือลบไปแล้ว"
         noIndex
       />
-      <i className="ti ti-map-search" style={{ fontSize: 48, color: "var(--teal)" }} />
-      <h1 style={{ marginTop: 16 }}>ไม่พบหน้าที่ต้องการ</h1>
-      <p style={{ color: "var(--sub)", marginBottom: 28 }}>
+      <div style={{
+        width: 72, height: 72, borderRadius: "50%", margin: "0 auto 20px",
+        background: "var(--teal-bg)", color: "var(--teal)",
+        display: "flex", alignItems: "center", justifyContent: "center"
+      }}>
+        <i className="ti ti-map-search" style={{ fontSize: 34 }} />
+      </div>
+      <h1 style={{ marginBottom: 10 }}>ไม่พบหน้าที่ต้องการ</h1>
+      <p style={{ color: "var(--t2)", marginBottom: 28 }}>
         ขออภัย หน้าที่คุณเปิดอาจถูกย้าย เปลี่ยนชื่อ หรือลบไปแล้ว
       </p>
-      <nav style={{ display: "flex", flexWrap: "wrap", gap: 12, justifyContent: "center" }}>
-        <a className="btn" href="/" onClick={open("home")}>กลับหน้าแรก</a>
-        <a className="sec-link" href="/articles" onClick={open("articles")}>บทความ</a>
-        <a className="sec-link" href="/library" onClick={open("library")}>ห้องสมุด</a>
-        <a className="sec-link" href="/media" onClick={open("media")}>มีเดีย</a>
+      <nav style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "center", alignItems: "center" }}>
+        <a className="btn btn-teal" href="/" onClick={open("home")} style={{ textDecoration: "none" }}>
+          <i className="ti ti-home" style={{ fontSize: 15 }}></i>กลับหน้าแรก
+        </a>
+        <a className="btn btn-outline" href="/articles" onClick={open("articles")} style={{ textDecoration: "none" }}>บทความ</a>
+        <a className="btn btn-outline" href="/library" onClick={open("library")} style={{ textDecoration: "none" }}>ห้องสมุด</a>
+        <a className="btn btn-outline" href="/media" onClick={open("media")} style={{ textDecoration: "none" }}>มีเดีย</a>
       </nav>
     </div>
   )

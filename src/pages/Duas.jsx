@@ -1,0 +1,789 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useSearchParams } from "react-router-dom"
+import toast from "react-hot-toast"
+import SEOHead, { BASE_URL } from "../components/SEOHead.jsx"
+import { AUTHENTIC_DUAS, DUA_CATEGORIES, ADHKAR_EDITIONS, getMorningAdhkar, getEveningAdhkar } from "../data/duas.js"
+import "../styles/duas.css"
+
+const AR_SIZES = { sm: 24, md: 28, lg: 34, xl: 40 }
+const AR_SIZE_OPTIONS = [
+  { id: "sm", label: "เล็ก" },
+  { id: "md", label: "กลาง" },
+  { id: "lg", label: "ใหญ่" },
+  { id: "xl", label: "ใหญ่มาก" },
+]
+
+function getTodayKey() {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
+}
+
+function getInitialMode(paramMode) {
+  if (paramMode === "morning" || paramMode === "evening" || paramMode === "all") return paramMode
+  const hour = new Date().getHours()
+  if (hour >= 15 || hour < 3) return "evening"
+  return "morning"
+}
+
+export default function Duas({ go, theme, setTheme }) {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [mode, setMode] = useState(() => getInitialMode(searchParams.get("mode")))
+  const [edition, setEdition] = useState(() => {
+    try {
+      const saved = localStorage.getItem("talib_adhkar_edition")
+      if (saved && ADHKAR_EDITIONS.some(e => e.id === saved)) return saved
+    } catch { /* ignore */ }
+    return "hisn"
+  })
+  const [focusIdx, setFocusIdx] = useState(0)
+  const [category, setCategory] = useState("all")
+  const [search, setSearch] = useState("")
+
+  // Clean modal sheets
+  const [openSheet, setOpenSheet] = useState(null) // null | "settings" | "index" | "edition"
+  const [showTranslit, setShowTranslit] = useState(false)
+  const [showTranslation, setShowTranslation] = useState(false)
+  const [peekMeaningId, setPeekMeaningId] = useState(null)
+  const [autoAdvance, setAutoAdvance] = useState(true)
+  const [arSize, setArSize] = useState("lg")
+
+  const autoAdvanceRef = useRef(null)
+  const touchStartRef = useRef(null)
+
+  const todayKey = getTodayKey()
+  const storageKey = `talib_adhkar_progress_${todayKey}_${mode}`
+
+  const [counts, setCounts] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(storageKey) || "{}")
+    } catch {
+      return {}
+    }
+  })
+
+  useEffect(() => {
+    const m = searchParams.get("mode")
+    if (m === "morning" || m === "evening" || m === "all") {
+      setMode(m)
+      setFocusIdx(0)
+    }
+  }, [searchParams])
+
+  useEffect(() => {
+    try {
+      setCounts(JSON.parse(localStorage.getItem(storageKey) || "{}") )
+    } catch {
+      setCounts({})
+    }
+  }, [storageKey])
+
+  useEffect(() => {
+    return () => {
+      if (autoAdvanceRef.current) clearTimeout(autoAdvanceRef.current)
+    }
+  }, [])
+
+  const switchMode = (nextMode) => {
+    if (autoAdvanceRef.current) clearTimeout(autoAdvanceRef.current)
+    setMode(nextMode)
+    setFocusIdx(0)
+    setOpenSheet(null)
+    setSearchParams({ mode: nextMode }, { replace: true })
+    window.scrollTo(0, 0)
+  }
+
+  const morningList = useMemo(() => getMorningAdhkar(edition), [edition])
+  const eveningList = useMemo(() => getEveningAdhkar(edition), [edition])
+  const activeEditionObj = useMemo(
+    () => ADHKAR_EDITIONS.find(e => e.id === edition) || ADHKAR_EDITIONS[0],
+    [edition]
+  )
+
+  const categoryCounts = useMemo(() => {
+    const map = { all: AUTHENTIC_DUAS.length }
+    for (const d of AUTHENTIC_DUAS) {
+      map[d.category] = (map[d.category] || 0) + 1
+    }
+    return map
+  }, [])
+
+  const selectEdition = (nextEdition) => {
+    setEdition(nextEdition)
+    setFocusIdx(0)
+    setOpenSheet(null)
+    try { localStorage.setItem("talib_adhkar_edition", nextEdition) } catch { /* ignore */ }
+    const edObj = ADHKAR_EDITIONS.find(e => e.id === nextEdition)
+    if (edObj) toast.success(`เปลี่ยนเป็น${edObj.fullLabel}`, { duration: 1800 })
+    window.scrollTo(0, 0)
+  }
+
+  const activeList = useMemo(() => {
+    if (mode === "morning") return morningList
+    if (mode === "evening") return eveningList
+    const q = search.trim().toLowerCase()
+    return AUTHENTIC_DUAS.filter(d => {
+      if (category !== "all" && d.category !== category) return false
+      if (!q) return true
+      return (
+        d.title.toLowerCase().includes(q) ||
+        d.th.toLowerCase().includes(q) ||
+        d.translit.toLowerCase().includes(q) ||
+        d.ar.includes(q) ||
+        d.source.toLowerCase().includes(q)
+      )
+    })
+  }, [mode, morningList, eveningList, category, search])
+
+  const isGuidedAdhkar = mode === "morning" || mode === "evening"
+  const safeFocusIdx = Math.min(focusIdx, Math.max(0, activeList.length - 1))
+  const currentDua = isGuidedAdhkar ? activeList[safeFocusIdx] : null
+
+  const completedInMode = useMemo(() => {
+    return activeList.filter(d => (counts[d.id] || 0) >= d.count).length
+  }, [activeList, counts])
+
+  const progressPct = activeList.length ? Math.round((completedInMode / activeList.length) * 100) : 0
+  const allCompleted = isGuidedAdhkar && activeList.length > 0 && completedInMode === activeList.length
+
+  const tapCount = useCallback((dua, allowAutoAdvance = false) => {
+    if (!dua) return
+    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+      navigator.vibrate(14)
+    }
+    setCounts(prev => {
+      const cur = prev[dua.id] || 0
+      const next = cur >= dua.count ? 0 : cur + 1
+      const updated = { ...prev, [dua.id]: next }
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(updated))
+      } catch { /* ignore */ }
+
+      if (next === dua.count && allowAutoAdvance && autoAdvance) {
+        if (safeFocusIdx < activeList.length - 1) {
+          if (autoAdvanceRef.current) clearTimeout(autoAdvanceRef.current)
+          autoAdvanceRef.current = setTimeout(() => {
+            setFocusIdx(idx => Math.min(idx + 1, activeList.length - 1))
+            window.scrollTo({ top: 0, behavior: "smooth" })
+          }, 360)
+        }
+      }
+      return updated
+    })
+  }, [storageKey, safeFocusIdx, activeList.length, autoAdvance])
+
+  // Keyboard navigation in Focus Mode (Left/Right/Space)
+  useEffect(() => {
+    if (!isGuidedAdhkar || openSheet) return
+    const onKey = (e) => {
+      if (e.target && ["INPUT", "TEXTAREA", "SELECT", "BUTTON", "A"].includes(e.target.tagName)) return
+      if (e.key === "ArrowRight") {
+        setFocusIdx(i => Math.min(i + 1, activeList.length - 1))
+      } else if (e.key === "ArrowLeft") {
+        setFocusIdx(i => Math.max(i - 1, 0))
+      } else if (e.key === " ") {
+        e.preventDefault()
+        tapCount(currentDua, true)
+      }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [isGuidedAdhkar, openSheet, activeList.length, currentDua, tapCount])
+
+  const onTouchStart = (e) => {
+    if (e.touches.length !== 1) return
+    touchStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }
+  }
+
+  const onTouchEnd = (e) => {
+    if (!touchStartRef.current || e.changedTouches.length !== 1) return
+    const dx = e.changedTouches[0].clientX - touchStartRef.current.x
+    const dy = e.changedTouches[0].clientY - touchStartRef.current.y
+    touchStartRef.current = null
+    if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      if (dx < 0) {
+        setFocusIdx(i => Math.min(i + 1, activeList.length - 1))
+      } else {
+        setFocusIdx(i => Math.max(i - 1, 0))
+      }
+    }
+  }
+
+  const resetProgress = () => {
+    setCounts({})
+    setFocusIdx(0)
+    try { localStorage.removeItem(storageKey) } catch { /* ignore */ }
+    toast.success("รีเซ็ตตัวนับวันนี้แล้ว")
+  }
+
+  const copyDua = async (e, dua, arText, thText) => {
+    if (e) e.stopPropagation()
+    const text = [
+      dua.title,
+      "",
+      arText,
+      "",
+      `คำแปล: ${thText}`,
+      `ที่มา: ${dua.source} (${dua.grade})`,
+    ].join("\n")
+    try {
+      await navigator.clipboard.writeText(text)
+      toast.success("คัดลอกบทดุอาอ์แล้ว")
+    } catch {
+      toast.error("คัดลอกไม่สำเร็จ")
+    }
+  }
+
+  return (
+    <div className="adhkar-app">
+      <SEOHead
+        title={mode === "morning" ? "อัซการ์ยามเช้าฉบับสมบูรณ์ | Talib Club" : mode === "evening" ? "อัซการ์ยามเย็นฉบับสมบูรณ์ | Talib Club" : "คลังดุอาอ์และอัซการ์ศอเฮียะฮ์ | Talib Club"}
+        description="อัซการ์ยามเช้าและยามเย็นฉบับสมบูรณ์ครบ 24 บทตามหิสนุลมุสลิม ตรวจสอบความศอเฮียะฮ์จาก Al-Maktaba Al-Shamela ในโหมดอ่านโฟกัสเต็มหน้าจอ"
+        canonical={`${BASE_URL}/duas`}
+      />
+
+      {/* Minimal Distraction-Free App Top Bar */}
+      <header className="adhkar-topbar">
+        <button
+          type="button"
+          className="adhkar-top-btn"
+          onClick={() => (go ? go("home") : window.history.back())}
+          title="กลับหน้าหลัก"
+          aria-label="กลับหน้าหลัก"
+        >
+          <i className="ti ti-arrow-left" style={{ fontSize: 20 }} />
+        </button>
+
+        <div className="adhkar-mode-pills" role="tablist" aria-label="เลือกโหมดอัซการ์">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "morning"}
+            className={`adhkar-mode-pill ${mode === "morning" ? "active" : ""}`}
+            onClick={() => switchMode("morning")}
+          >
+            <i className="ti ti-sun-high" /> เช้า
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "evening"}
+            className={`adhkar-mode-pill ${mode === "evening" ? "active" : ""}`}
+            onClick={() => switchMode("evening")}
+          >
+            <i className="ti ti-moon-stars" /> เย็น
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "all"}
+            className={`adhkar-mode-pill ${mode === "all" ? "active" : ""}`}
+            onClick={() => switchMode("all")}
+          >
+            <i className="ti ti-book-2" /> คลังดุอาอ์
+          </button>
+        </div>
+
+        <div className="adhkar-top-right">
+          {isGuidedAdhkar && (
+            <button
+              type="button"
+              className={`adhkar-top-btn ${openSheet === "index" ? "active" : ""}`}
+              onClick={() => setOpenSheet(s => (s === "index" ? null : "index"))}
+              title="สารบัญบทอัซการ์ทั้งหมด"
+              aria-label="สารบัญบทอัซการ์ทั้งหมด"
+            >
+              <i className="ti ti-list-check" style={{ fontSize: 19 }} />
+            </button>
+          )}
+          <button
+            type="button"
+            className={`adhkar-top-btn ${openSheet === "settings" ? "active" : ""}`}
+            onClick={() => setOpenSheet(s => (s === "settings" ? null : "settings"))}
+            title="ตั้งค่าการอ่าน"
+            aria-label="ตั้งค่าการอ่าน"
+          >
+            Aa
+          </button>
+          {setTheme && (
+            <button
+              type="button"
+              className="adhkar-top-btn"
+              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+              title={theme === "dark" ? "สลับโหมดสว่าง" : "สลับโหมดมืด"}
+              aria-label="สลับโหมดสี"
+            >
+              <i className={`ti ${theme === "dark" ? "ti-sun" : "ti-moon"}`} style={{ fontSize: 18 }} />
+            </button>
+          )}
+        </div>
+      </header>
+
+      {/* Thin Progress Line */}
+      {isGuidedAdhkar && (
+        <div className="adhkar-progress-line" aria-hidden="true">
+          <div className={`adhkar-progress-fill theme-${mode}`} style={{ width: `${progressPct}%` }} />
+        </div>
+      )}
+
+      {/* ═══════════════════════════════════════════════════════
+          PURE FOCUS ADHKAR READER (Morning / Evening)
+         ═══════════════════════════════════════════════════════ */}
+      {isGuidedAdhkar && currentDua && (() => {
+        const currentCount = counts[currentDua.id] || 0
+        const done = currentCount >= currentDua.count
+        const barPct = Math.min(100, Math.round((currentCount / Math.max(1, currentDua.count)) * 100))
+        const arText = mode === "evening" && currentDua.arEvening ? currentDua.arEvening : currentDua.ar
+        const translitText = mode === "evening" && currentDua.translitEvening ? currentDua.translitEvening : currentDua.translit
+        const thText = mode === "evening" && currentDua.thEvening ? currentDua.thEvening : currentDua.th
+
+        return (
+          <>
+            <div
+              className="adhkar-focus-stage"
+              onTouchStart={onTouchStart}
+              onTouchEnd={onTouchEnd}
+              onClick={() => {
+                if (!allCompleted) tapCount(currentDua, true)
+              }}
+            >
+              {allCompleted && safeFocusIdx === activeList.length - 1 ? (
+                <div className="adhkar-done-card" onClick={(e) => e.stopPropagation()}>
+                  <div className="adhkar-done-icon">
+                    <i className="ti ti-check" />
+                  </div>
+                  <h2 style={{ margin: "0 0 8px", fontSize: 20, color: "var(--text)" }}>
+                    มาชาอัลลอฮ์! ครบทุกบทแล้ว
+                  </h2>
+                  <p style={{ margin: "0 0 20px", fontSize: 13.5, color: "var(--t2)", lineHeight: 1.7 }}>
+                    ท่านอ่าน{mode === "morning" ? "อัซการ์ยามเช้า" : "อัซการ์ยามเย็น"}ครบทั้ง {activeList.length} บทตามหิสนุลมุสลิมแล้ว ขออัลลอฮ์ทรงตอบรับและคุ้มครองท่าน
+                  </p>
+                  <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
+                    <button type="button" className="btn btn-outline btn-sm" onClick={() => setFocusIdx(0)}>
+                      ทบทวนตั้งแต่บทแรก
+                    </button>
+                    <button type="button" className="btn btn-teal btn-sm" onClick={resetProgress}>
+                      รีเซ็ตเพื่ออ่านใหม่
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="adhkar-focus-meta" onClick={(e) => e.stopPropagation()}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                      <div className="adhkar-edition-wrap">
+                        <button
+                          type="button"
+                          className="adhkar-edition-chip"
+                          onClick={() => setOpenSheet(s => (s === "edition" ? null : "edition"))}
+                          title="เปลี่ยนเวอร์ชันการเรียบเรียงอัซการ์"
+                        >
+                          <span>{activeEditionObj.label}</span>
+                          <i className="ti ti-chevron-down" style={{ fontSize: 13 }} />
+                        </button>
+
+                        {openSheet === "edition" && (
+                          <div className="adhkar-edition-menu" onClick={(e) => e.stopPropagation()}>
+                            <div className="adhkar-edition-list">
+                              {ADHKAR_EDITIONS.map(ed => {
+                                const isSelected = ed.id === edition
+                                const mCount = getMorningAdhkar(ed.id).length
+                                const eCount = getEveningAdhkar(ed.id).length
+                                return (
+                                  <button
+                                    key={ed.id}
+                                    type="button"
+                                    className={`adhkar-edition-card ${isSelected ? "selected" : ""}`}
+                                    onClick={() => selectEdition(ed.id)}
+                                  >
+                                    <div className="adhkar-edition-card-top">
+                                      <strong>{ed.fullLabel}</strong>
+                                      <span className="adhkar-edition-counts">
+                                        เช้า {mCount} · เย็น {eCount}
+                                      </span>
+                                    </div>
+                                    <p>{ed.desc}</p>
+                                  </button>
+                                )
+                              })}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        className="adhkar-focus-step"
+                        style={{ background: "none", border: "none", padding: 0, cursor: "pointer", fontFamily: "inherit" }}
+                        onClick={() => setOpenSheet(s => (s === "index" ? null : "index"))}
+                      >
+                        <span>บทที่ {safeFocusIdx + 1} / {activeList.length}</span>
+                        <span style={{ opacity: 0.6 }}>·</span>
+                        <span>เสร็จแล้ว {completedInMode}</span>
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      className="adhkar-top-btn"
+                      onClick={(e) => copyDua(e, currentDua, arText, thText)}
+                      title="คัดลอกบทนี้"
+                      aria-label="คัดลอกบทนี้"
+                    >
+                      <i className="ti ti-copy" style={{ fontSize: 16 }} />
+                    </button>
+                  </div>
+
+                  <h1 className="adhkar-focus-title">{currentDua.title}</h1>
+
+                  <div
+                    className="adhkar-arabic-pure"
+                    style={{ fontSize: AR_SIZES[arSize] }}
+                  >
+                    {arText}
+                  </div>
+
+                  {showTranslit && (
+                    <p className="adhkar-translit-pure">{translitText}</p>
+                  )}
+
+                  {(showTranslation || peekMeaningId === currentDua.id) ? (
+                    <div onClick={(e) => e.stopPropagation()}>
+                      {!showTranslit && peekMeaningId === currentDua.id && (
+                        <p className="adhkar-translit-pure">{translitText}</p>
+                      )}
+                      <p className="adhkar-th-pure">{thText}</p>
+                      {!showTranslation && (
+                        <div style={{ textAlign: "center", marginBottom: 14 }}>
+                          <button
+                            type="button"
+                            className="adhkar-peek-btn"
+                            onClick={() => setPeekMeaningId(null)}
+                          >
+                            ซ่อนความหมาย <i className="ti ti-chevron-up" style={{ fontSize: 13 }} />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div style={{ textAlign: "center", marginBottom: 18 }} onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        className="adhkar-peek-btn"
+                        onClick={() => setPeekMeaningId(currentDua.id)}
+                      >
+                        <i className="ti ti-book-2" style={{ fontSize: 14 }} />
+                        ดูคำอ่าน &amp; ความหมาย
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="adhkar-source-quiet" onClick={(e) => e.stopPropagation()}>
+                    <span>{currentDua.source} · {currentDua.grade}</span>
+                    {currentDua.shamelaUrl && (
+                      <a href={currentDua.shamelaUrl} target="_blank" rel="noreferrer">
+                        <span>{currentDua.shamelaLabel}</span>
+                        <i className="ti ti-external-link" style={{ fontSize: 12 }} />
+                      </a>
+                    )}
+                  </div>
+
+                  <div className="adhkar-tap-hint">
+                    แตะพื้นที่ว่างหรือปุ่มด้านล่างเพื่อนับ · ปัดซ้าย–ขวาเพื่อเปลี่ยนบท
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Ergonomic Fixed Bottom Thumb Bar */}
+            <div className="adhkar-bottom-dock">
+              <div className="adhkar-dock-inner">
+                <button
+                  type="button"
+                  className="adhkar-arrow-btn"
+                  disabled={safeFocusIdx === 0}
+                  onClick={() => { setFocusIdx(i => Math.max(0, i - 1)); window.scrollTo(0, 0) }}
+                  aria-label="บทก่อนหน้า"
+                >
+                  <i className="ti ti-chevron-left" />
+                </button>
+
+                <button
+                  type="button"
+                  className={`adhkar-tap-bar ${done ? "done" : ""}`}
+                  onClick={() => tapCount(currentDua, true)}
+                  aria-label={`นับจำนวนครั้ง ${currentCount} จาก ${currentDua.count}`}
+                >
+                  <div className="adhkar-tap-bar-fill" style={{ width: `${barPct}%` }} />
+                  <span className="adhkar-tap-bar-content">
+                    {done ? (
+                      <span className="adhkar-tap-done-label">
+                        <i className="ti ti-check" style={{ fontSize: 16 }} />
+                        ครบแล้ว
+                      </span>
+                    ) : (
+                      <>
+                        <span className="adhkar-tap-count-big">{currentCount}</span>
+                        <span className="adhkar-tap-count-total">/ {currentDua.count}</span>
+                      </>
+                    )}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  className="adhkar-arrow-btn"
+                  disabled={safeFocusIdx >= activeList.length - 1}
+                  onClick={() => { setFocusIdx(i => Math.min(activeList.length - 1, i + 1)); window.scrollTo(0, 0) }}
+                  aria-label="บทถัดไป"
+                >
+                  <i className="ti ti-chevron-right" />
+                </button>
+              </div>
+            </div>
+          </>
+        )
+      })()}
+
+      {/* ═══════════════════════════════════════════════════════
+          FULL LIBRARY MODE (คลังดุอาอ์ทั้งหมด 70 บท)
+         ═══════════════════════════════════════════════════════ */}
+      {!isGuidedAdhkar && (
+        <div className="adhkar-library-wrap">
+          <div className="notebook-search-box" style={{ marginBottom: 12 }}>
+            <i className="ti ti-search" style={{ color: "var(--t3)", fontSize: 15 }} />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={`ค้นหาจาก ${AUTHENTIC_DUAS.length} บทดุอาอ์และอัซการ์ศอเฮียะฮ์...`}
+              aria-label="ค้นหาบทดุอาอ์"
+            />
+            {search && (
+              <button type="button" onClick={() => setSearch("")} style={{ background: "none", border: "none", color: "var(--t3)", cursor: "pointer" }} aria-label="ล้างคำค้นหา">
+                <i className="ti ti-x" style={{ fontSize: 14 }} />
+              </button>
+            )}
+          </div>
+
+          <div className="pro-filter-strip" role="tablist" aria-label="หมวดหมู่ดุอาอ์" style={{ marginBottom: 16 }}>
+            {DUA_CATEGORIES.map(c => (
+              <button
+                key={c.id}
+                type="button"
+                role="tab"
+                aria-selected={category === c.id}
+                onClick={() => setCategory(c.id)}
+                className={`pro-filter-pill ${category === c.id ? "active" : ""}`}
+                style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+              >
+                <i className={`ti ${c.icon}`} style={{ fontSize: 14 }} />
+                <span>{c.label}</span>
+                <span style={{ fontSize: 11, opacity: 0.7 }}>({categoryCounts[c.id] || 0})</span>
+              </button>
+            ))}
+          </div>
+
+          {activeList.length === 0 ? (
+            <div className="card" style={{ padding: 48, textAlign: "center", color: "var(--t3)" }}>
+              ไม่พบบทดุอาอ์ที่ตรงกับคำค้นหา
+            </div>
+          ) : (
+            <div className="duas-list-stack">
+              {activeList.map((dua) => {
+                const currentCount = counts[dua.id] || 0
+                const done = currentCount >= dua.count
+                return (
+                  <article key={dua.id} className={`dua-editorial-card ${done ? "is-done" : ""}`}>
+                    <div className="dua-ed-head">
+                      <div>
+                        <h2 className="dua-ed-title">{dua.title}</h2>
+                        <div className="dua-ed-meta">
+                          <span className="dua-ed-grade">{dua.grade}</span>
+                          <span>·</span>
+                          <span>{dua.when}</span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className="adhkar-top-btn"
+                        onClick={(e) => copyDua(e, dua, dua.ar, dua.th)}
+                        aria-label="คัดลอกบทดุอาอ์"
+                      >
+                        <i className="ti ti-copy" style={{ fontSize: 16 }} />
+                      </button>
+                    </div>
+
+                    <div className="dua-ed-arabic" style={{ fontSize: AR_SIZES[arSize] }}>
+                      {dua.ar}
+                    </div>
+
+                    {showTranslit && <p className="dua-ed-translit">{dua.translit}</p>}
+                    {(showTranslation || peekMeaningId === dua.id) ? (
+                      <>
+                        {!showTranslit && peekMeaningId === dua.id && <p className="dua-ed-translit">{dua.translit}</p>}
+                        <p className="dua-ed-th">{dua.th}</p>
+                      </>
+                    ) : null}
+
+                    <div className="dua-ed-footer">
+                      <div className="dua-ed-source">
+                        {!showTranslation && (
+                          <button
+                            type="button"
+                            className="adhkar-peek-btn"
+                            style={{ padding: "4px 10px", fontSize: 11.5 }}
+                            onClick={() => setPeekMeaningId(id => (id === dua.id ? null : dua.id))}
+                          >
+                            {peekMeaningId === dua.id ? "ซ่อนความหมาย" : "ดูความหมาย"}
+                          </button>
+                        )}
+                        <span>{dua.source}</span>
+                        {dua.shamelaUrl && (
+                          <a href={dua.shamelaUrl} target="_blank" rel="noreferrer">
+                            <span>Shamela</span>
+                            <i className="ti ti-external-link" style={{ fontSize: 12 }} />
+                          </a>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        className={`dua-counter-pill ${done ? "done" : ""}`}
+                        onClick={() => tapCount(dua, false)}
+                      >
+                        <i className={`ti ${done ? "ti-check" : "ti-hand-click"}`} style={{ fontSize: 14 }} />
+                        <span>{currentCount} / {dua.count}</span>
+                      </button>
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Transparent Click-Outside Layer (No Dimmed Overlay) */}
+      {openSheet && (
+        <div className="adhkar-click-away" onClick={() => setOpenSheet(null)} aria-hidden="true" />
+      )}
+
+      {/* ═══════════════════════════════════════════════════════
+          ANCHORED POPOVER: DISPLAY SETTINGS (Aa — No Dimmed Backdrop)
+         ═══════════════════════════════════════════════════════ */}
+      {openSheet === "settings" && (
+        <div className="adhkar-popover-panel" onClick={(e) => e.stopPropagation()}>
+          <div className="adhkar-sheet-head">
+            <h3>ตั้งค่าการอ่าน</h3>
+            <button type="button" className="adhkar-top-btn" onClick={() => setOpenSheet(null)} aria-label="ปิด">
+              <i className="ti ti-x" />
+            </button>
+          </div>
+
+          <div className="adhkar-setting-row">
+            <span>ขนาดอาหรับ</span>
+            <div style={{ display: "flex", gap: 5 }}>
+              {AR_SIZE_OPTIONS.map(opt => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={`adhkar-toggle-pill ${arSize === opt.id ? "on" : ""}`}
+                  onClick={() => setArSize(opt.id)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="adhkar-setting-row">
+            <span>แสดงคำอ่านไทยตลอด</span>
+            <button
+              type="button"
+              className={`adhkar-toggle-pill ${showTranslit ? "on" : ""}`}
+              onClick={() => setShowTranslit(v => !v)}
+            >
+              {showTranslit ? "เปิด" : "ปิด"}
+            </button>
+          </div>
+
+          <div className="adhkar-setting-row">
+            <span>แสดงความหมายตลอด</span>
+            <button
+              type="button"
+              className={`adhkar-toggle-pill ${showTranslation ? "on" : ""}`}
+              onClick={() => setShowTranslation(v => !v)}
+            >
+              {showTranslation ? "เปิด" : "ปิด"}
+            </button>
+          </div>
+
+          <div className="adhkar-setting-row">
+            <span>เลื่อนบทอัตโนมัติ</span>
+            <button
+              type="button"
+              className={`adhkar-toggle-pill ${autoAdvance ? "on" : ""}`}
+              onClick={() => setAutoAdvance(v => !v)}
+            >
+              {autoAdvance ? "เปิด" : "ปิด"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ═══════════════════════════════════════════════════════
+          CLEAN SIDE DRAWER: ADHKAR INDEX (No Dimmed Backdrop)
+         ═══════════════════════════════════════════════════════ */}
+      {openSheet === "index" && isGuidedAdhkar && (
+        <aside className="adhkar-side-drawer" onClick={(e) => e.stopPropagation()} aria-label="สารบัญบทอัซการ์">
+          <div className="adhkar-side-drawer-head">
+            <div>
+              <h3>
+                {mode === "morning" ? `อัซการ์ยามเช้า (${completedInMode}/${activeList.length})` : `อัซการ์ยามเย็น (${completedInMode}/${activeList.length})`}
+              </h3>
+              <div style={{ fontSize: 11.5, color: "var(--teal)", marginTop: 2 }}>
+                {activeEditionObj.label}
+              </div>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              {completedInMode > 0 && (
+                <button type="button" className="adhkar-toggle-pill" onClick={resetProgress}>
+                  รีเซ็ต
+                </button>
+              )}
+              <button type="button" className="adhkar-top-btn" onClick={() => setOpenSheet(null)} aria-label="ปิด">
+                <i className="ti ti-x" />
+              </button>
+            </div>
+          </div>
+
+          <div className="adhkar-side-drawer-body">
+            <div className="adhkar-index-list">
+              {activeList.map((d, idx) => {
+                const c = counts[d.id] || 0
+                const dDone = c >= d.count
+                return (
+                  <button
+                    key={d.id}
+                    type="button"
+                    className={`adhkar-index-item ${idx === safeFocusIdx ? "current" : ""} ${dDone ? "done" : ""}`}
+                    onClick={() => {
+                      setFocusIdx(idx)
+                      setOpenSheet(null)
+                      window.scrollTo(0, 0)
+                    }}
+                  >
+                    <span className="adhkar-index-num">
+                      {dDone ? <i className="ti ti-check" style={{ fontSize: 13 }} /> : idx + 1}
+                    </span>
+                    <span className="adhkar-index-title">{d.title}</span>
+                    <span className="adhkar-index-badge">{c}/{d.count}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        </aside>
+      )}
+    </div>
+  )
+}

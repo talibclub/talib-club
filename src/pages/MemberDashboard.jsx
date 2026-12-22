@@ -163,13 +163,13 @@ export default function MemberDashboard({ authState, go, initialView = "overview
             <h1>ยินดีต้อนรับ, {name}</h1>
             <p>พื้นที่สมาชิกสำหรับติดตามการอ่าน บันทึกหนังสือ และจัดการข้อมูลบัญชี Talib Club</p>
           </div>
-          <div className="member-actions" style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+          <div className="member-actions">
             {authState?.isStaff && (
-              <button className="btn btn-teal" onClick={() => go("staff")} style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                <i className="ti ti-briefcase"></i>พื้นที่ปฏิบัติงานสตาฟ
+              <button className="btn btn-teal" onClick={() => go("staff")}>
+                <i className="ti ti-briefcase"></i>พื้นที่สตาฟ
               </button>
             )}
-            <button className="btn btn-outline" onClick={handleLogout} style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+            <button className="btn btn-outline" onClick={handleLogout}>
               <i className="ti ti-logout"></i>ออกจากระบบ
             </button>
           </div>

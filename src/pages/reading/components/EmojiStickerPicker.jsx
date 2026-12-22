@@ -80,7 +80,7 @@ export default function EmojiStickerPicker({ onPick, onPickIcon, onUpload, onClo
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(8, 1fr)', gap: 2, height: 168, overflowY: 'auto', alignContent: 'start' }} className="hide-scroll">
         {displayedItems.length === 0 ? (
            <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '20px 0', fontSize: 13, color: '#9CA3AF', fontFamily: 'Kanit' }}>
-              ไม่พบไอคอนที่ตรงกับ '{search}'
+              ไม่พบไอคอนที่ตรงกับ &lsquo;{search}&rsquo;
            </div>
         ) : (
           displayedItems.map((item, i) => {

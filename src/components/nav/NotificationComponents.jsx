@@ -186,14 +186,14 @@ export function NotificationDrawer({ notifications, seenIds, markAsRead, onDismi
         top: 0,
         right: 0,
         bottom: 0,
-        width: "280px",
+        width: "min(320px, 88vw)",
         background: "var(--bg)",
-        padding: "60px 20px",
+        padding: "20px 18px calc(20px + env(safe-area-inset-bottom, 0px))",
         borderLeft: "1px solid var(--br2)",
-        boxShadow: "-5px 0 15px rgba(0,0,0,0.1)",
+        boxShadow: "-5px 0 24px rgba(0,0,0,0.16)",
         display: "flex",
         flexDirection: "column",
-        gap: 16,
+        gap: 14,
         animation: "slideLeft 0.25s cubic-bezier(0.16, 1, 0.3, 1)",
         zIndex: 1001
       }}>

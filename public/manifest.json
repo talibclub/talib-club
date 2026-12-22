@@ -14,6 +14,43 @@
       "sizes": "512x512"
     }
   ],
+  "shortcuts": [
+    {
+      "name": "อัซการ์ยามเช้า",
+      "short_name": "อัซการ์เช้า",
+      "description": "เปิดอ่านอัซการ์ยามเช้าฉบับสมบูรณ์พร้อมตัวนับรายวัน",
+      "url": "/duas?mode=morning",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "อัซการ์ยามเย็น",
+      "short_name": "อัซการ์เย็น",
+      "description": "เปิดอ่านอัซการ์ยามเย็นฉบับสมบูรณ์พร้อมตัวนับรายวัน",
+      "url": "/duas?mode=evening",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "คลังดุอาอ์ศอเฮียะฮ์",
+      "short_name": "ดุอาอ์",
+      "description": "รวมบทดุอาอ์ศอเฮียะฮ์ 40 บทตรวจสอบจาก Shamela",
+      "url": "/duas",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "อัลกุรอานพร้อมคำแปล",
+      "short_name": "อัลกุรอาน",
+      "description": "อ่านอัลกุรอานพร้อมคำแปลไทยและตัฟซีร",
+      "url": "/quran",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "แผนภาพโครงสร้างอัลกุรอาน",
+      "short_name": "แผนภาพกุรอาน",
+      "description": "เปิดดูแผนภาพโครงสร้าง 114 ซูเราะฮ์แบบ SVG",
+      "url": "/quran?mode=mindmap",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    }
+  ],
   "start_url": "/",
   "background_color": "#f7f5f1",
   "theme_color": "#0f6e56",

@@ -1,7 +1,15 @@
 import { useState, useEffect } from "react"
 
+const VALID_MODES = new Set(["mushaf", "translation", "tafsir", "mindmap"])
+
 export function useQuranSettings() {
-  const [mode, setMode] = useState("translation") // "mushaf" | "translation" | "tafsir"
+  const [mode, setMode] = useState(() => {
+    try {
+      const m = new URL(window.location.href).searchParams.get("mode")
+      if (m && VALID_MODES.has(m)) return m
+    } catch { /* ignore */ }
+    return "translation"
+  }) // "mushaf" | "translation" | "tafsir" | "mindmap"
   const [translationKey, setTranslationKey] = useState("thai_complex") // "thai_complex" | "thai_rwwad"
 
   const [arabicSize, setArabicSize] = useState(() => {

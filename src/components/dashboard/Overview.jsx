@@ -5,6 +5,7 @@ import { collection, query, where, getCountFromServer } from "firebase/firestore
 import { db } from "../../lib/firebase.js"
 import { useContentCollection, useUserDoc } from "../../lib/contentStore.js"
 import DashboardNav from "../DashboardNav.jsx"
+import QuranWidgetCard from "../QuranWidgetCard.jsx"
 
 // Module-level cache to persist data across unmount/remount when switching tabs in Dashboard
 let cachedOverviewCounts = null
@@ -189,8 +190,54 @@ export default function Overview({ authState, go, setView, onOpenQuran, onOpenSa
     )
   }
 
+  const unlockedCount = achievements.filter(a => a.unlocked).length
+  const achievementPct = Math.round((unlockedCount / achievements.length) * 100)
+
   return (
     <div>
+      {/* Member Personal Progress Summary (4-col desktop / 2x2 tablet & mobile) */}
+      <div className="metrics-container member-summary-strip">
+        <button type="button" className="card member-metric-card" onClick={() => go("reader")}>
+          <span className="member-metric-icon" style={{ background: "rgba(249,115,22,0.12)", color: "#f97316" }}>
+            <i className="ti ti-flame" />
+          </span>
+          <div>
+            <div className="member-metric-val">{streakCount} วัน</div>
+            <div className="member-metric-label">Streak ต่อเนื่อง</div>
+          </div>
+        </button>
+
+        <button type="button" className="card member-metric-card" onClick={() => go("reader")}>
+          <span className="member-metric-icon" style={{ background: "var(--teal-bg)", color: "var(--teal)" }}>
+            <i className="ti ti-clock-check" />
+          </span>
+          <div>
+            <div className="member-metric-val">{sessionCount} รอบ</div>
+            <div className="member-metric-label">บันทึกการอ่าน</div>
+          </div>
+        </button>
+
+        <button type="button" className="card member-metric-card" onClick={() => go("reader")}>
+          <span className="member-metric-icon" style={{ background: "rgba(168,85,247,0.12)", color: "#a855f7" }}>
+            <i className="ti ti-books" />
+          </span>
+          <div>
+            <div className="member-metric-val">{activeBooksCount} / {finishedCount}</div>
+            <div className="member-metric-label">กำลังอ่าน / จบแล้ว</div>
+          </div>
+        </button>
+
+        <button type="button" className="card member-metric-card" onClick={() => onOpenSavedVerses ? onOpenSavedVerses() : setView("saved-verses")}>
+          <span className="member-metric-icon" style={{ background: "rgba(96,165,250,0.12)", color: "#3b82f6" }}>
+            <i className="ti ti-bookmark" />
+          </span>
+          <div>
+            <div className="member-metric-val">{bookmarkCount} อายะฮ์</div>
+            <div className="member-metric-label">อายะฮ์ที่บันทึก</div>
+          </div>
+        </button>
+      </div>
+
       {lastRead && (
         <div className="card" style={{
           padding: "16px 20px",
@@ -230,9 +277,17 @@ export default function Overview({ authState, go, setView, onOpenQuran, onOpenSa
 
       {/* Achievements Section */}
       <div style={{ marginTop: 32, textAlign: "left" }}>
-        <h2 style={{ fontSize: 18, fontWeight: 600, marginBottom: 4, color: "var(--text)", display: "flex", alignItems: "center", gap: 8 }}>
-          <i className="ti ti-award" style={{ color: "var(--teal)", fontSize: 22 }}></i> ความสำเร็จและเหรียญตรา (Achievements)
-        </h2>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10, marginBottom: 8 }}>
+          <h2 style={{ fontSize: 18, fontWeight: 600, margin: 0, color: "var(--text)", display: "flex", alignItems: "center", gap: 8 }}>
+            <i className="ti ti-award" style={{ color: "var(--teal)", fontSize: 22 }}></i> ความสำเร็จและเหรียญตรา (Achievements)
+          </h2>
+          <span className="badge badge-teal" style={{ fontSize: 11 }}>
+            ปลดล็อกแล้ว {unlockedCount} / {achievements.length} ({achievementPct}%)
+          </span>
+        </div>
+        <div style={{ width: "100%", height: 6, borderRadius: 99, background: "var(--bg2)", overflow: "hidden", marginBottom: 10 }}>
+          <div style={{ width: `${achievementPct}%`, height: "100%", background: "var(--teal)", borderRadius: 99, transition: "width 0.35s ease" }} />
+        </div>
         <p style={{ fontSize: 12, color: "var(--t2)", marginBottom: 18 }}>สะสมชั่วโมงการอ่าน ศึกษาพระพจนารถ และรักษาวินัยการเรียนรู้เพื่อปลดล็อครางวัล</p>
 
         <div className="grid3" style={{ gap: 16 }}>
@@ -282,6 +337,9 @@ export default function Overview({ authState, go, setView, onOpenQuran, onOpenSa
           ))}
         </div>
       </div>
+
+      {/* Dedicated Quran Widget Card */}
+      <QuranWidgetCard go={go} />
     </div>
   )
 }

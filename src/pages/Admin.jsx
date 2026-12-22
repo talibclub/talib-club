@@ -12,9 +12,11 @@ import AdminTaxonomy from "./admin/AdminTaxonomy.jsx"
 import AdminOpenHouse from "./admin/AdminOpenHouse.jsx"
 import AdminBookCampaigns from "./admin/AdminBookCampaigns.jsx"
 import AdminDashboard from "./admin/AdminDashboard.jsx"
+import AdminFeedback from "./admin/AdminFeedback.jsx"
 
 const TABS = [
   { id: "dashboard", label: "ภาพรวม", icon: "ti-chart-bar" },
+  { id: "feedback", label: "ข้อเสนอแนะ", icon: "ti-message-plus" },
   { id: "articles", label: "บทความ", icon: "ti-file-text" },
   { id: "library", label: "หนังสือ/PDF", icon: "ti-books" },
   { id: "media", label: "มีเดีย", icon: "ti-player-play" },
@@ -28,7 +30,6 @@ const TABS = [
 
 export default function Admin({ go, authState, initialTab = "dashboard" }) {
   const [tab, setTab] = useState(initialTab || "dashboard")
-  const activeTabObj = TABS.find(t => t.id === tab) || TABS[0]
   const currentUser = authState?.profile?.displayName || authState?.user?.displayName || ""
 
   const handleClearCache = () => {
@@ -45,25 +46,21 @@ export default function Admin({ go, authState, initialTab = "dashboard" }) {
   }, [initialTab])
 
   return (
-    <div>
-      <div style={{
-        display: "flex", alignItems: "center", justifyContent: "space-between",
-        marginBottom: 32, paddingBottom: 24, borderBottom: "1px solid var(--br2)",
-        flexWrap: "wrap", gap: 20,
-      }}>
-        <div style={{ flex: "1 1 min-content", minWidth: 280 }}>
+    <div className="admin-page-shell">
+      <div className="admin-header">
+        <div className="admin-header-info">
           <span className="badge badge-teal" style={{ marginBottom: 10, display: "inline-block", padding: "4px 10px", fontSize: 12 }}>Staff only</span>
-          <div style={{ fontSize: 28, fontWeight: 700, color: "var(--text)", margin: 0, display: "flex", alignItems: "center", gap: 10, lineHeight: 1.3 }}>
+          <div className="admin-header-title">
             <i className="ti ti-shield-check" style={{ color: "var(--teal)", padding: 8, background: "var(--teal-bg)", borderRadius: 12 }}></i>
             Admin Panel
           </div>
-          <p style={{ marginTop: 12, color: "var(--t2)", fontSize: 15, lineHeight: 1.5, maxWidth: 600 }}>จัดการเนื้อหาและข้อมูลหลักของ Talib Club</p>
+          <p className="admin-header-desc">จัดการเนื้อหาและข้อมูลหลักของ Talib Club</p>
         </div>
-        <div style={{ display: "flex", gap: 12, flexWrap: "wrap", flexShrink: 0 }}>
-          <button className="btn btn-outline" onClick={handleClearCache} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 16px", borderRadius: 12 }} title="ล้างแคชเพื่อดึงข้อมูลใหม่ล่าสุด">
+        <div className="admin-header-actions">
+          <button className="btn btn-outline" onClick={handleClearCache} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: 12 }} title="ล้างแคชเพื่อดึงข้อมูลใหม่ล่าสุด">
             <i className="ti ti-refresh"></i> ล้างแคช
           </button>
-          <button className="btn btn-outline" onClick={() => go("staff")} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 16px", borderRadius: 12 }}>
+          <button className="btn btn-outline" onClick={() => go("staff")} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: 12 }}>
             <i className="ti ti-arrow-left"></i> Staff
           </button>
           <button
@@ -81,104 +78,36 @@ export default function Admin({ go, authState, initialTab = "dashboard" }) {
               toast.success("ออกจากระบบแล้ว")
               go("home")
             }}
-            style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 16px", borderRadius: 12, color: "var(--red)", borderColor: "var(--red2)" }}
+            style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: 12, color: "var(--red)", borderColor: "var(--red2)" }}
           >
             <i className="ti ti-logout"></i> ออกจากระบบ
           </button>
         </div>
       </div>
 
-      <style dangerouslySetInnerHTML={{__html: `
-        .admin-mobile-select-wrapper {
-          display: none !important;
-        }
-        .admin-sidebar {
-          display: block !important;
-        }
-        .admin-layout-wrapper {
-          display: flex !important;
-        }
-        .admin-side-btn:hover {
-          background: var(--bg3) !important;
-          color: var(--text) !important;
-        }
-        .admin-side-btn.active:hover {
-          background: var(--teal-bg) !important;
-          color: var(--teal) !important;
-        }
-        @media (max-width: 850px) {
-          .admin-mobile-select-wrapper {
-            display: block !important;
-            margin-bottom: 20px;
-          }
-          .admin-sidebar {
-            display: none !important;
-          }
-          .admin-layout-wrapper {
-            display: block !important;
-          }
-        }
-      `}} />
-
-      <div className="admin-mobile-select-wrapper" style={{ display: "none" }}>
-        <div style={{ position: "relative", width: "100%" }}>
-          <select 
-            value={tab} 
-            onChange={(e) => go("admin", { tab: e.target.value }, { replace: true, noScroll: true })}
-            style={{ 
-              width: "100%", 
-              height: 48,
-              padding: "0 16px",
-              paddingRight: 40,
-              fontSize: 14,
-              fontWeight: 600,
-              borderRadius: 12,
-              border: "1px solid var(--br)",
-              background: "var(--bg2)",
-              color: "var(--text)",
-              fontFamily: "'Prompt', sans-serif",
-              appearance: "none",
-              WebkitAppearance: "none",
-              cursor: "pointer",
-              backgroundImage: "url(\"data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238d877d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E\")",
-              backgroundRepeat: "no-repeat",
-              backgroundPosition: "right 16px center",
-              backgroundSize: "18px",
-              transition: "border-color 0.2s"
-            }}
-          >
-            {TABS.map(t => (
-              <option key={t.id} value={t.id} style={{ background: "var(--card)", color: "var(--text)" }}>
-                {t.label}
-              </option>
-            ))}
-          </select>
-        </div>
+      <div className="admin-mobile-tabs" role="tablist" aria-label="เมนูผู้ดูแลระบบ">
+        {TABS.map(t => {
+          const isActive = tab === t.id
+          return (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => go("admin", { tab: t.id }, { replace: true, noScroll: true })}
+              className={`admin-mobile-pill ${isActive ? "active" : ""}`}
+            >
+              <i className={`ti ${t.icon}`} style={{ fontSize: 15 }}></i>
+              <span>{t.label}</span>
+            </button>
+          )
+        })}
       </div>
 
-      <div className="admin-layout-wrapper" style={{ display: "flex", gap: 24, minHeight: "60vh" }}>
-        <aside className="admin-sidebar" style={{ width: 220, flexShrink: 0 }}>
-          <div style={{ 
-            position: "sticky", 
-            top: 90, 
-            display: "flex", 
-            flexDirection: "column", 
-            gap: 4,
-            background: "var(--bg2)",
-            border: "1.5px solid var(--br2)",
-            borderRadius: 16,
-            padding: 8,
-          }}>
-            <div style={{ 
-              padding: "8px 12px", 
-              fontSize: 11, 
-              fontWeight: 600, 
-              color: "var(--t3)", 
-              textTransform: "uppercase", 
-              letterSpacing: "0.05em",
-              borderBottom: "1px solid var(--br2)",
-              marginBottom: 6
-            }}>
+      <div className="admin-layout-wrapper">
+        <aside className="admin-sidebar">
+          <div className="admin-sidebar-card">
+            <div className="admin-sidebar-heading">
               เมนูผู้ดูแลระบบ
             </div>
             {TABS.map(t => {
@@ -188,25 +117,9 @@ export default function Admin({ go, authState, initialTab = "dashboard" }) {
                   key={t.id}
                   onClick={() => go("admin", { tab: t.id }, { replace: true, noScroll: true })}
                   className={`admin-side-btn ${isActive ? "active" : ""}`}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 10,
-                    width: "100%",
-                    padding: "10px 14px",
-                    border: "none",
-                    borderRadius: 10,
-                    background: isActive ? "var(--teal-bg)" : "transparent",
-                    color: isActive ? "var(--teal)" : "var(--t2)",
-                    textAlign: "left",
-                    cursor: "pointer",
-                    fontSize: 13,
-                    fontWeight: isActive ? 600 : 500,
-                    transition: "all 0.2s ease",
-                  }}
                 >
-                  <i className={`ti ${t.icon}`} style={{ 
-                    fontSize: 16, 
+                  <i className={`ti ${t.icon}`} style={{
+                    fontSize: 16,
                     color: isActive ? "var(--teal)" : "var(--t3)",
                     transition: "color 0.2s ease"
                   }}></i>
@@ -218,7 +131,8 @@ export default function Admin({ go, authState, initialTab = "dashboard" }) {
         </aside>
 
         <div className="admin-content-area" style={{ flex: 1, minWidth: 0 }}>
-          {tab === "dashboard" && <AdminDashboard />}
+          {tab === "dashboard" && <AdminDashboard onNavigateTab={(nextTab) => go("admin", { tab: nextTab }, { replace: true, noScroll: true })} />}
+          {tab === "feedback" && <AdminFeedback />}
           {tab === "articles" && <AdminArticles />}
           {tab === "library" && <AdminLibrary go={go} currentUser={currentUser} />}
           {tab === "media" && <AdminMedia go={go} currentUser={currentUser} />}

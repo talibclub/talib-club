@@ -131,7 +131,7 @@ export function generateDocId(item) {
   if (item.seriesId && item.part) {
     const seriesSlug = String(item.seriesId).trim().toLowerCase()
       .replace(/[\s_]+/g, '-')
-      .replace(/[^\w\u0E00-\u0E7F\-]/g, '');
+      .replace(/[^\w\u0E00-\u0E7F-]/g, '');
     if (seriesSlug) return `${seriesSlug}-${item.part}`;
   }
   
@@ -139,7 +139,7 @@ export function generateDocId(item) {
   if (base) {
     const slug = base.trim().toLowerCase()
       .replace(/[\s_]+/g, '-')
-      .replace(/[^\w\u0E00-\u0E7F\-]/g, '');
+      .replace(/[^\w\u0E00-\u0E7F-]/g, '');
     
     if (slug) {
       const rand = Math.random().toString(36).substring(2, 7);

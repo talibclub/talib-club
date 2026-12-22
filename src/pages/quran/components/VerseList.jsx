@@ -23,7 +23,7 @@ export default function VerseList({
 
   return (
 
-                  <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
+                  <div style={{ display: "flex", flexDirection: "column", gap: isMobile ? 16 : 24, maxWidth: 780, margin: "0 auto", width: "100%" }}>
                     {verses.map(v => {
                       const bookmark = getBookmarkForVerse(v.aya, v.sura)
                       const isReciting = Number(playingAudio?.sura) === Number(v.sura) && Number(playingAudio?.aya) === Number(v.aya)
@@ -35,23 +35,24 @@ export default function VerseList({
                             borderBottom: "0.5px solid var(--br2)",
                             display: "flex",
                             flexDirection: "column",
-                            gap: 16,
-                            padding: isMobile ? "24px 10px" : "20px 14px",
+                            gap: isMobile ? 14 : 18,
+                            padding: isMobile ? "18px 2px 22px" : "22px 12px 26px",
                             transition: "all 0.3s ease",
                             backgroundColor: isReciting ? "rgba(45, 190, 160, 0.06)" : "transparent",
-                            borderLeft: isReciting ? "4px solid var(--quran-teal)" : "4px solid transparent",
-                            borderRadius: isReciting ? "8px" : "0"
+                            borderLeft: isReciting ? "3px solid var(--quran-teal)" : "3px solid transparent",
+                            borderRadius: isReciting ? "10px" : "0"
                           }}
                         >
-                          {/* Verse marker and Bookmark button */}
-                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                            <span style={{ fontSize: 11, color: "var(--t3)", fontFamily: "'IBM Plex Mono', monospace" }}>
-                              [{v.sura}:{v.aya}]
+                          {/* Verse marker and quiet action buttons */}
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                            <span style={{ fontSize: 11.5, fontWeight: 600, color: "var(--teal)", background: "var(--teal-bg)", padding: "2px 9px", borderRadius: 99, fontFamily: "'IBM Plex Mono', monospace" }}>
+                              {v.sura}:{v.aya}
                             </span>
 
-                            <div style={{ display: "flex", gap: 12 }}>
+                            <div style={{ display: "flex", gap: isMobile ? 4 : 8, alignItems: "center" }}>
                               {/* Listen to this Ayah button */}
                               <button
+                                type="button"
                                 onClick={() => {
                                   const isCurrent = Number(playingAudio?.sura) === Number(v.sura) && Number(playingAudio?.aya) === Number(v.aya)
                                   if (isCurrent && audioState === "playing") {
@@ -60,7 +61,7 @@ export default function VerseList({
                                     resume()
                                   } else {
                                     const currentList = selectedPage ? pageVerses : verses
-                                    play(v.sura, v.aya, SURA_LIST.find(s => Number(s.number) === Number(v.sura))?.englishName || "", currentList)
+                                    play(v.sura, v.aya, SURA_LIST.find(s => Number(s.number) === Number(v.sura))?.englishName || "", currentList, true)
                                   }
                                 }}
                                 style={{
@@ -68,22 +69,27 @@ export default function VerseList({
                                   border: "none",
                                   cursor: "pointer",
                                   color: (Number(playingAudio?.sura) === Number(v.sura) && Number(playingAudio?.aya) === Number(v.aya) && audioState === "playing") ? "var(--teal)" : "var(--t3)",
-                                  padding: "4px 8px",
-                                  fontSize: 14,
-                                  display: "flex",
+                                  padding: isMobile ? "6px 8px" : "5px 9px",
+                                  borderRadius: 8,
+                                  fontSize: 15,
+                                  display: "inline-flex",
                                   alignItems: "center",
                                   gap: 4
                                 }}
                                 title="ฟังเสียงอายะฮ์นี้"
+                                aria-label="ฟังเสียงอายะฮ์นี้"
                               >
                                 <i className={(Number(playingAudio?.sura) === Number(v.sura) && Number(playingAudio?.aya) === Number(v.aya) && audioState === "playing") ? "ti ti-player-pause" : "ti ti-player-play"}></i>
-                                <span style={{ fontSize: 10, fontFamily: "'Prompt', sans-serif" }}>
-                                  {(Number(playingAudio?.sura) === Number(v.sura) && Number(playingAudio?.aya) === Number(v.aya) && audioState === "playing") ? "หยุดเล่น" : "ฟังเสียง"}
-                                </span>
+                                {!isMobile && (
+                                  <span style={{ fontSize: 11, fontFamily: "'Prompt', sans-serif" }}>
+                                    {(Number(playingAudio?.sura) === Number(v.sura) && Number(playingAudio?.aya) === Number(v.aya) && audioState === "playing") ? "หยุด" : "ฟัง"}
+                                  </span>
+                                )}
                               </button>
 
                               {/* Bookmark reading position */}
                               <button
+                                type="button"
                                 onClick={() => {
                                   updateLastRead(v.sura, v.aya)
                                 }}
@@ -92,40 +98,49 @@ export default function VerseList({
                                   border: "none",
                                   cursor: "pointer",
                                   color: (lastRead?.sura === v.sura && lastRead?.aya === v.aya) ? "var(--teal)" : "var(--t3)",
-                                  padding: "4px 8px",
-                                  fontSize: 14,
-                                  display: "flex",
+                                  padding: isMobile ? "6px 8px" : "5px 9px",
+                                  borderRadius: 8,
+                                  fontSize: 15,
+                                  display: "inline-flex",
                                   alignItems: "center",
                                   gap: 4
                                 }}
                                 title="คั่นจุดนี้เป็นจุดอ่านล่าสุด"
+                                aria-label="คั่นจุดนี้เป็นจุดอ่านล่าสุด"
                               >
                                 <i className={(lastRead?.sura === v.sura && lastRead?.aya === v.aya) ? "ti ti-flag-2-filled" : "ti ti-flag-2"}></i>
-                                <span style={{ fontSize: 10, fontFamily: "'Prompt', sans-serif" }}>
-                                  {(lastRead?.sura === v.sura && lastRead?.aya === v.aya) ? "คั่นแล้ว" : "คั่นจุดนี้"}
-                                </span>
+                                {!isMobile && (
+                                  <span style={{ fontSize: 11, fontFamily: "'Prompt', sans-serif" }}>
+                                    {(lastRead?.sura === v.sura && lastRead?.aya === v.aya) ? "คั่นแล้ว" : "คั่นหน้า"}
+                                  </span>
+                                )}
                               </button>
 
                               {/* Bookmark reflection note */}
                               <button
+                                type="button"
                                 onClick={() => handleOpenBookmarkModal(v, bookmark)}
                                 style={{
                                   background: "transparent",
                                   border: "none",
                                   cursor: "pointer",
                                   color: bookmark ? "var(--teal)" : "var(--t3)",
-                                  padding: "4px 8px",
-                                  fontSize: 14,
-                                  display: "flex",
+                                  padding: isMobile ? "6px 8px" : "5px 9px",
+                                  borderRadius: 8,
+                                  fontSize: 15,
+                                  display: "inline-flex",
                                   alignItems: "center",
                                   gap: 4
                                 }}
                                 title={bookmark ? "แก้ไขข้อคิด/ยกเลิกการบันทึก" : "บันทึกอายะฮ์นี้และจดข้อคิด"}
+                                aria-label="บันทึกอายะฮ์นี้"
                               >
                                 <i className={bookmark ? "ti ti-bookmark-filled" : "ti ti-bookmark"}></i>
-                                <span style={{ fontSize: 10, fontFamily: "'Prompt', sans-serif" }}>
-                                  {bookmark ? "บันทึกแล้ว" : "บันทึก"}
-                                </span>
+                                {!isMobile && (
+                                  <span style={{ fontSize: 11, fontFamily: "'Prompt', sans-serif" }}>
+                                    {bookmark ? "บันทึกแล้ว" : "บันทึก"}
+                                  </span>
+                                )}
                               </button>
                             </div>
                           </div>
@@ -135,9 +150,10 @@ export default function VerseList({
                             className="arabic-font"
                             style={{
                               fontSize: `${arabicSize}px`,
-                              fontFamily: quranFont === "UthmanicHafs" ? "'UthmanicHafs', serif" : quranFont === "Amiri" ? "'Amiri', serif" : "'Noto Naskh Arabic', serif",
+                              lineHeight: 2.35,
+                              fontFamily: quranFont === "UthmanicHafs" ? "'UthmanicHafs', 'Amiri', 'Noto Naskh Arabic', serif" : quranFont === "Amiri" ? "'Amiri', 'Noto Naskh Arabic', serif" : "'Noto Naskh Arabic', 'Amiri', serif",
                               color: "var(--text)",
-                              paddingRight: 6
+                              paddingRight: 2
                             }}
                           >
                             {tajweedEnabled ? (
@@ -151,9 +167,10 @@ export default function VerseList({
                           <div
                             style={{
                               fontSize: `${thaiSize}px`,
-                              lineHeight: 1.6,
+                              lineHeight: 1.88,
+                              letterSpacing: "0.01em",
                               color: mode === "tafsir" ? "var(--t2)" : "var(--text)",
-                              fontWeight: mode === "tafsir" ? 300 : 400
+                              fontWeight: mode === "tafsir" ? 400 : 400
                             }}
                           >
                             {v.translation}

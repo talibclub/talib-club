@@ -32,6 +32,10 @@ export default function ArticleDetail({ item, go, authState }) {
 
   const [relatedArticles, setRelatedArticles] = useState([])
   const [seriesArticles, setSeriesArticles] = useState([])
+  const [readProgress, setReadProgress] = useState(0)
+  const [tocOpen, setTocOpen] = useState(() => window.innerWidth >= 768)
+  const [activeTocId, setActiveTocId] = useState("")
+  const articleBodyRef = useRef(null)
   const { items: bookmarks, saveItem: saveBookmark, deleteItem: deleteBookmark } = useContentCollection("bookmarks", [], uid, bookmarksQueryOptions)
 
   const hasIncrementedView = useRef(null)
@@ -540,12 +544,54 @@ export default function ArticleDetail({ item, go, authState }) {
   const related = relatedArticles
   const readerClass = `article-body reader-size-${readerPrefs.size} reader-tone-${readerPrefs.tone}`
 
+  // Reading progress bar + active TOC heading tracker
+  useEffect(() => {
+    let rafId = null
+    const updateProgress = () => {
+      rafId = null
+      const el = articleBodyRef.current
+      if (!el) return
+      const rect = el.getBoundingClientRect()
+      const total = Math.max(1, el.offsetHeight - window.innerHeight * 0.65)
+      const scrolled = Math.max(0, -rect.top + window.innerHeight * 0.2)
+      const pct = Math.min(100, Math.max(0, (scrolled / total) * 100))
+      setReadProgress(pct)
+
+      if (toc.length > 0) {
+        let currentId = toc[0].id
+        for (const item of toc) {
+          const h = document.getElementById(item.id)
+          if (h && h.getBoundingClientRect().top <= 130) {
+            currentId = item.id
+          }
+        }
+        setActiveTocId(currentId)
+      }
+    }
+
+    const onScroll = () => {
+      if (rafId == null) rafId = window.requestAnimationFrame(updateProgress)
+    }
+
+    window.addEventListener("scroll", onScroll, { passive: true })
+    window.addEventListener("resize", onScroll, { passive: true })
+    updateProgress()
+    return () => {
+      window.removeEventListener("scroll", onScroll)
+      window.removeEventListener("resize", onScroll)
+      if (rafId != null) window.cancelAnimationFrame(rafId)
+    }
+  }, [toc, displayItem?.id])
+
   if (loadingArticles && !displayItem) {
     return <div className="article-page" style={{ textAlign: "center", padding: "100px 0" }}><i className="ti ti-loader-2 spin" style={{ fontSize: 32, color: "var(--teal)" }}></i></div>
   }
 
   return (
     <article className="article-page animate-float-cute" style={{ maxWidth: 720, margin: "0 auto" }}>
+      <div className="reading-progress-track" aria-hidden="true">
+        <div className="reading-progress-fill" style={{ width: `${readProgress}%` }} />
+      </div>
       {displayItem && (
         <SEOHead
           title={`${displayItem.title} | Talib Club`}
@@ -639,45 +685,68 @@ export default function ArticleDetail({ item, go, authState }) {
         </div>
       </div>
 
-      {/* Table of Contents (static) */}
+      {/* Table of Contents (collapsible + active highlight) */}
       {toc.length > 0 && (
-        <div className="article-toc" style={{ marginBottom: 32, padding: "20px 24px", background: "var(--card)", borderRadius: 14, border: "1px solid var(--br)", boxShadow: "var(--shadow)" }}>
-          <h3 style={{ margin: "0 0 14px 0", fontSize: 15, color: "var(--teal)", display: "flex", alignItems: "center", gap: 8, fontWeight: 600 }}>
-            <i className="ti ti-list" style={{ fontSize: 18 }}></i>
-            สารบัญเนื้อหา
-          </h3>
-          <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 10 }}>
-            {toc.map((t, i) => (
-              <li key={i} style={{ paddingLeft: t.level === 3 ? 16 : 0 }}>
-                <a
-                  href={`#${t.id}`}
-                  style={{ color: "var(--t2)", textDecoration: "none", fontSize: t.level === 2 ? 14 : 13, fontWeight: t.level === 2 ? 500 : 400, display: "inline-flex", alignItems: "flex-start", gap: 8 }}
-                  className="hover-opacity"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    document.getElementById(t.id)?.scrollIntoView({ behavior: 'smooth' });
-                  }}
-                >
-                  <i className="ti ti-chevron-right" style={{ fontSize: 12, marginTop: 4, opacity: 0.5, flexShrink: 0 }}></i>
-                  <span>{t.title}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
+        <div className="article-toc">
+          <button
+            type="button"
+            className="article-toc-toggle"
+            onClick={() => setTocOpen(prev => !prev)}
+            aria-expanded={tocOpen}
+          >
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+              <i className="ti ti-list" style={{ fontSize: 18, color: "var(--teal)" }}></i>
+              <span>สารบัญเนื้อหา ({toc.length} หัวข้อ)</span>
+            </span>
+            <i className={`ti ${tocOpen ? "ti-chevron-up" : "ti-chevron-down"}`} style={{ fontSize: 16, color: "var(--t3)" }}></i>
+          </button>
+          {tocOpen && (
+            <ul className="article-toc-list">
+              {toc.map((t, i) => (
+                <li key={i} style={{ paddingLeft: t.level === 3 ? 16 : 0 }}>
+                  <a
+                    href={`#${t.id}`}
+                    className={`article-toc-link ${activeTocId === t.id ? "active" : ""}`}
+                    style={{ fontSize: t.level === 2 ? 13.5 : 12.5, fontWeight: t.level === 2 ? 500 : 400 }}
+                    onClick={(e) => {
+                      e.preventDefault()
+                      const el = document.getElementById(t.id)
+                      if (el) {
+                        const y = el.getBoundingClientRect().top + window.scrollY - 84
+                        window.scrollTo({ top: y, behavior: "smooth" })
+                      }
+                    }}
+                  >
+                    <i className="ti ti-chevron-right" style={{ fontSize: 12, marginTop: 4, opacity: 0.5, flexShrink: 0 }}></i>
+                    <span>{t.title}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
 
-      <div 
-        className={readerClass} 
+      <div
+        ref={articleBodyRef}
+        className={readerClass}
         style={{ scrollBehavior: "smooth", padding: "4px 0" }}
         onClick={handleArticleClick}
         dangerouslySetInnerHTML={{ __html: safeFinalHtml }}
       />
 
       {displayItem.tags && displayItem.tags.length > 0 && (
-        <div style={{ marginTop: 32, display: "flex", gap: 6, flexWrap: "wrap" }}>
+        <div style={{ marginTop: 32, display: "flex", gap: 8, flexWrap: "wrap" }}>
           {displayItem.tags.map(t => (
-            <span key={t} className="tag tag-acc" style={{ fontSize: 11 }}>#{t}</span>
+            <button
+              key={t}
+              type="button"
+              onClick={() => go("articles", { search: t })}
+              className="tag tag-acc"
+              style={{ fontSize: 11.5, border: "none", cursor: "pointer", padding: "4px 10px" }}
+            >
+              #{t}
+            </button>
           ))}
         </div>
       )}

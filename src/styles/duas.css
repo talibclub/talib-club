@@ -1,0 +1,893 @@
+/* ═══════════════════════════════════════════════════════════════
+   ADHKAR SANCTUARY — 100% Distraction-Free Full-Screen Reading App
+   ═══════════════════════════════════════════════════════════════ */
+
+main.sanctuary-main {
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  width: 100% !important;
+}
+
+.adhkar-app {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+}
+
+/* ── Minimal Native App Top Bar (52px) ── */
+.adhkar-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  height: 54px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: rgba(247, 245, 241, 0.9);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 0.5px solid var(--br);
+}
+
+body.dark .adhkar-topbar {
+  background: rgba(8, 9, 11, 0.9);
+}
+
+.adhkar-top-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: var(--t2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 600;
+  font-family: inherit;
+  transition: background 0.15s, color 0.15s;
+  flex-shrink: 0;
+}
+
+.adhkar-top-btn:hover,
+.adhkar-top-btn.active {
+  background: var(--teal-bg);
+  color: var(--teal);
+}
+
+.adhkar-top-right {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* Compact 3-Mode Pill Switcher in Top Bar */
+.adhkar-mode-pills {
+  display: inline-grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--bg2);
+  border: 0.5px solid var(--br);
+  gap: 2px;
+}
+
+.adhkar-mode-pill {
+  border: none;
+  background: transparent;
+  color: var(--t2);
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  transition: all 0.15s;
+}
+
+.adhkar-mode-pill.active {
+  background: var(--card);
+  color: var(--teal);
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+body.dark .adhkar-mode-pill.active {
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.4);
+}
+
+/* ── Thin Top Progress Line ── */
+.adhkar-progress-line {
+  position: sticky;
+  top: 54px;
+  z-index: 39;
+  width: 100%;
+  height: 3px;
+  background: var(--br2);
+}
+
+.adhkar-progress-fill {
+  height: 100%;
+  background: var(--teal);
+  transition: width 0.3s ease;
+}
+
+.adhkar-progress-fill.theme-morning {
+  background: linear-gradient(90deg, #d9932a, var(--teal));
+}
+
+.adhkar-progress-fill.theme-evening {
+  background: linear-gradient(90deg, #5676c9, var(--teal));
+}
+
+/* ── Transparent Click-Outside Layer (NO Dimmed Backdrop!) ── */
+.adhkar-click-away {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  background: transparent;
+}
+
+/* ── Anchored Popover Dropdown (Aa Settings / Edition Switcher) ── */
+.adhkar-popover-panel {
+  position: fixed;
+  top: 60px;
+  right: 12px;
+  z-index: 60;
+  width: min(330px, calc(100vw - 24px));
+  max-height: calc(100dvh - 80px);
+  overflow-y: auto;
+  background: var(--card);
+  border: 0.5px solid var(--br);
+  border-radius: 16px;
+  padding: 14px 16px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.05);
+}
+
+body.dark .adhkar-popover-panel {
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+}
+
+.adhkar-edition-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.adhkar-edition-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 60;
+  width: min(330px, calc(100vw - 32px));
+  background: var(--card);
+  border: 0.5px solid var(--br);
+  border-radius: 16px;
+  padding: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.05);
+}
+
+body.dark .adhkar-edition-menu {
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+}
+
+/* ── Clean Docked Side Drawer for Index (NO Dimmed Backdrop!) ── */
+.adhkar-side-drawer {
+  position: fixed;
+  top: 54px;
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+  width: min(360px, 90vw);
+  background: var(--card);
+  border-left: 0.5px solid var(--br);
+  display: flex;
+  flex-direction: column;
+  box-shadow: -8px 0 28px rgba(0, 0, 0, 0.08);
+}
+
+body.dark .adhkar-side-drawer {
+  box-shadow: -10px 0 36px rgba(0, 0, 0, 0.45);
+}
+
+.adhkar-side-drawer-head {
+  padding: 14px 16px;
+  border-bottom: 0.5px solid var(--br2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.adhkar-side-drawer-head h3 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.adhkar-side-drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 14px calc(20px + env(safe-area-inset-bottom, 0px));
+}
+
+.adhkar-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.adhkar-sheet-head h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.adhkar-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 0;
+  border-bottom: 0.5px solid var(--br2);
+  font-size: 13.5px;
+  color: var(--text);
+}
+
+.adhkar-setting-row:last-child {
+  border-bottom: none;
+}
+
+.adhkar-toggle-pill {
+  padding: 5px 12px;
+  border-radius: 99px;
+  border: 0.5px solid var(--br);
+  background: var(--bg2);
+  color: var(--t2);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.adhkar-toggle-pill.on {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: #fff;
+}
+
+body.dark .adhkar-toggle-pill.on {
+  color: #06281f;
+}
+
+/* ── Index Drawer List ── */
+.adhkar-index-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.adhkar-index-item {
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 0.5px solid var(--br2);
+  background: var(--bg2);
+  color: var(--text);
+  font-family: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.adhkar-index-item.current {
+  border-color: var(--teal);
+  background: var(--teal-bg);
+}
+
+.adhkar-index-num {
+  width: 26px;
+  height: 26px;
+  border-radius: 99px;
+  background: var(--card);
+  border: 0.5px solid var(--br);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--t2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.adhkar-index-item.done .adhkar-index-num {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: #fff;
+}
+
+body.dark .adhkar-index-item.done .adhkar-index-num {
+  color: #06281f;
+}
+
+.adhkar-index-title {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.adhkar-index-badge {
+  font-size: 11.5px;
+  color: var(--t3);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   FOCUS READING CANVAS (Pure, Serene, Distraction-Free)
+   ═══════════════════════════════════════════════════════════════ */
+.adhkar-focus-stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 20px 20px 104px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.adhkar-focus-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.adhkar-focus-step {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--teal);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.adhkar-edition-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  border: 0.5px solid var(--br);
+  background: var(--card);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.adhkar-edition-chip:hover {
+  border-color: var(--teal);
+  color: var(--teal);
+}
+
+.adhkar-edition-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.adhkar-edition-card {
+  width: 100%;
+  text-align: left;
+  padding: 13px 14px;
+  border-radius: 14px;
+  border: 0.5px solid var(--br);
+  background: var(--bg2);
+  color: var(--text);
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.adhkar-edition-card.selected {
+  border: 1.5px solid var(--teal);
+  background: var(--teal-bg);
+}
+
+.adhkar-edition-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.adhkar-edition-card-top strong {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.adhkar-edition-card.selected .adhkar-edition-card-top strong {
+  color: var(--teal);
+}
+
+.adhkar-edition-counts {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--t3);
+  white-space: nowrap;
+}
+
+.adhkar-edition-card p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--t2);
+  line-height: 1.55;
+}
+
+.adhkar-focus-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--t2);
+  text-align: center;
+  margin: 0 0 18px;
+  line-height: 1.5;
+}
+
+.adhkar-arabic-pure {
+  font-family: "Amiri", "Noto Naskh Arabic", "Traditional Arabic", serif;
+  direction: rtl;
+  text-align: center;
+  color: var(--text);
+  line-height: 2.35;
+  padding: 16px 4px;
+  margin: 0 0 20px;
+  word-spacing: 2px;
+  font-feature-settings: "liga" 1, "calt" 1;
+}
+
+.adhkar-translit-pure {
+  font-size: 13.5px;
+  color: var(--teal);
+  text-align: center;
+  line-height: 1.85;
+  margin: 0 0 12px;
+  padding: 0 6px;
+}
+
+.adhkar-th-pure {
+  font-size: 14.5px;
+  color: var(--t2);
+  text-align: center;
+  line-height: 1.85;
+  margin: 0 0 20px;
+  padding: 0 6px;
+}
+
+.adhkar-source-quiet {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--t3);
+  text-align: center;
+  padding-top: 14px;
+  border-top: 0.5px solid var(--br2);
+}
+
+.adhkar-source-quiet a {
+  color: var(--teal);
+  text-decoration: none;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.adhkar-tap-hint {
+  text-align: center;
+  font-size: 11px;
+  color: var(--t3);
+  opacity: 0.65;
+  margin-top: 16px;
+}
+
+.adhkar-peek-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 99px;
+  border: 0.5px solid var(--br);
+  background: transparent;
+  color: var(--t2);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+.adhkar-peek-btn:hover {
+  border-color: var(--teal);
+  color: var(--teal);
+  background: var(--teal-bg);
+}
+
+/* ── Completion Sanctuary Screen ── */
+.adhkar-done-card {
+  text-align: center;
+  padding: 36px 24px;
+  border-radius: 22px;
+  background: var(--card);
+  border: 0.5px solid var(--br);
+  max-width: 460px;
+  margin: 24px auto;
+}
+
+.adhkar-done-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 99px;
+  background: var(--teal-bg);
+  color: var(--teal);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
+  margin-bottom: 14px;
+}
+
+/* ── Floating Minimalist Pill Dock (Apple/Pillars-grade) ── */
+.adhkar-bottom-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: max(18px, env(safe-area-inset-bottom, 0px));
+  z-index: 40;
+  display: flex;
+  justify-content: center;
+  padding: 0 16px;
+  pointer-events: none;
+}
+
+.adhkar-dock-inner {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 0.5px solid var(--br);
+  box-shadow: 0 10px 30px rgba(15, 23, 20, 0.1), 0 2px 6px rgba(15, 23, 20, 0.04);
+}
+
+body.dark .adhkar-dock-inner {
+  background: rgba(20, 22, 26, 0.9);
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+}
+
+.adhkar-arrow-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--t2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 19px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, transform 0.1s;
+}
+
+.adhkar-arrow-btn:hover:not(:disabled) {
+  background: var(--bg2);
+  color: var(--text);
+}
+
+.adhkar-arrow-btn:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+.adhkar-arrow-btn:disabled {
+  opacity: 0.25;
+  cursor: not-allowed;
+}
+
+.adhkar-tap-bar {
+  position: relative;
+  min-width: 156px;
+  height: 44px;
+  padding: 0 22px;
+  border-radius: 999px;
+  border: none;
+  background: var(--bg2);
+  overflow: hidden;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: inherit;
+  color: var(--text);
+  transition: transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.2s, color 0.2s, box-shadow 0.2s;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.adhkar-tap-bar:hover {
+  background: var(--teal-bg);
+}
+
+.adhkar-tap-bar:active {
+  transform: scale(0.95);
+}
+
+.adhkar-tap-bar-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: rgba(15, 110, 86, 0.16);
+  transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+body.dark .adhkar-tap-bar-fill {
+  background: rgba(69, 214, 182, 0.2);
+}
+
+.adhkar-tap-bar.done {
+  background: var(--teal);
+  color: #fff;
+  box-shadow: 0 6px 18px rgba(15, 110, 86, 0.3);
+}
+
+body.dark .adhkar-tap-bar.done {
+  color: #06281f;
+  box-shadow: 0 6px 20px rgba(69, 214, 182, 0.25);
+}
+
+.adhkar-tap-bar.done .adhkar-tap-bar-fill {
+  display: none;
+}
+
+.adhkar-tap-bar-content {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.adhkar-tap-count-big {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.adhkar-tap-count-total {
+  font-size: 13px;
+  font-weight: 500;
+  opacity: 0.55;
+}
+
+.adhkar-tap-done-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   FULL LIBRARY MODE (Clean Editorial Stack inside Sanctuary)
+   ═══════════════════════════════════════════════════════════════ */
+.adhkar-library-wrap {
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 18px 16px 40px;
+}
+
+.duas-list-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.dua-editorial-card {
+  border-radius: 18px;
+  background: var(--card);
+  border: 0.5px solid var(--br);
+  padding: 20px 22px 16px;
+  transition: border-color 0.15s;
+}
+
+.dua-editorial-card.is-done {
+  border-color: rgba(15, 110, 86, 0.45);
+}
+
+.dua-ed-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.dua-ed-title {
+  font-size: 15.5px;
+  font-weight: 600;
+  color: var(--text);
+  margin: 0 0 4px;
+  line-height: 1.4;
+}
+
+.dua-ed-meta {
+  font-size: 11.5px;
+  color: var(--t3);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dua-ed-grade {
+  color: var(--teal);
+  font-weight: 600;
+}
+
+.dua-ed-arabic {
+  font-family: "Amiri", "Noto Naskh Arabic", "Traditional Arabic", serif;
+  direction: rtl;
+  text-align: right;
+  color: var(--text);
+  line-height: 2.25;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--bg2);
+  margin-bottom: 12px;
+  word-spacing: 2px;
+}
+
+.dua-ed-translit {
+  font-size: 12.5px;
+  color: var(--teal);
+  line-height: 1.75;
+  margin: 0 0 6px;
+}
+
+.dua-ed-th {
+  font-size: 13.5px;
+  color: var(--t2);
+  line-height: 1.78;
+  margin: 0 0 14px;
+}
+
+.dua-ed-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  border-top: 0.5px solid var(--br2);
+}
+
+.dua-ed-source {
+  font-size: 11.5px;
+  color: var(--t3);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dua-ed-source a {
+  color: var(--teal);
+  text-decoration: none;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.dua-counter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: 99px;
+  border: 0.5px solid var(--br);
+  background: var(--bg2);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  transition: all 0.15s;
+}
+
+.dua-counter-pill.done {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: #fff;
+}
+
+body.dark .dua-counter-pill.done {
+  color: #06281f;
+}
+
+@media (max-width: 640px) {
+  .adhkar-topbar {
+    padding: 0 8px;
+    gap: 4px;
+  }
+
+  .adhkar-mode-pill {
+    padding: 6px 8px;
+    font-size: 12px;
+    gap: 4px;
+  }
+
+  .adhkar-mode-pill i {
+    display: none;
+  }
+
+  .adhkar-focus-stage {
+    padding: 16px 16px 96px;
+    justify-content: flex-start;
+  }
+
+  .adhkar-focus-title {
+    font-size: 14.5px;
+    margin-bottom: 12px;
+  }
+
+  .adhkar-arabic-pure {
+    padding: 12px 0;
+    line-height: 2.25;
+  }
+
+  .dua-editorial-card {
+    padding: 16px 15px 14px;
+  }
+}
