@@ -16,7 +16,7 @@ export function makeLassoOps({
   selectedLassoLines, setSelectedLassoLines, selectedObjects, setSelectedObjects,
   selectionRef, selectedObjectsRef, lassoGroupPos, setLassoGroupPos,
   lassoBounds, lassoPathRef, setLassoPath,
-  updatePage, currentPageIndex, pushHistory, setTool,
+  updatePage, currentPageIndex, pushHistory,
 }) {
   // While a selection is live its strokes are held in `selectedLassoLines` and
   // drawn inside a draggable group, so they are absent from the page until baked.

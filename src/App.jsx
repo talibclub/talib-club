@@ -7,6 +7,8 @@ import SiteFooter from "./components/SiteFooter.jsx"
 import MobileBottomNav from "./components/MobileBottomNav.jsx"
 import GlobalSearchModal from "./components/GlobalSearchModal.jsx"
 import FeedbackModal from "./components/FeedbackModal.jsx"
+import AppInstallSheet from "./components/AppInstallSheet.jsx"
+import "./styles/install-sheet.css"
 import { useAudio } from "./context/AudioContext.jsx"
 import { getPagePath } from "./utils/url.js"
 
@@ -59,6 +61,9 @@ const Quran = lazyWithRetry(() => import("./pages/Quran.jsx"))
 import { Toaster } from "react-hot-toast"
 import PWAInstallBanner from "./components/PWAInstallBanner.jsx"
 import "./styles/global.css"
+import "./styles/article-reader.css"
+import "./styles/navigation-chrome.css"
+import "./styles/home-editorial.css"
 import "./styles/dashboard.css"
 import { useContentCollection } from "./lib/contentStore.js"
 import { syncServerTime, safeDateNow } from "./utils/time.js"
@@ -507,6 +512,7 @@ export default function App() {
         </div>
       )}
       <PWAInstallBanner />
+      <AppInstallSheet />
     </div>
   )
 }

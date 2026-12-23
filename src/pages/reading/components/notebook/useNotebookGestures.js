@@ -9,7 +9,7 @@ import { useEffect, useRef } from 'react';
 // on. The effect below re-asserts the live transform after any unrelated render,
 // so a toast or the autosave flag cannot snap the view back for a frame.
 export function useNotebookGestures({
-  stageRef, scale, setScale, position, setPosition, activePointers,
+  stageRef, scale, setScale, setPosition, activePointers,
   dimensions, currentPage,
 }) {
   const lastCenter = useRef(null);

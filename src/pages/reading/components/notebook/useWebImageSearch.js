@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { auth } from '../../../../lib/firebase.js';
 import { nextImageId } from './notebookAssets.js';

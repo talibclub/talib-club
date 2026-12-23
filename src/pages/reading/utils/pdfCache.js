@@ -1,6 +1,9 @@
 import * as pdfjsLib from 'pdfjs-dist';
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.mjs?url';
 import { auth } from '../../../lib/firebase.js';
 import { isDriveStorageUrl, fetchDriveFile } from '../../../lib/driveStorage.js';
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 // Shared PDF cache for the reading room.
 //

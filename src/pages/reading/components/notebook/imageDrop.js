@@ -11,8 +11,8 @@ import { compressImageFile, nextImageId } from './notebookAssets.js';
 // It owns the drag-over flag and the window listeners that clear it, so it is a
 // hook rather than a plain factory.
 export function useImageDrop({
-  readonly, stageRef, dimensions, currentPage, scale, position,
-  updatePage, currentPageIndex, pushHistory, selectShape, setTool, pageX, pageY,
+  readonly, stageRef, currentPage, scale,
+  updatePage, currentPageIndex, pushHistory, pageX, pageY,
 }) {
   const handleImageUpload = async (e) => {
     const file = e.target.files[0];

@@ -8,7 +8,7 @@ import { PEN_STYLES } from './canvasElements.jsx';
 // which is all this file is. No state of its own.
 export function makeWriterStrip({
   dimensions, WRITER_ZOOM, WRITER_H, writerStageRef, writerFocus, setWriterFocus,
-  currentPage, readonly, tool, penColor, penSize, penOpacity,
+  currentPage, readonly, tool,
   isDrawing, liveStrokeRef, drawingPointerId, gestureErasedRef,
   beginLiveStroke, extendLiveStroke, commitLiveStroke, getPressure, eraseAt,
   shouldDrawWith, eraserSettings, isRecording, recordingStartTimeRef,

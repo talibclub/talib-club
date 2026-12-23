@@ -12,7 +12,7 @@ import { loadBookPdf } from '../../utils/pdfCache.js';
 // Not a hook: no state of its own, just the two importers and what they need to
 // write pages.
 export function makePdfImport({
-  activeBook, dimensions, pages, setPages, setCurrentPageIndex,
+  activeBook, dimensions, setPages, setCurrentPageIndex,
   pushHistory, setLoadingPdf, onPdfPageCount, pagesRef,
 }) {
   const startLoadingPDF = async (pdfUrl = null) => {

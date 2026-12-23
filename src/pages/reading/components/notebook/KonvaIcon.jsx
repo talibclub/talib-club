@@ -1,4 +1,4 @@
-import React, { useMemo, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Image as KonvaImage } from 'react-konva';
 import { renderToString } from 'react-dom/server';
 import { ALL_ICONS } from './icons.js';

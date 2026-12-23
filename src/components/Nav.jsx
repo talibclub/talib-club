@@ -6,6 +6,7 @@ import toast from "react-hot-toast"
 import { confirmAction } from "../utils/feedback.jsx"
 import { useUserDoc, invalidateContentCache } from "../lib/contentStore.js"
 import { usePWA } from "../hooks/usePWA.js"
+import { detectDevicePlatform, openInstallPicker, shouldShowInstallOption } from "../utils/appInstall.js"
 import { AccountDropdown, AccountDrawer } from "./nav/AccountComponents.jsx"
 import { NotificationDropdown, NotificationDrawer } from "./nav/NotificationComponents.jsx"
 import DuaIcon from "./DuaIcon.jsx"
@@ -291,10 +292,21 @@ export default function Nav({ page, go, theme, setTheme, authState, readingSessi
 
   const {
     isInstallable,
-    installApp,
+    isInstalled,
     pushState,
     togglePushSubscription
   } = usePWA(authState?.user, authState?.isStaff)
+
+  const devicePlatform = useMemo(() => detectDevicePlatform(), [])
+  const showInstallOption = shouldShowInstallOption({
+    platform: devicePlatform,
+    isInstallable,
+    isInstalled,
+  })
+  const handleOpenInstall = () => {
+    setAccountOpen(false)
+    openInstallPicker({ source: "nav" })
+  }
 
   const readingSessions = useMemo(() => readingSessionsProp ?? [], [readingSessionsProp])
   const { item: streakRecord } = useUserDoc("reading_streaks", uid, uid, null)
@@ -745,8 +757,8 @@ export default function Nav({ page, go, theme, setTheme, authState, readingSessi
                 isStaff={authState.isStaff}
                 nav={nav}
                 logout={logout}
-                isInstallable={isInstallable}
-                installApp={installApp}
+                isInstallable={showInstallOption}
+                installApp={handleOpenInstall}
               />
             )}
           </div>
@@ -770,8 +782,8 @@ export default function Nav({ page, go, theme, setTheme, authState, readingSessi
           logout={logout}
           onClose={() => setAccountOpen(false)}
           page={page}
-          isInstallable={isInstallable}
-          installApp={installApp}
+          isInstallable={showInstallOption}
+          installApp={handleOpenInstall}
         />
       )}
 

@@ -11,9 +11,9 @@ import { normalizeThaiText } from '../../../../utils/thaiText.js';
 // fetched once from a CDN, with no paid API behind it. Handwriting has to be
 // rasterised first, since the recogniser wants a picture, not a set of strokes.
 export function useTextRecognition({
-  updatePage, currentPageIndex, pushHistory, selectShape,
-  selectionRef, clearLassoSelection, setEditingTextId, setEditingTextValue,
-  isEditingText, currentPage, lassoGroupPos, bakeLassoSelection, penColor, textStyle,
+  updatePage, currentPageIndex, pushHistory,
+  selectionRef, clearLassoSelection,
+  lassoGroupPos, bakeLassoSelection, penColor, textStyle,
 }) {
 
   // Local OCR: read the text out of an image with Tesseract.js (runs entirely in

@@ -38,7 +38,7 @@ export function useNotebookExport({
   stageRef, pagesRef, dimensions, loadStateRef,
   currentPageIndex, setCurrentPageIndex,
   scale, setScale, position, setPosition,
-  selectShape, pages, activeBook, clearLassoSelection,
+  selectShape, activeBook, clearLassoSelection,
 }) {
   const busy = useRef(false);
   const [showExport, setShowExport] = useState(false);

@@ -1,18 +1,11 @@
-import NotebookHistoryModal from './notebook/NotebookHistoryModal.jsx';
-import { restoreNotebookVersion } from '../../../lib/driveStorage.js';
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { Stage, Layer, Path, Group, Circle, Text, Rect, Transformer, RegularPolygon, Line, Star as KonvaStar, Arrow as KonvaArrow } from 'react-konva';
-import { Bookmark, BookOpen, Camera, ChevronLeft, ChevronRight, Cloud, FileText, Image as ImageIcon, Lasso, Link as LinkIcon, Link2, Map as MapIcon, Mic, MonitorPlay, PenTool, Ruler, Search, SquareSquare, Star, Trash2, X } from 'lucide-react';
-import CropModal from './CropModal';
-import ColorPickerPanel from './ColorPickerPanel';
-import BookSnipModal from './BookSnipModal';
+import { Bookmark, BookOpen, Camera, FileText, Image as ImageIcon, Link as LinkIcon, Link2, Map as MapIcon, MonitorPlay, PenTool, Ruler, Search, SquareSquare, Star, Trash2, X } from 'lucide-react';
 import { PlaybackBar } from './AudioRecordings';
 import { recognizeShape, shapeFromRecognition, pointInPolygon, distToSegmentXY } from '../utils/shapeRecognition.js';
 import { confirmAction } from '../../../utils/feedback.jsx';
 import getStroke from 'perfect-freehand';
 import toast from 'react-hot-toast';
-import * as pdfjsLib from 'pdfjs-dist';
-import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.mjs?url';
 import { loadBookPdf } from '../utils/pdfCache.js';
 import { uploadNotebookData, downloadNotebookData } from '../../../utils/notebookStorage.js';
 import { auth, db, storage } from '../../../lib/firebase.js';
@@ -24,7 +17,6 @@ import { HW, ZERO_OFFSET, TEXT_BOX_WIDTH, LINE_HEIGHT, STICKY_COLORS, DRAW_CURSO
 import SelectionToolbar from './notebook/SelectionToolbar.jsx';
 import LassoToolbar from './notebook/LassoToolbar.jsx';
 import { useDragScroll } from './notebook/useDragScroll.js';
-import ImageSearchPanel from './notebook/ImageSearchPanel.jsx';
 import ObjectContextMenu from './notebook/ObjectContextMenu.jsx';
 import { useSnapping } from './notebook/useSnapping.js';
 import { konvaFontStyle, stickerTextStyle } from './notebook/stickerText.js';
@@ -36,9 +28,13 @@ import { branchColorFor, branchCurvePoints, branchAngledPoints, branchStraightPo
 import KonvaIcon from './notebook/KonvaIcon.jsx';
 import TextEditor from './notebook/TextEditor.jsx';
 import { textRowHeight, textTop, usesPaperLines } from './notebook/textLayout.js';
-import PaperTemplateModal from './notebook/PaperTemplateModal.jsx';
-import ExportModal from './notebook/ExportModal.jsx';
-import AiAssistantPanel from './notebook/AiAssistantPanel.jsx';
+import NotebookGuidesLayer from './notebook/NotebookGuidesLayer.jsx';
+import NotebookBackgroundLayer from './notebook/NotebookBackgroundLayer.jsx';
+import WritingStripOverlay from './notebook/WritingStripOverlay.jsx';
+import NotebookModals from './notebook/NotebookModals.jsx';
+
+const ImageSearchPanel = lazy(() => import('./notebook/ImageSearchPanel.jsx'));
+const AiAssistantPanel = lazy(() => import('./notebook/AiAssistantPanel.jsx'));
 import { compressImageFile, downloadDataUrl, nextImageId, nextObjectId, nextStrokeId, pickCoverColor, preloadImage } from './notebook/notebookAssets.js';
 import { DEFAULT_LASSO_FILTER } from './notebook/notebookConstants.js';
 import { useNotebookHistory } from './notebook/useNotebookHistory.js';
@@ -57,8 +53,6 @@ import NotebookStyles from './notebook/NotebookStyles.jsx';
 import NotebookTopBar from './notebook/NotebookTopBar.jsx';
 import NotebookToolCapsule from './notebook/NotebookToolCapsule.jsx';
 import PdfWidgetControls from './notebook/PdfWidgetControls.jsx';
-
-pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 export default function ProNotebook({ bookId, uid, activeBook, readonly: requestedReadonly = false, fullView = false, onToggleFullView, onPdfPageCount }) {
   const leftToolbarScroll = useDragScroll();
@@ -100,12 +94,17 @@ export default function ProNotebook({ bookId, uid, activeBook, readonly: request
   // checks this ref. Until the initial load has finished — or if it FAILED and we
   // don't know what the cloud copy holds — saving is forbidden, so a blank
   // default page can never overwrite a real notebook.
-  const loadStateRef = useRef('loading'); // 'loading' | 'ready' | 'failed'
-  const readonly = requestedReadonly || loadStateRef.current !== 'ready';
+  const loadStateRef = useRef('loading'); // 'loading' | 'ready' | 'failed' | 'offline'
+  const [loadState, setLoadState] = useState('loading');
+  const setLoadStatus = useCallback((next) => {
+    loadStateRef.current = next;
+    setLoadState(next);
+  }, []);
+  const readonly = requestedReadonly || loadState !== 'ready';
 
   useEffect(() => {
      let cancelled = false;
-     loadStateRef.current = 'loading';
+     setLoadStatus('loading');
      setLoadError('');
      setPages([{ id: 'page-default', src: null, width: 800, height: 1130, lines: [], stickers: [], images: [], texts: [], shapes: [], paperType: 'lines', paperColor: 'white' }]);
      // A different book can have fewer pages. Reset before its data arrives so
@@ -130,7 +129,7 @@ export default function ProNotebook({ bookId, uid, activeBook, readonly: request
               }
            }
            // null = notebook doesn't exist yet → a fresh blank book is correct.
-           loadStateRef.current = 'ready';
+           setLoadStatus('ready');
         } catch (e) {
            if (cancelled) return;
            console.error("Cloud load failed", e);
@@ -142,17 +141,17 @@ export default function ProNotebook({ bookId, uid, activeBook, readonly: request
                  if (!Array.isArray(backup) || !backup.length) throw new Error('สำเนาในเครื่องไม่สมบูรณ์');
                  const cleaned = dedupePages(backup);
                  setPages(cleaned.pages);
-                 loadStateRef.current = 'offline';
+                 setLoadStatus('offline');
                  toast.error("ออฟไลน์: โหลดจากเครื่องแทน", { id: "cloud-sync" });
                  if (cleaned.removed) {
                  toast(`เคลียร์วัตถุที่ซ้ำกันออกไป ${cleaned.removed} ชิ้นแล้ว`, { icon: '🧹', duration: 5000 });
                  }
               } catch (parseErr) {
                  console.error("Local backup unreadable", parseErr);
-                 loadStateRef.current = 'failed';
+                 setLoadStatus('failed');
               }
            } else {
-              loadStateRef.current = 'failed';
+              setLoadStatus('failed');
            }
            if (loadStateRef.current === 'failed') {
               setLoadError(e.message || 'เชื่อมต่อที่เก็บสมุดไม่สำเร็จ');
@@ -181,11 +180,11 @@ export default function ProNotebook({ bookId, uid, activeBook, readonly: request
               }
            } catch { /* ignore */ }
         }
-        loadStateRef.current = 'ready';
+        setLoadStatus('ready');
         setIsSyncing(false);
      }
      return () => { cancelled = true; };
-  }, [notebookId, uid, loadAttempt]);
+  }, [notebookId, uid, loadAttempt, setLoadStatus]);
   
   const [loadingPdf, setLoadingPdf] = useState(false);
   
@@ -2658,6 +2657,17 @@ export default function ProNotebook({ bookId, uid, activeBook, readonly: request
     zoomWriter
   };
 
+  const visibleLines = React.useMemo(() => {
+    return (currentPage.lines || []).filter((line) => {
+      if (line.pdfId) {
+        const pdf = currentPage.pdfs?.find((p) => p.id === line.pdfId);
+        if (!pdf) return true;
+        return pdf.currentPage === line.pdfPage;
+      }
+      return true;
+    });
+  }, [currentPage.lines, currentPage.pdfs]);
+
   return (
     <>
     <NotebookStyles />
@@ -2931,45 +2941,49 @@ export default function ProNotebook({ bookId, uid, activeBook, readonly: request
 
       {/* Web image search panel (DuckDuckGo + Wikipedia + Commons + Openverse) */}
       {showImgSearch && (
-        <ImageSearchPanel
-          query={imgQuery}
-          setQuery={setImgQuery}
-          results={imgResults}
-          loading={imgLoading}
-          filter={imgFilter}
-          setFilter={setImgFilter}
-          onSearch={searchWebImages}
-          onInsert={insertWebImage}
-          onClose={() => setShowImgSearch(false)}
-          onPopupBlocked={() => toast.error('เบราว์เซอร์บล็อกหน้าต่างใหม่ — อนุญาต pop-up ให้เว็บนี้ก่อน แล้วลองอีกครั้ง')}
-        />
+        <Suspense fallback={null}>
+          <ImageSearchPanel
+            query={imgQuery}
+            setQuery={setImgQuery}
+            results={imgResults}
+            loading={imgLoading}
+            filter={imgFilter}
+            setFilter={setImgFilter}
+            onSearch={searchWebImages}
+            onInsert={insertWebImage}
+            onClose={() => setShowImgSearch(false)}
+            onPopupBlocked={() => toast.error('เบราว์เซอร์บล็อกหน้าต่างใหม่ — อนุญาต pop-up ให้เว็บนี้ก่อน แล้วลองอีกครั้ง')}
+          />
+        </Suspense>
       )}
 
       {/* AI assistant — ask about an attached PDF, drop the answer in as a note */}
       {showAi && (
-        <AiAssistantPanel
-          onClose={() => setShowAi(false)}
-          onInsertText={(text) => {
-            const clean = normalizeThaiText(text);
-            const pageObj = pagesRef.current[currentPageIndex] || { width: 800, height: 1130 };
-            let tx = (pageObj.width - TEXT_BOX_WIDTH) / 2;
-            let ty = (pageObj.height / 2) - 60;
-            const stage = stageRef.current;
-            if (stage) {
-              const rect = stage.container().getBoundingClientRect();
-              const s = stage.scaleX() || scale || 1;
-              tx = (rect.width / 2 - stage.x()) / s - pageX - TEXT_BOX_WIDTH / 2;
-              ty = (rect.height / 2 - stage.y()) / s - pageY - 60;
-            }
-            pushHistory();
-            updatePage(currentPageIndex, (page) => {
-              if (!page.texts) page.texts = [];
-              page.texts.push({ id: nextObjectId('text'), text: clean, x: tx, y: ty, color: '#111827', size: 22, fontFamily: 'Sarabun', bold: false, italic: false, underline: false, strikethrough: false, align: 'left', list: 'none', width: TEXT_BOX_WIDTH });
-            });
-            toast.success('แทรกข้อความลงสมุดเรียบร้อย');
-            setShowAi(false);
-          }}
-        />
+        <Suspense fallback={null}>
+          <AiAssistantPanel
+            onClose={() => setShowAi(false)}
+            onInsertText={(text) => {
+              const clean = normalizeThaiText(text);
+              const pageObj = pagesRef.current[currentPageIndex] || { width: 800, height: 1130 };
+              let tx = (pageObj.width - TEXT_BOX_WIDTH) / 2;
+              let ty = (pageObj.height / 2) - 60;
+              const stage = stageRef.current;
+              if (stage) {
+                const rect = stage.container().getBoundingClientRect();
+                const s = stage.scaleX() || scale || 1;
+                tx = (rect.width / 2 - stage.x()) / s - pageX - TEXT_BOX_WIDTH / 2;
+                ty = (rect.height / 2 - stage.y()) / s - pageY - 60;
+              }
+              pushHistory();
+              updatePage(currentPageIndex, (page) => {
+                if (!page.texts) page.texts = [];
+                page.texts.push({ id: nextObjectId('text'), text: clean, x: tx, y: ty, color: '#111827', size: 22, fontFamily: 'Sarabun', bold: false, italic: false, underline: false, strikethrough: false, align: 'left', list: 'none', width: TEXT_BOX_WIDTH });
+              });
+              toast.success('แทรกข้อความลงสมุดเรียบร้อย');
+              setShowAi(false);
+            }}
+          />
+        </Suspense>
       )}
 
 
@@ -2983,7 +2997,7 @@ export default function ProNotebook({ bookId, uid, activeBook, readonly: request
          </div>
       )}
 
-      {loadStateRef.current === 'offline' && !isSyncing && (
+      {loadState === 'offline' && !isSyncing && (
         <div role="status" style={{ position: 'absolute', top: 8, left: 8, right: 8, zIndex: 90, padding: 12, background: '#fff3cd', color: '#493800', borderRadius: 10 }}>
           กำลังอ่านสำเนาในเครื่อง ซึ่งอาจไม่ใช่ฉบับล่าสุด — Export ได้ แต่ยังแก้ไขไม่ได้
           <button className="btn" onClick={() => setLoadAttempt(value => value + 1)}>ลองเชื่อมต่อใหม่</button>
@@ -3028,20 +3042,6 @@ export default function ProNotebook({ bookId, uid, activeBook, readonly: request
       )}
 
       
-      {/* PDF Stroke Filtering */}
-      {(() => {
-         const visibleLines = (currentPage.lines || []).filter(line => {
-           if (line.pdfId) {
-             const pdf = currentPage.pdfs?.find(p => p.id === line.pdfId);
-             if (!pdf) return true;
-             return pdf.currentPage === line.pdfPage;
-           }
-           return true;
-         });
-         // Override currentPage.lines temporarily during render
-         currentPage._visibleLines = visibleLines;
-      })()}
-
       <Stage
         ref={stageRef}
         width={dimensions.width}
@@ -3066,296 +3066,26 @@ export default function ProNotebook({ bookId, uid, activeBook, readonly: request
         // would otherwise swallow strokes and pinches on a tablet.
         style={{ cursor: readonly || tool === 'pan' ? 'grab' : DRAW_CURSOR, touchAction: 'none' }}
       >
-        {/* Background Layer (Paper + PDF + Images) */}
-        <Layer name="notebook-export">
-          <Group x={pageX} y={pageY} clipX={isInfiniteCanvas ? undefined : 0} clipY={isInfiniteCanvas ? undefined : 0} clipWidth={isInfiniteCanvas ? undefined : currentPage.width} clipHeight={isInfiniteCanvas ? undefined : currentPage.height}>
-            {/* Page Paper Background */}
-            <Rect 
-               name="background"
-               width={currentPage.width} 
-               height={currentPage.height} 
-               fill={isInfiniteCanvas ? 'transparent' : (currentPage.paperColor === 'yellow' ? '#FEF3C7' : currentPage.paperColor === 'dark' ? '#1F2937' : 'white')}
-               shadowColor={isInfiniteCanvas ? 'transparent' : 'rgba(0,0,0,0.15)'} shadowBlur={isInfiniteCanvas ? 0 : 20} shadowOffsetY={10}
-               onClick={checkDeselect}
-               onTap={checkDeselect}
-            />
-            
-            {/* Paper Pattern */}
-            {!currentPage.src && !isInfiniteCanvas && currentPage.paperType !== 'blank' && (
-               <PaperPattern width={currentPage.width} height={currentPage.height} type={currentPage.paperType || 'lines'} color={currentPage.paperColor || 'white'} />
-            )}
-            
-            {/* PDF Render */}
-            {currentPage.src && (
-               <PDFPageImage src={currentPage.src} width={currentPage.width} height={currentPage.height} />
-            )}
-            
-            {/* Images */}
-            {currentPage.images && currentPage.images.map((img) => (
-              <Group 
-                key={img.id}
-                id={img.id}
-                name="object"
-                x={img.x + objectOffset('images', img.id).x}
-                y={img.y + objectOffset('images', img.id).y}
-                scaleX={img.scaleX || 1}
-                scaleY={img.scaleY || 1}
-                rotation={img.rotation || 0}
-                draggable={tool === 'pan'}
-                listening={['pan', 'lasso', 'select'].includes(tool) || selectedId === img.id}
-                onDragMove={(e) => handleDragMove(e, currentPage, img.id)}
-                onDragEnd={(e) => {
-                   handleDragEnd();
-                   pushHistory();
-                  const { x, y } = e.target.position();
-                  updatePage(currentPageIndex, (page) => {
-                    const i = page.images.find(im => im.id === img.id);
-                    if(i) { i.x = x; i.y = y; }
-                  });
-                }}
-                onTransformEnd={(e) => {
-                  const node = e.target;
-                  updatePage(currentPageIndex, (page) => {
-                    const i = page.images.find(im => im.id === img.id);
-                    if(i) {
-                       i.x = node.x();
-                       i.y = node.y();
-                       i.scaleX = node.scaleX();
-                       i.scaleY = node.scaleY();
-                       i.rotation = node.rotation();
-                    }
-                  });
-                }}
-                onClick={() => { if (tool === 'pan' || tool === 'lasso') selectShape(img.id); }}
-                onTap={() => { if (tool === 'pan' || tool === 'lasso') selectShape(img.id); }}
-              >
-                 <PDFPageImage src={img.src} width={img.width} height={img.height} />
-              </Group>
-            ))}
-            
-            {/* PDF Widgets */}
-            {currentPage.pdfs && currentPage.pdfs.map((pdf) => (
-              <Group 
-                key={pdf.id}
-                id={pdf.id}
-                name="object"
-                x={pdf.x + (objectOffset('pdfs', pdf.id)?.x || 0)}
-                y={pdf.y + (objectOffset('pdfs', pdf.id)?.y || 0)}
-                scaleX={pdf.scaleX || 1}
-                scaleY={pdf.scaleY || 1}
-                rotation={pdf.rotation || 0}
-                draggable={tool === 'pan' || tool === 'pdfWidget'}
-                listening={['pan', 'lasso', 'select', 'pdfWidget'].includes(tool) || selectedId === pdf.id}
-                onDragMove={(e) => handleDragMove(e, currentPage, pdf.id)}
-                onDragEnd={(e) => {
-                   handleDragEnd();
-                   pushHistory();
-                  const { x, y } = e.target.position();
-                  updatePage(currentPageIndex, (page) => {
-                    const p = page.pdfs.find(i => i.id === pdf.id);
-                    if(p) { p.x = x; p.y = y; }
-                  });
-                }}
-                onTransformEnd={(e) => {
-                  const node = e.target;
-                  updatePage(currentPageIndex, (page) => {
-                    const p = page.pdfs.find(i => i.id === pdf.id);
-                    if(p) {
-                       p.x = node.x();
-                       p.y = node.y();
-                       p.scaleX = node.scaleX();
-                       p.scaleY = node.scaleY();
-                       p.rotation = node.rotation();
-                    }
-                  });
-                }}
-                onClick={() => { if (['pan', 'lasso', 'pdfWidget'].includes(tool)) selectShape(pdf.id); }}
-                onTap={() => { if (['pan', 'lasso', 'pdfWidget'].includes(tool)) selectShape(pdf.id); }}
-              >
-                 {pdf.currentDataUrl ? (
-                    <PDFPageImage src={pdf.currentDataUrl} width={pdf.width} height={pdf.height} />
-                 ) : (
-                    <Rect width={pdf.width} height={pdf.height} fill="#f3f4f6" stroke="#d1d5db" />
-                 )}
-              </Group>
-            ))}
-            
-            {/* Shapes */}
-            {currentPage.shapes && currentPage.shapes.map((s, i) => {
-               if (s.type === 'connector') {
-                 const { a, b } = connectorPoints(s);
-                 
-                 const styleId = currentPage.mindmapStyle || DEFAULT_MINDMAP_STYLE;
-                 const style = MINDMAP_STYLES[styleId] || MINDMAP_STYLES.classic;
-                 
-                 let pts = [];
-                 let isBezier = false;
-                 if (style.type === 'angled') {
-                   pts = branchAngledPoints(a, b);
-                 } else if (style.type === 'straight') {
-                   pts = branchStraightPoints(a, b);
-                 } else {
-                   pts = branchCurvePoints(a, b);
-                   isBezier = true;
-                 }
-                 
-                 // If drawing an angled line, it's easier to use a Konva Line than an Arrow with bezier disabled,
-                 // but KonvaArrow also works if we just pass the points.
-                 // We need to set tension=0 for angled, but KonvaArrow will just draw straight lines between points.
-                 
-                 return (
-                   <KonvaArrow
-                     key={s.id}
-                     id={s.id}
-                     name="object"
-                     points={pts}
-                     bezier={isBezier}
-                     stroke={s.color}
-                     fill={s.color}
-                     strokeWidth={s.size || 3}
-                     pointerLength={0}
-                     pointerWidth={0}
-                     hitStrokeWidth={16}
-                     lineCap="round"
-                     dash={s.id === connectorPreviewId ? [8, 6] : undefined}
-                     opacity={s.id === connectorPreviewId ? 0.72 : 1}
-                     listening={s.id !== connectorPreviewId}
-                     onClick={() => { if (tool === 'pan' || tool === 'lasso' || tool === 'shape') selectShape(s.id); }}
-                     onTap={() => { if (tool === 'pan' || tool === 'lasso' || tool === 'shape') selectShape(s.id); }}
-                   />
-                 );
-              }
-
-              if (s.type === 'icon') {
-                 return (
-                   <Group
-                     key={s.id} id={s.id} name="object"
-                     x={s.x + (objectOffset('shapes', s.id)?.x || 0)}
-                     y={s.y + (objectOffset('shapes', s.id)?.y || 0)}
-                     scaleX={s.scaleX || 1} scaleY={s.scaleY || 1}
-                     rotation={s.rotation || 0}
-                     draggable={tool === 'pan'}
-                     listening={['pan', 'lasso', 'select'].includes(tool) || selectedId === s.id}
-                     onDragMove={(e) => handleDragMove(e, currentPage, s.id)}
-                     onDragEnd={(e) => {
-                       handleDragEnd();
-                       pushHistory();
-                       const { x, y } = e.target.position();
-                       updatePage(currentPageIndex, (p) => {
-                         const obj = p.shapes.find((o) => o.id === s.id);
-                         if (obj) { obj.x = x; obj.y = y; }
-                       });
-                     }}
-                     onTransformEnd={(e) => {
-                       const node = e.target;
-                       updatePage(currentPageIndex, (p) => {
-                         const obj = p.shapes.find((o) => o.id === s.id);
-                         if (obj) {
-                           obj.x = node.x(); obj.y = node.y();
-                           obj.scaleX = node.scaleX(); obj.scaleY = node.scaleY();
-                           obj.rotation = node.rotation();
-                         }
-                       });
-                     }}
-                     onClick={() => { if (tool === 'pan' || tool === 'lasso' || tool === 'shape') selectShape(s.id); }}
-                     onTap={() => { if (tool === 'pan' || tool === 'lasso' || tool === 'shape') selectShape(s.id); }}
-                   >
-                     <KonvaIcon iconName={s.iconName} color={s.color} width={s.width} height={s.height} />
-                   </Group>
-                 );
-               }
-
-              // Editable polygon: absolute points, moved as a whole in pan mode and
-              // reshaped by the vertex handles rendered separately when selected.
-              if (s.type === 'polygon') {
-                 const off = objectOffset('shapes', s.id);
-                 const pts = off.x || off.y ? s.points.map((v, k) => (k % 2 === 0 ? v + off.x : v + off.y)) : s.points;
-                 return (
-                   <Line
-                     key={s.id}
-                     id={s.id}
-                     name="object"
-                     points={pts}
-                     closed
-                     stroke={s.color}
-                     strokeWidth={s.size}
-                     opacity={s.opacity}
-                     lineJoin="round"
-                     lineCap="round"
-                     hitStrokeWidth={Math.max(12, s.size + 8)}
-                     draggable={tool === 'pan'}
-                     onClick={() => { if (tool === 'pan' || tool === 'lasso' || tool === 'shape') selectShape(s.id); }}
-                     onTap={() => { if (tool === 'pan' || tool === 'lasso' || tool === 'shape') selectShape(s.id); }}
-                     onDblClick={() => insertPolygonVertex(s.id)}
-                     onDblTap={() => insertPolygonVertex(s.id)}
-                     onDragEnd={(e) => {
-                   pushHistory();
-                        const dx = e.target.x(), dy = e.target.y();
-                        e.target.position({ x: 0, y: 0 });
-                        updatePage(currentPageIndex, (page) => {
-                           const shp = page.shapes.find(sh => sh.id === s.id);
-                           if (shp) shp.points = shp.points.map((v, k) => (k % 2 === 0 ? v + dx : v + dy));
-                        });
-                     }}
-                   />
-                 );
-              }
-              const width = s.x2 - s.x1;
-              const height = s.y2 - s.y1;
-              const shapeProps = {
-                 key: s.id, id: s.id, name: "object",
-                 x: s.x1 + objectOffset('shapes', s.id).x, y: s.y1 + objectOffset('shapes', s.id).y, stroke: s.color, strokeWidth: s.size, opacity: s.opacity,
-                 scaleX: s.scaleX || 1, scaleY: s.scaleY || 1, rotation: s.rotation || 0,
-                 draggable: tool === 'pan',
-                 listening: ['pan', 'lasso', 'select'].includes(tool) || selectedId === s.id,
-                 onClick: () => { if (tool === 'pan' || tool === 'lasso') selectShape(s.id); },
-                 onTap: () => { if (tool === 'pan' || tool === 'lasso') selectShape(s.id); },
-                 onDragEnd: (e) => {
-                   pushHistory();
-                    const { x, y } = e.target.position();
-                    updatePage(currentPageIndex, (page) => {
-                       const shp = page.shapes.find(sh => sh.id === s.id);
-                       if (shp) {
-                          const dx = x - shp.x1; const dy = y - shp.y1;
-                          shp.x1 += dx; shp.x2 += dx; shp.y1 += dy; shp.y2 += dy;
-                       }
-                    });
-                 },
-                 onTransformEnd: (e) => {
-                    const node = e.target;
-                    updatePage(currentPageIndex, (page) => {
-                       const shp = page.shapes.find(sh => sh.id === s.id);
-                       if (shp) {
-                          shp.x1 = node.x();
-                          shp.y1 = node.y();
-                          shp.scaleX = node.scaleX();
-                          shp.scaleY = node.scaleY();
-                          shp.rotation = node.rotation();
-                       }
-                    });
-                 }
-              };
-              
-              if (s.type === 'rect') {
-                 return <Rect key={s.id} {...shapeProps} width={width} height={height} dash={s.isDashed ? [10, 5] : []} />;
-              } else if (s.type === 'circle') {
-                 const radius = Math.sqrt(width * width + height * height);
-                 return <Circle key={s.id} {...shapeProps} radius={radius} />;
-              } else if (s.type === 'triangle') {
-                 const radius = Math.sqrt(width * width + height * height);
-                 return <RegularPolygon key={s.id} {...shapeProps} sides={3} radius={radius} />;
-              } else if (s.type === 'line') {
-                 return <Path key={s.id} {...shapeProps} data={`M 0 0 L ${width} ${height}`} lineCap="round" lineJoin="round" />;
-              } else if (s.type === 'arrow') {
-                 return <KonvaArrow key={s.id} {...shapeProps} points={[0, 0, width, height]} pointerLength={20} pointerWidth={20} />;
-              } else if (s.type === 'star') {
-                 const radius = Math.sqrt(width * width + height * height) / 2;
-                 return <KonvaStar key={s.id} {...shapeProps} numPoints={5} innerRadius={radius * 0.4} outerRadius={radius} offsetX={-width/2} offsetY={-height/2} />;
-              }
-              return null;
-            })}
-          </Group>
-        </Layer>
+        {/* Background Layer (Paper + PDF + Images + Widgets + Shapes) */}
+        <NotebookBackgroundLayer
+          pageX={pageX}
+          pageY={pageY}
+          isInfiniteCanvas={isInfiniteCanvas}
+          currentPage={currentPage}
+          checkDeselect={checkDeselect}
+          objectOffset={objectOffset}
+          tool={tool}
+          selectedId={selectedId}
+          handleDragMove={handleDragMove}
+          handleDragEnd={handleDragEnd}
+          pushHistory={pushHistory}
+          updatePage={updatePage}
+          currentPageIndex={currentPageIndex}
+          selectShape={selectShape}
+          connectorPoints={connectorPoints}
+          connectorPreviewId={connectorPreviewId}
+          insertPolygonVertex={insertPolygonVertex}
+        />
         
         {/* Texts Layer */}
         <Layer name="notebook-export">
@@ -3724,7 +3454,7 @@ export default function ProNotebook({ bookId, uid, activeBook, readonly: request
         <Layer name="notebook-export">
           <Group x={pageX} y={pageY} clipX={0} clipY={0} clipWidth={currentPage.width} clipHeight={currentPage.height}>
             {/* Strokes */}
-            <CommittedStrokes lines={currentPage._visibleLines || currentPage.lines} playbackTime={playbackTime} nowPlayingId={nowPlaying?.id} />
+            <CommittedStrokes lines={visibleLines} playbackTime={playbackTime} nowPlayingId={nowPlaying?.id} />
             {/* The stroke under the pointer lives here so committed ink stays untouched
                 while drawing. It has to share this layer for the area eraser's
                 destination-out compositing to bite into the ink below it. */}
@@ -3732,198 +3462,30 @@ export default function ProNotebook({ bookId, uid, activeBook, readonly: request
           </Group>
         </Layer>
         {/* Temporary drawing guides must never appear in exported documents. */}
-        <Layer>
-          <Group x={pageX} y={pageY} clipX={0} clipY={0} clipWidth={currentPage.width} clipHeight={currentPage.height}>
-            {/* Laser Lines */}
-            {laserLines.map((line, i) => {
-              const pointPairs = [];
-              for(let p = 0; p < line.points.length; p+=2) { pointPairs.push([line.points[p], line.points[p+1]]); }
-              const stroke = getStroke(pointPairs, { size: Math.max(8, (line.size || 4) * 1.5), thinning: 0.5, smoothing: 0.5, streamline: 0.5 });
-              const pathData = getSvgPathFromStroke(stroke);
-              return (
-                <Group key={`laser-${line.id}`}>
-                   <Path data={pathData} fill={line.color || 'red'} opacity={0.3} shadowColor={line.color || 'red'} shadowBlur={15} shadowOpacity={1} />
-                   <Path data={pathData} fill="white" />
-                </Group>
-              );
-            })}
-            
-
-            {/* Ruler: draggable body plus a handle at the far end for rotation */}
-            {rulerOn && !readonly && (() => {
-               const rad = (ruler.angle * Math.PI) / 180;
-               const hx = ruler.x + Math.cos(rad) * ruler.length;
-               const hy = ruler.y + Math.sin(rad) * ruler.length;
-               const ticks = [];
-               for (let d = 0; d <= ruler.length; d += 20) {
-                  const long = d % 100 === 0;
-                  ticks.push(<Path key={`tk-${d}`} data={`M ${d} 0 L ${d} ${long ? 16 : 9}`} stroke="rgba(10,89,247,0.55)" strokeWidth={1} />);
-               }
-               return (
-                 <>
-                   <Group
-                     name="ruler"
-                     x={ruler.x}
-                     y={ruler.y}
-                     rotation={ruler.angle}
-                     draggable
-                     onDragEnd={(e) => setRuler(r => ({ ...r, x: e.target.x(), y: e.target.y() }))}
-                   >
-                     <Rect width={ruler.length} height={58} fill="rgba(10,89,247,0.10)" stroke="rgba(10,89,247,0.45)" strokeWidth={1} cornerRadius={4} />
-                     {ticks}
-                     <Text text={`${Math.round(((ruler.angle % 360) + 360) % 360)}°`} x={10} y={34} fontSize={14} fill={HW.accent} fontFamily="Kanit, sans-serif" />
-                   </Group>
-                   <Circle
-                     name="ruler-handle"
-                     x={hx}
-                     y={hy}
-                     radius={13}
-                     fill="white"
-                     stroke={HW.accent}
-                     strokeWidth={2}
-                     draggable
-                     onDragMove={(e) => {
-                        const nx = e.target.x(), ny = e.target.y();
-                        let deg = (Math.atan2(ny - ruler.y, nx - ruler.x) * 180) / Math.PI;
-                        // Ease onto the common angles without preventing free rotation.
-                        const near = Math.round(deg / 15) * 15;
-                        if (Math.abs(deg - near) < 3) deg = near;
-                        setRuler(r => ({ ...r, angle: deg }));
-                     }}
-                     onDragEnd={(e) => {
-                        // Snap the handle back onto the ruler's end point.
-                        const rad2 = (ruler.angle * Math.PI) / 180;
-                        e.target.position({ x: ruler.x + Math.cos(rad2) * ruler.length, y: ruler.y + Math.sin(rad2) * ruler.length });
-                     }}
-                   />
-                 </>
-               );
-            })()}
-
-            {/* Protractor: half-circle guide with 0–180° markings, draggable + rotatable */}
-            {protractorOn && !readonly && (() => {
-               const r = protractor.radius;
-               const rad = (protractor.angle * Math.PI) / 180;
-               const hx = protractor.x + Math.cos(rad) * r;
-               const hy = protractor.y + Math.sin(rad) * r;
-               const rim = [];
-               for (let d = 0; d <= 180; d += 3) { const a = (d * Math.PI) / 180; rim.push(r * Math.cos(a), -r * Math.sin(a)); }
-               const ticks = [];
-               const labels = [];
-               for (let d = 0; d <= 180; d += 10) {
-                  const a = (d * Math.PI) / 180;
-                  const long = d % 30 === 0;
-                  const tl = long ? 15 : 8;
-                  ticks.push(<Line key={`pt-${d}`} points={[r * Math.cos(a), -r * Math.sin(a), (r - tl) * Math.cos(a), -(r - tl) * Math.sin(a)]} stroke="rgba(10,89,247,0.6)" strokeWidth={1} />);
-                  if (long) labels.push(<Text key={`pl-${d}`} text={`${d}`} x={(r - 30) * Math.cos(a) - 8} y={-(r - 30) * Math.sin(a) - 6} fontSize={12} fill={HW.accent} fontFamily="Kanit, sans-serif" />);
-               }
-               return (
-                 <>
-                   <Group
-                     name="protractor"
-                     x={protractor.x}
-                     y={protractor.y}
-                     rotation={protractor.angle}
-                     draggable
-                     onDragEnd={(e) => setProtractor(p => ({ ...p, x: e.target.x(), y: e.target.y() }))}
-                   >
-                     <Line points={rim} closed fill="rgba(10,89,247,0.06)" stroke="rgba(10,89,247,0.5)" strokeWidth={1} />
-                     <Line points={[-r, 0, r, 0]} stroke="rgba(10,89,247,0.55)" strokeWidth={1.5} />
-                     {ticks}
-                     {labels}
-                     <Circle x={0} y={0} radius={4} fill={HW.accent} />
-                     <Text text={`${Math.round(((protractor.angle % 360) + 360) % 360)}°`} x={-14} y={12} fontSize={13} fill={HW.accent} fontFamily="Kanit, sans-serif" />
-                   </Group>
-                   <Circle
-                     name="protractor-handle"
-                     x={hx}
-                     y={hy}
-                     radius={12}
-                     fill="white"
-                     stroke={HW.accent}
-                     strokeWidth={2}
-                     draggable
-                     onDragMove={(e) => {
-                        const nx = e.target.x(), ny = e.target.y();
-                        let deg = (Math.atan2(ny - protractor.y, nx - protractor.x) * 180) / Math.PI;
-                        const near = Math.round(deg / 15) * 15;
-                        if (Math.abs(deg - near) < 3) deg = near;
-                        setProtractor(p => ({ ...p, angle: deg }));
-                     }}
-                     onDragEnd={(e) => {
-                        const r2 = (protractor.angle * Math.PI) / 180;
-                        e.target.position({ x: protractor.x + Math.cos(r2) * protractor.radius, y: protractor.y + Math.sin(r2) * protractor.radius });
-                     }}
-                   />
-                 </>
-               );
-            })()}
-
-            {/* Shows which slice of the page the zoom-in writing strip is showing */}
-            {zoomWriter && (
-               <Rect
-                 x={writerFocus.x}
-                 y={writerFocus.y}
-                 width={writerBoxW}
-                 height={writerBoxH}
-                 stroke={HW.accent}
-                 strokeWidth={1.5}
-                 dash={[7, 5]}
-                 fill="rgba(10,89,247,0.05)"
-                 cornerRadius={3}
-                 listening={false}
-               />
-            )}
-
-            {/* Lasso path being drawn */}
-            {tool === 'lasso' && lassoPath && !hasSelection && (
-               <Line points={lassoPath} stroke={HW.accent} strokeWidth={1.5} dash={[6, 4]} closed fill="rgba(10,89,247,0.06)" lineCap="round" lineJoin="round" />
-            )}
-            
-            {/* Lasso Selected Group */}
-            {/* Lasso Selection Box */}
-            {hasSelection && (
-               <Group
-                 name="lasso-group"
-                 draggable
-                 x={lassoGroupPos.x}
-                 y={lassoGroupPos.y}
-                 // Tracked during the drag, not just at the end, so selected
-                 // objects (which stay on the page) travel with the strokes.
-                 onDragMove={(e) => setLassoGroupPos({ x: e.target.x(), y: e.target.y() })}
-                 onDragEnd={(e) => setLassoGroupPos({ x: e.target.x(), y: e.target.y() })}
-               >
-                  {/* Invisible grab surface: without it a selection made up only of
-                      objects would have nothing to drag. */}
-                  {lassoBounds && (
-                     <Rect
-                       x={lassoBounds.minX - 6}
-                       y={lassoBounds.minY - 6}
-                       width={lassoBounds.maxX - lassoBounds.minX + 12}
-                       height={lassoBounds.maxY - lassoBounds.minY + 12}
-                       fill="rgba(0,0,0,0.001)"
-                     />
-                  )}
-                  {lassoBounds && (
-                     <Rect
-                       x={lassoBounds.minX - 6}
-                       y={lassoBounds.minY - 6}
-                       width={lassoBounds.maxX - lassoBounds.minX + 12}
-                       height={lassoBounds.maxY - lassoBounds.minY + 12}
-                       stroke={HW.accent}
-                       strokeWidth={1.5}
-                       dash={[6, 4]}
-                       fill="rgba(10,89,247,0.04)"
-                       cornerRadius={4}
-                     />
-                  )}
-                  {selectedLassoLines.map((line, i) => (
-                     <StrokeShape key={`lasso-line-${i}`} line={line} />
-                  ))}
-               </Group>
-            )}
-          </Group>
-        </Layer>
+        <NotebookGuidesLayer
+          pageX={pageX}
+          pageY={pageY}
+          currentPage={currentPage}
+          laserLines={laserLines}
+          rulerOn={rulerOn}
+          readonly={readonly}
+          ruler={ruler}
+          setRuler={setRuler}
+          protractorOn={protractorOn}
+          protractor={protractor}
+          setProtractor={setProtractor}
+          zoomWriter={zoomWriter}
+          writerFocus={writerFocus}
+          writerBoxW={writerBoxW}
+          writerBoxH={writerBoxH}
+          tool={tool}
+          lassoPath={lassoPath}
+          hasSelection={hasSelection}
+          lassoGroupPos={lassoGroupPos}
+          setLassoGroupPos={setLassoGroupPos}
+          lassoBounds={lassoBounds}
+          selectedLassoLines={selectedLassoLines}
+        />
         
         {/* Transformer Layer */}
         <Layer>
@@ -4236,62 +3798,25 @@ export default function ProNotebook({ bookId, uid, activeBook, readonly: request
       })()}
       {/* Zoom-in writing strip */}
       {zoomWriter && !readonly && (
-        <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: WRITER_H + 44, zIndex: 45, background: HW.surface, backdropFilter: HW.blur, WebkitBackdropFilter: HW.blur, borderTop: `1px solid ${HW.hairline}`, boxShadow: '0 -6px 24px rgba(0,0,0,0.08)', display: 'flex', flexDirection: 'column' }}>
-
-          {/* Strip controls */}
-          <div style={{ height: 44, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 12px', borderBottom: `1px solid ${HW.hairline}` }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-              <button title="บรรทัดก่อนหน้า" onClick={() => moveWriterFocus(-writerBoxW * 0.45, 0)} style={{ width: 32, height: 32, borderRadius: 9, border: 'none', background: 'transparent', color: HW.text, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <ChevronLeft size={19} strokeWidth={1.8} />
-              </button>
-              <button title="บรรทัดก่อนหน้า" onClick={() => moveWriterFocus(writerBoxW * 0.45, 0)} style={{ width: 32, height: 32, borderRadius: 9, border: 'none', background: 'transparent', color: HW.text, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <ChevronRight size={19} strokeWidth={1.8} />
-              </button>
-              <button title="บรรทัดก่อนหน้า" onClick={() => moveWriterFocus(-writerFocus.x, writerBoxH * 0.62)} style={{ marginLeft: 6, padding: '5px 12px', borderRadius: 9, border: 'none', background: HW.accentSoft, color: HW.accent, fontSize: 12.5, fontWeight: 600, cursor: 'pointer' }}>
-          บรรทัดถัดไป
-              </button>
-              <button title="บรรทัดก่อนหน้า" onClick={() => moveWriterFocus(0, -writerBoxH * 0.62)} style={{ padding: '5px 12px', borderRadius: 9, border: 'none', background: 'transparent', color: HW.textDim, fontSize: 12.5, fontWeight: 600, cursor: 'pointer' }}>
-          ขึ้นบน
-              </button>
-            </div>
-            <button onClick={() => setZoomWriter(false)} style={{ padding: '5px 12px', borderRadius: 9, border: `1px solid ${HW.hairline}`, background: 'white', color: HW.text, fontSize: 12.5, fontWeight: 600, cursor: 'pointer' }}>
-          ปิด
-            </button>
-          </div>
-
-          <Stage
-            ref={writerStageRef}
-            width={dimensions.width}
-            height={WRITER_H}
-            scaleX={WRITER_ZOOM}
-            scaleY={WRITER_ZOOM}
-            x={-writerFocus.x * WRITER_ZOOM}
-            y={-writerFocus.y * WRITER_ZOOM}
-            onPointerDown={handleWriterDown}
-            onPointerMove={handleWriterMove}
-            onPointerUp={handleWriterUp}
-            onPointerCancel={handleWriterUp}
-            style={{ touchAction: 'none', cursor: DRAW_CURSOR }}
-          >
-            <Layer>
-              <Rect
-                width={currentPage.width}
-                height={currentPage.height}
-                fill={currentPage.paperColor === 'yellow' ? '#FEF3C7' : currentPage.paperColor === 'dark' ? '#1F2937' : 'white'}
-              />
-              {!currentPage.src && currentPage.paperType !== 'blank' && (
-                <PaperPattern width={currentPage.width} height={currentPage.height} type={currentPage.paperType || 'lines'} color={currentPage.paperColor || 'white'} />
-              )}
-              {currentPage.src && (
-                <PDFPageImage src={currentPage.src} width={currentPage.width} height={currentPage.height} />
-              )}
-            </Layer>
-            <Layer>
-              <CommittedStrokes lines={currentPage._visibleLines || currentPage.lines} playbackTime={playbackTime} nowPlayingId={nowPlaying?.id} />
-              {liveStroke && <StrokeShape line={liveStroke} />}
-            </Layer>
-          </Stage>
-        </div>
+        <WritingStripOverlay
+          WRITER_H={WRITER_H}
+          WRITER_ZOOM={WRITER_ZOOM}
+          writerBoxW={writerBoxW}
+          writerBoxH={writerBoxH}
+          writerFocus={writerFocus}
+          moveWriterFocus={moveWriterFocus}
+          setZoomWriter={setZoomWriter}
+          writerStageRef={writerStageRef}
+          dimensions={dimensions}
+          handleWriterDown={handleWriterDown}
+          handleWriterMove={handleWriterMove}
+          handleWriterUp={handleWriterUp}
+          currentPage={currentPage}
+          visibleLines={visibleLines}
+          playbackTime={playbackTime}
+          nowPlaying={nowPlaying}
+          liveStroke={liveStroke}
+        />
       )}
 
       {/* Floating action bar pinned just above a single selected object.
@@ -4363,122 +3888,60 @@ export default function ProNotebook({ bookId, uid, activeBook, readonly: request
          );
       })()}
 
-      {/* Full palette for a lasso selection, in the same in-app picker the pen
-          uses — the toolbar's native colour input was inert on tablets. */}
-      {showLassoPalette && lassoBounds && hasSelection && (
-        <div style={{ position: 'absolute', left: '50%', bottom: 100, transform: 'translateX(-50%)', zIndex: 4000 }}>
-          <ColorPickerPanel
-            color={penColor}
-            recentColors={customColors}
-            onChange={(c) => recolorLassoSelection(c)}
-            onCommit={(c) => { recolorLassoSelection(c); rememberCustomColor(c); setShowLassoPalette(false); }}
-            onClose={() => setShowLassoPalette(false)}
-          />
-        </div>
-      )}
-
-      {/* Paper template picker. The "เปลี่ยนแม่แบบกระดาษ" button set this flag but
-          nothing ever rendered — so the whole feature looked broken. */}
-      {showPageSettings && !readonly && (
-        <PaperTemplateModal
-          page={pages[currentPageIndex] || {}}
-          onClose={() => setShowPageSettings(false)}
-          onApply={(patch, allPages) => {
-            pushHistory();
-            if (allPages) {
-              setPages((prev) => prev.map((p) => (p.src ? p : { ...p, ...patch })));
-              toast.success('ครอบตัดรูปภาพเรียบร้อย');
-            } else {
-              updatePage(currentPageIndex, (p) => { Object.assign(p, patch); });
-            }
-          }}
-        />
-      )}
-
-      {showNotebookHistory && uid && <NotebookHistoryModal uid={uid} notebookId={notebookId} readonly={readonly}
-        onClose={() => setShowNotebookHistory(false)}
-        onRestore={async (fileId, expectedFileId) => {
-          if (isSaving || readonly) throw new Error('กรุณารอการบันทึกให้เสร็จก่อนย้อนคืน');
-          loadStateRef.current = 'loading';
+      <NotebookModals
+        showLassoPalette={showLassoPalette}
+        lassoBounds={lassoBounds}
+        hasSelection={hasSelection}
+        penColor={penColor}
+        customColors={customColors}
+        recolorLassoSelection={recolorLassoSelection}
+        rememberCustomColor={rememberCustomColor}
+        setShowLassoPalette={setShowLassoPalette}
+        showPageSettings={showPageSettings}
+        readonly={readonly}
+        pages={pages}
+        currentPageIndex={currentPageIndex}
+        setShowPageSettings={setShowPageSettings}
+        pushHistory={pushHistory}
+        setPages={setPages}
+        updatePage={updatePage}
+        showNotebookHistory={showNotebookHistory}
+        uid={uid}
+        notebookId={notebookId}
+        setShowNotebookHistory={setShowNotebookHistory}
+        isSaving={isSaving}
+        onRestoreVersion={async (runRestore) => {
+          setLoadStatus('loading');
           try {
-            await restoreNotebookVersion(uid, notebookId, fileId, expectedFileId);
-            setLoadAttempt(value => value + 1);
-          } catch (error) { loadStateRef.current = 'ready'; throw error; }
-        }} />}
-      {/* Export modal — choose format (image / PDF) and scope (this page / all) */}
-      {showExport && (
-        <ExportModal
-          format={exportFormat}
-          setFormat={setExportFormat}
-          scope={exportScope}
-          setScope={setExportScope}
-          exporting={exporting}
-          pageCount={pages.length}
-          currentIndex={currentPageIndex}
-          onExport={runExport}
-          onClose={() => setShowExport(false)}
-        />
-      )}
-
-      {/* Snip-from-book overlay */}
-      {/* Jump-back link on book snips. Shown only in move mode so it never sits in
-          the way of the pen while drawing over the image. */}
-      {!readonly && tool === 'pan' && activeBook?.book?.fileUrl && currentPage.images?.filter(im => im.sourcePage).map(im => {
-         const left = (im.x + (im.width || 0) * (im.scaleX || 1) + pageX) * scale + position.x;
-         const top = (im.y + pageY) * scale + position.y;
-         return (
-           <button
-             key={`srclink-${im.id}`}
-                  title={`ไปหน้า ${im.sourcePage} ในหนังสือต้นฉบับ`}
-             onPointerDown={(e) => e.stopPropagation()}
-             onClick={() => { setBookSnipInitialPage(im.sourcePage); setShowBookSnip(true); }}
-             style={{ position: 'absolute', left: left - 28, top: top + 4, zIndex: 58, height: 24, padding: '0 7px', borderRadius: 8, border: 'none', background: HW.accent, color: 'white', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 3, fontSize: 11, fontWeight: 600, boxShadow: '0 2px 6px rgba(0,0,0,0.25)' }}
-           >
-             <Link2 size={12} strokeWidth={2.4} /> น.{im.sourcePage}
-           </button>
-         );
-      })}
-
-      {showBookSnip && activeBook?.book?.fileUrl && (
-         <BookSnipModal
-           fileUrl={activeBook.book.fileUrl}
-           initialPage={bookSnipInitialPage}
-           onClose={() => setShowBookSnip(false)}
-           onInsert={({ src, width, height, pageNum }) => {
-             const w = Math.min(Math.min(440, currentPage.width * 0.75), width);
-             const h = height * (w / width);
-             pushHistory();
-             updatePage(currentPageIndex, (page) => {
-               if (!page.images) page.images = [];
-               // sourcePage lets the image show a 🔗 that jumps back to the book page.
-               page.images.push({ id: nextImageId(), src, x: (currentPage.width - w) / 2, y: 60, width: w, height: h, sourcePage: pageNum });
-             });
-             setShowBookSnip(false);
-        toast.success('แปะภาพจากหนังสือลงโน้ตแล้ว เลือกเครื่องมือเลื่อน (มือ) เพื่อจัดตำแหน่ง');
-           }}
-         />
-      )}
-
-      {/* Crop Modal Overlay */}
-      {croppingImageId && (() => {
-         const img = currentPage.images?.find(i => i.id === croppingImageId);
-         if (!img) return null;
-         return (
-            <CropModal
-              imageUrl={img.src}
-              onCancel={() => setCroppingImageId(null)}
-              onCropComplete={(newUrl) => {
-                 pushHistory();
-                 updatePage(currentPageIndex, (page) => {
-                    const i = page.images.find(im => im.id === croppingImageId);
-                    if (i) i.src = newUrl;
-                 });
-                 setCroppingImageId(null);
-                 toast.success('ครอบตัดรูปภาพเรียบร้อย');
-              }}
-            />
-         );
-      })()}
+            await runRestore();
+            setLoadAttempt((value) => value + 1);
+          } catch (error) {
+            setLoadStatus('ready');
+            throw error;
+          }
+        }}
+        showExport={showExport}
+        exportFormat={exportFormat}
+        setExportFormat={setExportFormat}
+        exportScope={exportScope}
+        setExportScope={setExportScope}
+        exporting={exporting}
+        runExport={runExport}
+        setShowExport={setShowExport}
+        tool={tool}
+        activeBook={activeBook}
+        currentPage={currentPage}
+        pageX={pageX}
+        pageY={pageY}
+        scale={scale}
+        position={position}
+        setBookSnipInitialPage={setBookSnipInitialPage}
+        setShowBookSnip={setShowBookSnip}
+        showBookSnip={showBookSnip}
+        bookSnipInitialPage={bookSnipInitialPage}
+        croppingImageId={croppingImageId}
+        setCroppingImageId={setCroppingImageId}
+      />
       </div>{/* End flex-1 Canvas Container */}
     </div>
     </>

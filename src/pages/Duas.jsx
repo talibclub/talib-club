@@ -4,6 +4,7 @@ import toast from "react-hot-toast"
 import SEOHead, { BASE_URL } from "../components/SEOHead.jsx"
 import { AUTHENTIC_DUAS, DUA_CATEGORIES, ADHKAR_EDITIONS, getMorningAdhkar, getEveningAdhkar } from "../data/duas.js"
 import { usePWA } from "../hooks/usePWA.js"
+import { detectDevicePlatform, openInstallPicker } from "../utils/appInstall.js"
 import "../styles/duas.css"
 
 const AR_SIZES = {
@@ -67,7 +68,8 @@ export default function Duas({ go, theme, setTheme }) {
   const [autoAdvance, setAutoAdvance] = useState(true)
   const [arSize, setArSize] = useState("md")
   const [tapPulse, setTapPulse] = useState(false)
-  const { isInstallable, isInstalled, installApp } = usePWA()
+  const { isInstalled } = usePWA()
+  const isAndroid = detectDevicePlatform() === "android"
 
   const autoAdvanceRef = useRef(null)
   const touchStartRef = useRef(null)
@@ -313,17 +315,11 @@ export default function Duas({ go, theme, setTheme }) {
         </div>
 
         <div className="adhkar-top-right">
-          {!isInstalled && (
+          {(!isInstalled || isAndroid) && (
             <button
               type="button"
-              className={`adhkar-top-btn ${openSheet === "install" ? "active" : ""}`}
-              onClick={() => {
-                if (isInstallable) {
-                  installApp()
-                } else {
-                  setOpenSheet(s => (s === "install" ? null : "install"))
-                }
-              }}
+              className="adhkar-top-btn"
+              onClick={() => openInstallPicker({ source: "duas" })}
               title="ติดตั้งแอปลงมือถือ"
               aria-label="ติดตั้งแอปลงมือถือ"
             >

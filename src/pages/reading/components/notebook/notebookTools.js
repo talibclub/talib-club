@@ -1,6 +1,6 @@
 import {
   PenTool, Highlighter, Eraser, Type, Square, Lasso,
-  Pencil, Pointer, StickyNote, Brush, Feather,
+  Pencil, StickyNote, Brush, Feather,
   Ruler, Compass, Smile, Mic, Wand2, Image as ImageIcon,
   FileText, Sparkles, Spline
 } from 'lucide-react';

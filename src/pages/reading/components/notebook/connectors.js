@@ -1,5 +1,5 @@
 import { boundsCenter, polygonBounds, textOf, textVisualWidth } from './geometry.js';
-import { LINE_HEIGHT, TEXT_BOX_WIDTH } from './theme.js';
+import { LINE_HEIGHT } from './theme.js';
 
 // Smart connectors, for mindmaps: where each object sits, what is under a point,
 // and where a connector's ends land.

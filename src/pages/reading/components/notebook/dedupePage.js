@@ -19,7 +19,7 @@ const KINDS = ['lines', 'stickers', 'images', 'texts', 'shapes'];
 
 const signature = (obj) => {
   if (!obj || typeof obj !== 'object') return null;
-  const { id, ...rest } = obj;
+  const { id: _id, ...rest } = obj;
   // An object carrying nothing but an id has no content to compare, and every
   // such object would look like every other. Those are matched by id alone.
   if (!Object.keys(rest).length) return null;

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { usePWA } from "../hooks/usePWA.js"
+import { detectDevicePlatform, openInstallPicker } from "../utils/appInstall.js"
 
 export default function PWAInstallBanner() {
   const { isInstallable, installApp } = usePWA()
@@ -57,7 +58,16 @@ export default function PWAInstallBanner() {
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", flexShrink: 0 }}>
-          <button onClick={installApp} style={buttonStyle}>
+          <button
+            onClick={() => {
+              if (detectDevicePlatform() === "android") {
+                openInstallPicker({ source: "banner" })
+              } else {
+                installApp()
+              }
+            }}
+            style={buttonStyle}
+          >
             ติดตั้ง
           </button>
         </div>

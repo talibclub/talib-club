@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { getSurahTheme } from "../../../data/quranThemes.js";
 import { usePWA } from "../../../hooks/usePWA.js";
+import { detectDevicePlatform, openInstallPicker } from "../../../utils/appInstall.js";
 
 export default function QuranHeader({
   currentSuraInfo,
@@ -33,8 +34,9 @@ export default function QuranHeader({
   setShowTajweedLegend,
   onEnterFocus
 }) {
-  const { isInstallable, isInstalled, installApp } = usePWA();
-  const [showInstallTip, setShowInstallTip] = useState(false);
+  const { isInstalled } = usePWA();
+  const isAndroid = detectDevicePlatform() === "android";
+  const showInstallBtn = !isInstalled || isAndroid;
   const isThisSurahAudio = Number(playingAudio?.sura) === Number(selectedSura);
   const isPlayingThisSurah = isThisSurahAudio && audioState === "playing";
   return (
@@ -89,7 +91,7 @@ export default function QuranHeader({
                     }
                   }}
                   style={{
-                    gridColumn: isMobile && !isInstalled ? "1 / -1" : undefined,
+                    gridColumn: isMobile && showInstallBtn ? "1 / -1" : undefined,
                     background: (isPlayingThisSurah && autoplayNext) ? "rgba(220, 38, 38, 0.08)" : "var(--teal)",
                     border: (isPlayingThisSurah && autoplayNext) ? "0.5px solid #dc2626" : "0.5px solid var(--teal)",
                     color: (isPlayingThisSurah && autoplayNext) ? "#dc2626" : "#fff",
@@ -136,17 +138,11 @@ export default function QuranHeader({
                   โหมดโฟกัส
                 </button>
               )}
-              {!isInstalled && (
+              {showInstallBtn && (
                 <button
                   type="button"
                   className="btn"
-                  onClick={() => {
-                    if (isInstallable) {
-                      installApp();
-                    } else {
-                      setShowInstallTip(v => !v);
-                    }
-                  }}
+                  onClick={() => openInstallPicker({ source: "quran" })}
                   style={{
                     background: "var(--bg2)",
                     border: "0.5px solid var(--br)",
@@ -170,19 +166,6 @@ export default function QuranHeader({
               )}
             </div>
           </div>
-
-          {showInstallTip && (
-            <div className="card" style={{ padding: "12px 16px", marginBottom: 14, background: "var(--teal-bg)", border: "0.5px solid rgba(15,110,86,0.28)", fontSize: 12, lineHeight: 1.7 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-                <strong style={{ color: "var(--teal)" }}>วิธีติดตั้งอัลกุรอานไว้บนหน้าจอมือถือ</strong>
-                <button type="button" onClick={() => setShowInstallTip(false)} style={{ background: "none", border: "none", color: "var(--t3)", cursor: "pointer" }} aria-label="ปิด">
-                  <i className="ti ti-x" />
-                </button>
-              </div>
-              <div><strong>iPhone (Safari):</strong> กดปุ่มแชร์ด้านล่าง → เลือก <strong>เพิ่มไปยังหน้าจอโฮม</strong></div>
-              <div><strong>Android (Chrome):</strong> กดเมนูจุด 3 จุดมุมขวาบน → เลือก <strong>ติดตั้งแอป / เพิ่มลงหน้าจอหลัก</strong> (กดค้างไอคอนเพื่อเข้าอัลกุรอาน/แผนภาพได้ทันที)</div>
-            </div>
-          )}
 
           {/* SURAH OBJECTIVE CARD */}
           {getSurahTheme(selectedSura) && (

@@ -1,0 +1,298 @@
+/* ============================================================ */
+/*  ARTICLE READER RICH TEXT STYLES (ArticleDetail)             */
+/* ============================================================ */
+
+/* Blockquote styles (abuiyaad style) */
+.article-body blockquote {
+  position: relative;
+  margin: 1.5em 0;
+  padding: 16px 20px 16px 44px;
+  background-color: var(--bg2);
+  border: 1px solid var(--br);
+  border-radius: 12px;
+  color: var(--t2);
+  font-style: normal;
+  line-height: 1.8;
+}
+.article-body blockquote::before {
+  content: '\201C';
+  position: absolute;
+  left: 12px;
+  top: 2px;
+  font-family: Georgia, serif;
+  font-size: 48px;
+  color: var(--teal);
+  opacity: 0.3;
+  line-height: 1;
+}
+
+/* Quran & Hadith specific highlight blocks */
+.article-body .quran-block {
+  border: 1px solid var(--acc-br);
+  background: var(--amber-bg);
+  padding: 16px 20px;
+  border-radius: 12px;
+  margin: 1.5em 0;
+  color: var(--text);
+  font-weight: 500;
+}
+.article-body .hadith-block {
+  border: 1px solid rgba(15, 110, 86, 0.22);
+  background: var(--teal-bg);
+  padding: 16px 20px;
+  border-radius: 12px;
+  margin: 1.5em 0;
+  color: var(--text);
+}
+
+/* Footnote Superscript */
+.article-body sup, .article-body .footnote-link {
+  font-size: 0.75em;
+  line-height: 0;
+  position: relative;
+  vertical-align: baseline;
+  top: -0.5em;
+  margin-left: 2px;
+}
+.article-body sup a, .article-body a.footnote-link {
+  color: var(--teal);
+  text-decoration: none;
+  font-weight: 600;
+  cursor: pointer;
+}
+.article-body sup a:hover, .article-body a.footnote-link:hover {
+  text-decoration: underline;
+}
+
+/* Custom Tooltip for Footnotes */
+.article-body a.footnote-link[data-footnote] {
+  position: relative;
+}
+
+.article-body a.footnote-link[data-footnote]:hover::after {
+  content: attr(data-footnote);
+  position: absolute;
+  bottom: 150%;
+  left: 50%;
+  transform: translateX(-50%);
+  background-color: var(--t2);
+  color: var(--bg);
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 400;
+  white-space: pre-wrap;
+  width: max-content;
+  max-width: 280px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  z-index: 100;
+  pointer-events: none;
+  line-height: 1.4;
+  text-align: left;
+  font-family: inherit;
+  opacity: 0;
+  animation: fadeInTooltip 0.2s ease forwards;
+}
+
+.article-body a.footnote-link[data-footnote]:hover::before {
+  content: '';
+  position: absolute;
+  bottom: 110%;
+  left: 50%;
+  transform: translateX(-50%);
+  border-width: 6px;
+  border-style: solid;
+  border-color: var(--t2) transparent transparent transparent;
+  z-index: 100;
+  opacity: 0;
+  animation: fadeInTooltip 0.2s ease forwards;
+}
+
+@keyframes fadeInTooltip {
+  to {
+    opacity: 1;
+    bottom: 130%; /* for main box */
+  }
+}
+.article-body a.footnote-link[data-footnote]:hover::before {
+  animation-name: fadeInArrow;
+}
+@keyframes fadeInArrow {
+  to {
+    opacity: 1;
+    bottom: calc(130% - 11px);
+  }
+}
+
+/* Notes Section at the bottom */
+.article-notes-section {
+  margin-top: 40px;
+  padding-top: 20px;
+  border-top: 1px solid var(--br);
+}
+.article-notes-section h3, .article-notes-section .notes-title {
+  font-size: 1.1em;
+  font-weight: 600;
+  color: var(--t2);
+  margin-bottom: 16px;
+}
+.article-note-item {
+  display: flex;
+  margin-bottom: 12px;
+  font-size: 0.9em;
+  color: var(--t2);
+  line-height: 1.6;
+}
+.article-note-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--teal);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  margin-right: 12px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.app.dark .article-note-badge,
+body.dark .article-note-badge {
+  color: #06281f;
+}
+
+/* Image Modal Styles */
+.image-modal-overlay {
+  position: fixed;
+  top: 0; left: 0; width: 100vw; height: 100vh;
+  background: rgba(0,0,0,0.85);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(5px);
+  cursor: zoom-out;
+}
+.image-modal-content {
+  max-width: 90vw;
+  max-height: 90vh;
+  border-radius: 12px;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+  cursor: default;
+}
+
+/* Scholar Detail Slide-Over Drawer (Viewport-Anchored via Portal) */
+@keyframes scholarDrawerFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes scholarDrawerSlideInRight {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+@keyframes scholarDrawerSlideInUp {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+.scholar-drawer-overlay {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  z-index: 9999;
+  background: rgba(0, 0, 0, 0.48);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: flex;
+  justify-content: flex-end;
+  align-items: stretch;
+  animation: scholarDrawerFadeIn 0.18s ease-out both;
+}
+
+.scholar-drawer {
+  width: min(560px, 100vw);
+  height: 100dvh;
+  background: var(--card);
+  color: var(--text);
+  box-shadow: -12px 0 40px rgba(0, 0, 0, 0.22);
+  border-left: 1px solid var(--br);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: scholarDrawerSlideInRight 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.scholar-drawer-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid var(--br2);
+  background: var(--card);
+  flex-shrink: 0;
+}
+
+.scholar-drawer-close {
+  background: var(--bg2);
+  border: 1px solid var(--br2);
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--t2);
+  flex-shrink: 0;
+  transition: background 0.15s, color 0.15s;
+}
+.scholar-drawer-close:hover {
+  background: var(--bg3);
+  color: var(--text);
+}
+
+.scholar-drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 24px;
+  overscroll-behavior: contain;
+}
+
+.scholar-drawer-footer {
+  padding: 14px 24px;
+  border-top: 1px solid var(--br2);
+  background: var(--card);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .scholar-drawer-overlay {
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .scholar-drawer {
+    width: 100vw;
+    height: auto;
+    max-height: 88dvh;
+    border-left: none;
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -10px 36px rgba(0, 0, 0, 0.28);
+    animation: scholarDrawerSlideInUp 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .scholar-drawer-header,
+  .scholar-drawer-body,
+  .scholar-drawer-footer {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+}
+
