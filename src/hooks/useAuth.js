@@ -12,6 +12,7 @@ import {
   sendEmailVerification,
   sendPasswordResetEmail,
   setPersistence,
+  signInWithCredential,
   signInWithRedirect,
   signInWithPopup,
   signInWithEmailAndPassword,
@@ -212,6 +213,28 @@ export function useAuth() {
       return signInWithEmailAndPassword(auth, email, password)
     },
     async loginWithGoogle(afterLogin) {
+      const nativePlugin = typeof window !== "undefined" ? window.Capacitor?.Plugins?.NativeGoogleAuth : null
+      const isCapacitorNative = Boolean(typeof window !== "undefined" && window.Capacitor?.isNativePlatform?.())
+
+      if (isCapacitorNative && nativePlugin) {
+        const clientId = (import.meta.env.VITE_GOOGLE_WEB_CLIENT_ID || "").trim()
+        if (!clientId) {
+          throw new Error("MISSING_GOOGLE_WEB_CLIENT_ID")
+        }
+        const nativeRes = await nativePlugin.signIn({ clientId })
+        if (!nativeRes?.idToken) {
+          throw new Error("NATIVE_GOOGLE_NO_TOKEN")
+        }
+        const credential = GoogleAuthProvider.credential(nativeRes.idToken)
+        const res = await signInWithCredential(auth, credential)
+        await saveGoogleProfile(res.user)
+        return res
+      }
+
+      if (typeof navigator !== "undefined" && /; wv\)/i.test(navigator.userAgent)) {
+        throw new Error("WEBVIEW_GOOGLE_UNSUPPORTED")
+      }
+
       try {
         const res = await signInWithPopup(auth, googleProvider)
         await saveGoogleProfile(res.user)

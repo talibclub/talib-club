@@ -137,3 +137,18 @@ if (!manifest.includes(COMPONENTS_MARKER)) {
 
 fs.writeFileSync(MANIFEST_PATH, manifest, "utf8")
 console.log("✓ Injected 4 Talib Club Android Native Widgets + AdhanAlarmReceiver into AndroidManifest.xml")
+
+// Add Google Play Services Auth dependency for NativeGoogleAuthPlugin
+const APP_GRADLE = path.join(ROOT, "android", "app", "build.gradle")
+if (fs.existsSync(APP_GRADLE)) {
+  let gradle = fs.readFileSync(APP_GRADLE, "utf8")
+  const playAuthDep = "implementation 'com.google.android.gms:play-services-auth:21.2.0'"
+  if (!gradle.includes("play-services-auth")) {
+    gradle = gradle.replace(
+      /dependencies\s*\{/,
+      `dependencies {\n    ${playAuthDep}`
+    )
+    fs.writeFileSync(APP_GRADLE, gradle, "utf8")
+    console.log("✓ Added play-services-auth:21.2.0 to android/app/build.gradle")
+  }
+}

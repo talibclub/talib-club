@@ -78,7 +78,16 @@ export default function Auth({ authState, go }) {
     } catch (err) {
       console.error(err)
       setStatus("")
-      setError("เข้าสู่ระบบด้วย Google ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง")
+      const msg = String(err?.message || "")
+      if (msg.includes("cancelled")) {
+        setError("")
+      } else if (msg === "MISSING_GOOGLE_WEB_CLIENT_ID") {
+        setError("ยังไม่ได้ตั้งค่า VITE_GOOGLE_WEB_CLIENT_ID สำหรับล็อกอิน Google ในแอป Android (สามารถใช้อีเมลและรหัสผ่านได้ทันที)")
+      } else if (msg === "WEBVIEW_GOOGLE_UNSUPPORTED") {
+        setError("กรุณาอัปเดตแอป Talib Club เป็นเวอร์ชันล่าสุด หรือเข้าสู่ระบบด้วยอีเมลและรหัสผ่าน")
+      } else {
+        setError("เข้าสู่ระบบด้วย Google ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง")
+      }
     }
     setBusy(false)
   }
