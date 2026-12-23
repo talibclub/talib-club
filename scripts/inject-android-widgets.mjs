@@ -1,5 +1,6 @@
 import fs from "node:fs"
 import path from "node:path"
+import { AUTHENTIC_DUAS, ADHKAR_EDITIONS, DUA_CATEGORIES, getAdhkarByEdition } from "../src/data/duas.js"
 
 /**
  * Copies android-native/ Java sources + XML resources into the generated Capacitor
@@ -32,6 +33,41 @@ if (!fs.existsSync(MANIFEST_PATH)) {
 
 copyRecursive(path.join(SRC_DIR, "java"), path.join(ANDROID_MAIN, "java"))
 copyRecursive(path.join(SRC_DIR, "res"), path.join(ANDROID_MAIN, "res"))
+
+// Generate res/raw/adhkar_data.json directly from src/data/duas.js (all 5 editions + all Shamela duas)
+const rawDir = path.join(ANDROID_MAIN, "res", "raw")
+fs.mkdirSync(rawDir, { recursive: true })
+const catLabels = Object.fromEntries(DUA_CATEGORIES.map((c) => [c.id, c.label]))
+const editionsPayload = {}
+for (const ed of ADHKAR_EDITIONS) {
+  const mapList = (list) =>
+    list.map((d) => ({
+      title: d.title || "",
+      ar: d.ar || "",
+      th: d.th || "",
+      count: Number(d.count || 1),
+    }))
+  editionsPayload[ed.id] = {
+    label: ed.label,
+    morning: mapList(getAdhkarByEdition("morning", ed.id)),
+    evening: mapList(getAdhkarByEdition("evening", ed.id)),
+  }
+}
+const duasPayload = AUTHENTIC_DUAS.filter((d) => d.category !== "morning_evening").map((d) => ({
+  cat: catLabels[d.category] || "ดุอาอ์ศอเฮียะฮ์",
+  title: d.title || "",
+  ar: d.ar || "",
+  th: d.th || "",
+  source: d.source || d.grade || "ศอเฮียะฮ์",
+}))
+fs.writeFileSync(
+  path.join(rawDir, "adhkar_data.json"),
+  JSON.stringify({ editions: editionsPayload, duas: duasPayload }),
+  "utf8"
+)
+console.log(
+  `✓ Generated res/raw/adhkar_data.json (${Object.keys(editionsPayload).length} editions, ${duasPayload.length} authentic duas)`
+)
 
 let manifest = fs.readFileSync(MANIFEST_PATH, "utf8")
 
@@ -102,6 +138,7 @@ if (!manifest.includes(COMPONENTS_MARKER)) {
                 <action android:name="org.talibclub.app.ADHKAR_NEXT" />
                 <action android:name="org.talibclub.app.ADHKAR_PREV" />
                 <action android:name="org.talibclub.app.ADHKAR_TAP" />
+                <action android:name="org.talibclub.app.ADHKAR_CYCLE_EDITION" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"

@@ -137,6 +137,18 @@ public final class WidgetPrefs {
         prefs(ctx).edit().putInt("adhkar_index", idx).putInt("adhkar_count", 0).apply();
     }
 
+    public static String getAdhkarEdition(Context ctx) {
+        return prefs(ctx).getString("adhkar_edition", "hisn");
+    }
+
+    public static void setAdhkarEdition(Context ctx, String editionId) {
+        prefs(ctx).edit()
+            .putString("adhkar_edition", editionId)
+            .putInt("adhkar_index", 0)
+            .putInt("adhkar_count", 0)
+            .apply();
+    }
+
     public static int getAdhkarCount(Context ctx) {
         return prefs(ctx).getInt("adhkar_count", 0);
     }

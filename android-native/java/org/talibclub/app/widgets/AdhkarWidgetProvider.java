@@ -10,54 +10,24 @@ import android.widget.RemoteViews;
 import org.talibclub.app.R;
 
 import java.util.Calendar;
+import java.util.List;
 
 /**
- * 4x2 Morning & Evening Adhkar Widget with interactive Tap-to-Count & Prev/Next controls.
+ * 4x2 Morning & Evening Adhkar Widget backed by all 5 scholarly editions
+ * (Hisn al-Muslim 24, al-Kalim al-Tayyib, Strict Sahih, Extended, Short)
+ * generated directly from src/data/duas.js.
  */
 public class AdhkarWidgetProvider extends AppWidgetProvider {
 
     public static final String ACTION_NEXT = "org.talibclub.app.ADHKAR_NEXT";
     public static final String ACTION_PREV = "org.talibclub.app.ADHKAR_PREV";
     public static final String ACTION_TAP = "org.talibclub.app.ADHKAR_TAP";
+    public static final String ACTION_CYCLE_EDITION = "org.talibclub.app.ADHKAR_CYCLE_EDITION";
 
-    private static final String[][] ADHKAR_ITEMS = {
-        {
-            "บิสมิลลาฮิลละซี (คุ้มครองจากทุกภยันตราย)",
-            "بِسْمِ اللَّهِ الَّذِي لَا يَضُرُّ مَعَ اسْمِهِ شَيْءٌ فِي الْأَرْضِ وَلَا فِي السَّمَاءِ وَهُوَ السَّمِيعُ الْعَلِيمُ",
-            "ด้วยพระนามของอัลลอฮ์ ซึ่งไม่มีสิ่งใดในแผ่นดินและชั้นฟ้าจะทำอันตรายได้",
-            "3"
-        },
-        {
-            "เราะฎีตุ บิลลาฮิ ร็อบบา",
-            "رَضِيتُ بِاللَّهِ رَبًّا، وَبِالْإِسْلَامِ دِينًا، وَبِمُحَمَّدٍ ﷺ نَبِيًّا",
-            "ข้าพระองค์พึงพอใจต่ออัลลอฮ์เป็นพระเจ้า อิสลามเป็นศาสนา และมุฮัมมัด ﷺ เป็นนบี",
-            "3"
-        },
-        {
-            "ซัยยิดุลอิสติฆฟาร (สุดยอดบทขออภัยโทษ)",
-            "اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ",
-            "โอ้อัลลอฮ์ พระองค์คือพระเจ้าของข้าพระองค์ ไม่มีพระเจ้าอื่นใดนอกจากพระองค์",
-            "1"
-        },
-        {
-            "ดุอาอ์ขอความรู้ที่เป็นประโยชน์",
-            "اللَّهُمَّ إِنِّي أَسْأَلُكَ عِلْمًا نَافِعًا، وَرِزْقًا طَيِّبًا، وَعَمَلًا مُتَقَبَّلًا",
-            "โอ้อัลลอฮ์ ข้าพระองค์ขอความรู้ที่เป็นประโยชน์ ริสกีที่ดีงาม และการงานที่ถูกตอบรับ",
-            "1"
-        },
-        {
-            "หัสบิยัลลอฮุ (พอเพียงแล้วซึ่งอัลลอฮ์)",
-            "حَسْبِيَ اللَّهُ لَا إِلَهَ إِلَّا هُوَ عَلَيْهِ تَوَكَّلْتُ وَهُوَ رَبُّ الْعَرْشِ الْعَظِيمِ",
-            "อัลลอฮ์ทรงพอเพียงแก่ข้าพระองค์แล้ว ข้าพระองค์มอบหมายต่อพระองค์",
-            "7"
-        },
-        {
-            "อะอูซุ บิกะลิมาติลลาฮ์ (คุ้มครองยามเย็น)",
-            "أَعُوذُ بِكَلِمَاتِ اللَّهِ التَّامَّاتِ مِنْ شَرِّ مَا خَلَقَ",
-            "ข้าพระองค์ขอความคุ้มครองด้วยพระดำรัสอันสมบูรณ์ของอัลลอฮ์ จากความชั่วร้ายทั้งปวง",
-            "3"
-        }
-    };
+    private static boolean isMorningNow() {
+        int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+        return hour >= 4 && hour < 15;
+    }
 
     @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
@@ -71,7 +41,16 @@ public class AdhkarWidgetProvider extends AppWidgetProvider {
         super.onReceive(context, intent);
         if (intent == null) return;
         String action = intent.getAction();
-        int total = ADHKAR_ITEMS.length;
+        String edition = WidgetPrefs.getAdhkarEdition(context);
+
+        if (ACTION_CYCLE_EDITION.equals(action)) {
+            WidgetPrefs.setAdhkarEdition(context, AdhkarDataStore.getNextEditionId(edition));
+            updateAll(context);
+            return;
+        }
+
+        List<AdhkarDataStore.AdhkarItem> items = AdhkarDataStore.getAdhkarList(context, isMorningNow(), edition);
+        int total = items.size();
         int idx = Math.floorMod(WidgetPrefs.getAdhkarIndex(context), total);
 
         if (ACTION_NEXT.equals(action)) {
@@ -81,7 +60,7 @@ public class AdhkarWidgetProvider extends AppWidgetProvider {
             WidgetPrefs.setAdhkarIndex(context, (idx - 1 + total) % total);
             updateAll(context);
         } else if (ACTION_TAP.equals(action)) {
-            int target = Integer.parseInt(ADHKAR_ITEMS[idx][3]);
+            int target = items.get(idx).count;
             int count = WidgetPrefs.getAdhkarCount(context);
             if (count + 1 >= target) {
                 WidgetPrefs.setAdhkarIndex(context, (idx + 1) % total);
@@ -112,29 +91,31 @@ public class AdhkarWidgetProvider extends AppWidgetProvider {
         views.setTextColor(R.id.aw_prev_btn, p.accent);
         views.setTextColor(R.id.aw_next_btn, p.accent);
 
-        int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-        String period = (hour >= 4 && hour < 15) ? "อัซการ์ยามเช้า" : "อัซการ์ยามเย็น";
+        boolean morning = isMorningNow();
+        String edition = WidgetPrefs.getAdhkarEdition(ctx);
+        String editionLabel = AdhkarDataStore.getEditionLabel(ctx, edition);
+        List<AdhkarDataStore.AdhkarItem> items = AdhkarDataStore.getAdhkarList(ctx, morning, edition);
 
-        int total = ADHKAR_ITEMS.length;
+        int total = items.size();
         int idx = Math.floorMod(WidgetPrefs.getAdhkarIndex(ctx), total);
-        String[] item = ADHKAR_ITEMS[idx];
+        AdhkarDataStore.AdhkarItem item = items.get(idx);
         int count = WidgetPrefs.getAdhkarCount(ctx);
-        int target = Integer.parseInt(item[3]);
 
-        views.setTextViewText(R.id.aw_period, period);
+        views.setTextViewText(R.id.aw_period, (morning ? "เช้า · " : "เย็น · ") + editionLabel + " ▾");
         views.setTextColor(R.id.aw_period, p.accent);
 
-        views.setTextViewText(R.id.aw_index, "บทที่ " + (idx + 1) + "/" + total);
+        views.setTextViewText(R.id.aw_index, (idx + 1) + " / " + total);
         views.setTextColor(R.id.aw_index, p.textSecondary);
 
-        views.setTextViewText(R.id.aw_ar, item[1]);
+        views.setTextViewText(R.id.aw_ar, item.ar);
         views.setTextColor(R.id.aw_ar, p.textPrimary);
 
-        views.setTextViewText(R.id.aw_th, item[2]);
+        views.setTextViewText(R.id.aw_th, item.th);
         views.setTextColor(R.id.aw_th, p.textSecondary);
 
-        views.setTextViewText(R.id.aw_tap_btn, "แตะนับ " + count + " / " + target);
+        views.setTextViewText(R.id.aw_tap_btn, "แตะนับ " + count + " / " + item.count);
 
+        views.setOnClickPendingIntent(R.id.aw_period, WidgetThemeHelper.broadcastIntent(ctx, AdhkarWidgetProvider.class, ACTION_CYCLE_EDITION, 7424));
         views.setOnClickPendingIntent(R.id.aw_body, WidgetThemeHelper.openAppIntent(ctx, "/duas", 7420));
         views.setOnClickPendingIntent(R.id.aw_prev_btn, WidgetThemeHelper.broadcastIntent(ctx, AdhkarWidgetProvider.class, ACTION_PREV, 7421));
         views.setOnClickPendingIntent(R.id.aw_next_btn, WidgetThemeHelper.broadcastIntent(ctx, AdhkarWidgetProvider.class, ACTION_NEXT, 7422));

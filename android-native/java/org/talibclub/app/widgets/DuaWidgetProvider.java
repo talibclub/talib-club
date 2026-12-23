@@ -9,45 +9,14 @@ import android.widget.RemoteViews;
 
 import org.talibclub.app.R;
 
+import java.util.List;
+
 /**
- * 4x2 Authentic Prophetic Duas Widget (Shamela-verified).
+ * 4x2 Authentic Prophetic Duas Widget backed by the full Shamela-verified Duas library.
  */
 public class DuaWidgetProvider extends AppWidgetProvider {
 
     public static final String ACTION_NEXT_DUA = "org.talibclub.app.DUA_NEXT";
-
-    private static final String[][] DUA_ITEMS = {
-        {
-            "กิจวัตร · ออกจากบ้าน",
-            "بِسْمِ اللَّهِ، تَوَكَّلْتُ عَلَى اللَّهِ، وَلَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ",
-            "ด้วยพระนามของอัลลอฮ์ ข้าพระองค์ขอมอบหมายต่ออัลลอฮ์ ไม่มีพลังอำนาจใดๆ นอกจากด้วยอัลลอฮ์",
-            "อบูดาวูด 5095 · ศอเฮียะฮ์"
-        },
-        {
-            "ทางนำ · ขอความมั่นคงในหัวใจ",
-            "يَا مُقَلِّبَ الْقُلُوبِ ثَبِّتْ قَلْبِي عَلَى دِينِكَ",
-            "โอ้ผู้ทรงพลิกผันหัวใจทั้งหลาย โปรดทำให้หัวใจของข้าพระองค์มั่นคงอยู่บนศาสนาของพระองค์",
-            "อัต-ติรมิซีย์ 2140 · ศอเฮียะฮ์"
-        },
-        {
-            "หลังละหมาด · ขอความช่วยเหลือในอิบาดะฮ์",
-            "اللَّهُمَّ أَعِنِّي عَلَى ذِكْرِكَ، وَشُكْرِكَ، وَحُسْنِ عِبَادَتِكَ",
-            "โอ้อัลลอฮ์ โปรดช่วยเหลือข้าพระองค์ในการรำลึก ขอบคุณ และทำอิบาดะฮ์ต่อพระองค์อย่างดียิ่ง",
-            "อบูดาวูด 1522 · ศอเฮียะฮ์"
-        },
-        {
-            "คลายทุกข์ · ขอความดีทั้งดุนยาและอาคิเราะฮ์",
-            "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ",
-            "ข้าแต่พระเจ้าของเรา โปรดประทานความดีในดุนยาและอาคิเราะฮ์ และคุ้มครองเราให้พ้นจากไฟนรก",
-            "อัล-บุคอรี 6389 · ศอเฮียะฮ์"
-        },
-        {
-            "ก่อนนอน · มอบหมายชีวิตแก่อัลลอฮ์",
-            "بِاسْمِكَ اللَّهُمَّ أَمُوتُ وَأَحْيَا",
-            "ด้วยพระนามของพระองค์ โอ้อัลลอฮ์ ข้าพระองค์ตาย (หลับ) และมีชีวิตอยู่ (ตื่น)",
-            "อัล-บุคอรี 6324 · ศอเฮียะฮ์"
-        }
-    };
 
     @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
@@ -60,7 +29,8 @@ public class DuaWidgetProvider extends AppWidgetProvider {
     public void onReceive(Context context, Intent intent) {
         super.onReceive(context, intent);
         if (intent != null && ACTION_NEXT_DUA.equals(intent.getAction())) {
-            int total = DUA_ITEMS.length;
+            List<AdhkarDataStore.DuaItem> items = AdhkarDataStore.getDuasList(context);
+            int total = items.size();
             int idx = Math.floorMod(WidgetPrefs.getDuaIndex(context), total);
             WidgetPrefs.setDuaIndex(context, (idx + 1) % total);
             updateAll(context);
@@ -83,20 +53,21 @@ public class DuaWidgetProvider extends AppWidgetProvider {
         views.setInt(R.id.dw_body, "setBackgroundResource", p.innerCardRes);
         views.setInt(R.id.dw_cat, "setBackgroundResource", p.pillBgRes);
 
-        int total = DUA_ITEMS.length;
+        List<AdhkarDataStore.DuaItem> items = AdhkarDataStore.getDuasList(ctx);
+        int total = items.size();
         int idx = Math.floorMod(WidgetPrefs.getDuaIndex(ctx), total);
-        String[] item = DUA_ITEMS[idx];
+        AdhkarDataStore.DuaItem item = items.get(idx);
 
-        views.setTextViewText(R.id.dw_cat, item[0]);
+        views.setTextViewText(R.id.dw_cat, item.cat + " · " + item.title);
         views.setTextColor(R.id.dw_cat, p.accent);
 
-        views.setTextViewText(R.id.dw_source, item[3]);
+        views.setTextViewText(R.id.dw_source, (idx + 1) + "/" + total);
         views.setTextColor(R.id.dw_source, p.textSecondary);
 
-        views.setTextViewText(R.id.dw_ar, item[1]);
+        views.setTextViewText(R.id.dw_ar, item.ar);
         views.setTextColor(R.id.dw_ar, p.textPrimary);
 
-        views.setTextViewText(R.id.dw_th, item[2]);
+        views.setTextViewText(R.id.dw_th, item.th);
         views.setTextColor(R.id.dw_th, p.textSecondary);
 
         views.setOnClickPendingIntent(R.id.dw_body, WidgetThemeHelper.openAppIntent(ctx, "/duas", 7430));

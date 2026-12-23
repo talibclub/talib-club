@@ -53,11 +53,13 @@
         android:textStyle="bold" />
 
     <TextView
-        android:id="@+id/pc_qibla"
+        android:id="@+id/pc_city"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="5dp"
-        android:text="กิบลัต 287°"
+        android:layout_marginTop="4dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="กรุงเทพฯ"
         android:textColor="#63746D"
         android:textSize="10sp" />
 </LinearLayout>

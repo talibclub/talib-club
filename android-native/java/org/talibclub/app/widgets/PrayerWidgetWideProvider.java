@@ -59,7 +59,6 @@ public class PrayerWidgetWideProvider extends AppWidgetProvider {
         WidgetThemeHelper.Palette p = WidgetThemeHelper.resolve(ctx);
         WidgetThemeHelper.applyRootBackground(views, R.id.pw_root, p);
         views.setInt(R.id.pw_hero_card, "setBackgroundResource", p.innerCardRes);
-        views.setInt(R.id.pw_qibla, "setBackgroundResource", p.pillBgRes);
         views.setInt(R.id.pw_theme_btn, "setBackgroundResource", p.pillBgRes);
         views.setTextColor(R.id.pw_theme_btn, p.accent);
 
@@ -67,7 +66,6 @@ public class PrayerWidgetWideProvider extends AppWidgetProvider {
         double lng = WidgetPrefs.getLng(ctx);
         String city = WidgetPrefs.getCity(ctx);
         String hijri = PrayerTimeCalculator.formatHijriDateTh(WidgetPrefs.getHijriOffset(ctx));
-        int qibla = PrayerTimeCalculator.calculateQiblaBearing(lat, lng);
         PrayerTimeCalculator.DayTimes dt = PrayerTimeCalculator.calculateForToday(lat, lng);
 
         views.setTextViewText(R.id.pw_hijri, hijri);
@@ -83,9 +81,6 @@ public class PrayerWidgetWideProvider extends AppWidgetProvider {
 
         views.setTextViewText(R.id.pw_countdown, PrayerTimeCalculator.formatCountdownTh(dt.minutesUntilNext));
         views.setTextColor(R.id.pw_countdown, p.accent);
-
-        views.setTextViewText(R.id.pw_qibla, "กิบลัต " + qibla + "°");
-        views.setTextColor(R.id.pw_qibla, p.textPrimary);
 
         boolean adhanOn = WidgetPrefs.isAdhanEnabled(ctx);
         views.setTextViewText(R.id.pw_adhan_btn, adhanOn ? "เสียง: เปิด" : "เสียง: ปิด");
@@ -106,7 +101,6 @@ public class PrayerWidgetWideProvider extends AppWidgetProvider {
 
         // Click handlers
         views.setOnClickPendingIntent(R.id.pw_root, WidgetThemeHelper.openAppIntent(ctx, "/prayer", 7401));
-        views.setOnClickPendingIntent(R.id.pw_qibla, WidgetThemeHelper.openAppIntent(ctx, "/prayer", 7402));
         views.setOnClickPendingIntent(R.id.pw_adhan_btn, WidgetThemeHelper.broadcastIntent(ctx, PrayerWidgetWideProvider.class, ACTION_TOGGLE_ADHAN, 7403));
         views.setOnClickPendingIntent(R.id.pw_theme_btn, WidgetThemeHelper.openConfigIntent(ctx, 7404));
 

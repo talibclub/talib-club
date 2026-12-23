@@ -141,7 +141,7 @@ public class WidgetConfigActivity extends Activity {
         int qibla = PrayerTimeCalculator.calculateQiblaBearing(lat, lng);
         PrayerTimeCalculator.DayTimes dt = PrayerTimeCalculator.calculateForToday(lat, lng);
 
-        locStatus.setText(city + " · กิบลัต " + qibla + "°");
+        locStatus.setText(city);
 
         prevHijri.setText(hijri);
         prevHijri.setTextColor(p.accent);
@@ -149,7 +149,7 @@ public class WidgetConfigActivity extends Activity {
         prevCity.setTextColor(p.textSecondary);
         prevNext.setText(PrayerTimeCalculator.PRAYER_NAMES_TH[dt.nextIndex] + " · " + PrayerTimeCalculator.formatMinutes(dt.minutes[dt.nextIndex]));
         prevNext.setTextColor(p.textPrimary);
-        prevSub.setText(PrayerTimeCalculator.formatCountdownTh(dt.minutesUntilNext) + " · กิบลัต " + qibla + "°");
+        prevSub.setText(PrayerTimeCalculator.formatCountdownTh(dt.minutesUntilNext));
         prevSub.setTextColor(p.accent);
 
         boolean soundOn = adhanSwitch.isChecked();

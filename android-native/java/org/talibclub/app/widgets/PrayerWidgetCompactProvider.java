@@ -39,8 +39,8 @@ public class PrayerWidgetCompactProvider extends AppWidgetProvider {
 
         double lat = WidgetPrefs.getLat(ctx);
         double lng = WidgetPrefs.getLng(ctx);
+        String city = WidgetPrefs.getCity(ctx);
         String hijri = PrayerTimeCalculator.formatHijriDateTh(WidgetPrefs.getHijriOffset(ctx));
-        int qibla = PrayerTimeCalculator.calculateQiblaBearing(lat, lng);
         PrayerTimeCalculator.DayTimes dt = PrayerTimeCalculator.calculateForToday(lat, lng);
 
         views.setTextViewText(R.id.pc_hijri, hijri);
@@ -55,8 +55,8 @@ public class PrayerWidgetCompactProvider extends AppWidgetProvider {
         views.setTextViewText(R.id.pc_countdown, PrayerTimeCalculator.formatCountdownTh(dt.minutesUntilNext));
         views.setTextColor(R.id.pc_countdown, p.accent);
 
-        views.setTextViewText(R.id.pc_qibla, "กิบลัต " + qibla + "°");
-        views.setTextColor(R.id.pc_qibla, p.textSecondary);
+        views.setTextViewText(R.id.pc_city, city);
+        views.setTextColor(R.id.pc_city, p.textSecondary);
 
         views.setOnClickPendingIntent(R.id.pc_root, WidgetThemeHelper.openAppIntent(ctx, "/prayer", 7410));
         mgr.updateAppWidget(widgetId, views);
