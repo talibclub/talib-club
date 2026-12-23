@@ -4,6 +4,8 @@ import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
+import android.os.Build;
+import android.os.SystemClock;
 import android.widget.RemoteViews;
 
 import org.talibclub.app.R;
@@ -52,7 +54,11 @@ public class PrayerWidgetCompactProvider extends AppWidgetProvider {
         views.setTextViewText(R.id.pc_time, PrayerTimeCalculator.formatMinutes(dt.minutes[dt.nextIndex]));
         views.setTextColor(R.id.pc_time, p.textPrimary);
 
-        views.setTextViewText(R.id.pc_countdown, PrayerTimeCalculator.formatCountdownTh(dt.minutesUntilNext));
+        long millisUntilNext = PrayerWidgetWideProvider.computeMillisUntilNext(dt);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            views.setChronometerCountDown(R.id.pc_countdown, true);
+        }
+        views.setChronometer(R.id.pc_countdown, SystemClock.elapsedRealtime() + millisUntilNext, "อีก %s", true);
         views.setTextColor(R.id.pc_countdown, p.accent);
 
         views.setTextViewText(R.id.pc_city, city);

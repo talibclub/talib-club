@@ -366,6 +366,21 @@
                 android:textSize="13.5sp"
                 android:textStyle="bold" />
 
+            <TextView
+                android:id="@+id/cfg_test_alert_btn"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/cfg_btn_outline"
+                android:paddingLeft="13dp"
+                android:paddingTop="6dp"
+                android:paddingRight="13dp"
+                android:paddingBottom="6dp"
+                android:text="ทดสอบแจ้งเตือนและเสียงตอนนี้"
+                android:textColor="#0F6E56"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"

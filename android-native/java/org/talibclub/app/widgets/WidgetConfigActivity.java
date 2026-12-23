@@ -77,7 +77,21 @@ public class WidgetConfigActivity extends Activity {
 
         adhanSwitch = findViewById(R.id.cfg_adhan_switch);
         adhanSwitch.setChecked(WidgetPrefs.isAdhanEnabled(this));
-        adhanSwitch.setOnCheckedChangeListener((btn, checked) -> refreshPreviews());
+        adhanSwitch.setOnCheckedChangeListener((btn, checked) -> {
+            WidgetPrefs.setAdhanEnabled(this, checked);
+            refreshPreviews();
+        });
+
+        findViewById(R.id.cfg_test_alert_btn).setOnClickListener(v -> {
+            WidgetPrefs.setAdhanEnabled(this, adhanSwitch.isChecked());
+            if (Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(this, new String[] { Manifest.permission.POST_NOTIFICATIONS }, REQ_PERMS);
+                Toast.makeText(this, "กรุณากดอนุญาตการแจ้งเตือน แล้วกดทดสอบอีกครั้ง", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            AdhanAlarmReceiver.triggerTestAlert(this);
+        });
 
         hijriPreview = findViewById(R.id.cfg_hijri_preview);
         locStatus = findViewById(R.id.cfg_loc_status);

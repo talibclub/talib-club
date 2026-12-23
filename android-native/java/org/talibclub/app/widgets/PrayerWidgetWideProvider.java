@@ -5,7 +5,11 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.os.Build;
+import android.os.SystemClock;
 import android.widget.RemoteViews;
+
+import java.util.Calendar;
 
 import org.talibclub.app.R;
 
@@ -79,7 +83,11 @@ public class PrayerWidgetWideProvider extends AppWidgetProvider {
         views.setTextViewText(R.id.pw_next_title, nextName + " · " + nextTime);
         views.setTextColor(R.id.pw_next_title, p.textPrimary);
 
-        views.setTextViewText(R.id.pw_countdown, PrayerTimeCalculator.formatCountdownTh(dt.minutesUntilNext));
+        long millisUntilNext = computeMillisUntilNext(dt);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            views.setChronometerCountDown(R.id.pw_countdown, true);
+        }
+        views.setChronometer(R.id.pw_countdown, SystemClock.elapsedRealtime() + millisUntilNext, "อีก %s", true);
         views.setTextColor(R.id.pw_countdown, p.accent);
 
         boolean adhanOn = WidgetPrefs.isAdhanEnabled(ctx);
@@ -105,5 +113,20 @@ public class PrayerWidgetWideProvider extends AppWidgetProvider {
         views.setOnClickPendingIntent(R.id.pw_theme_btn, WidgetThemeHelper.openConfigIntent(ctx, 7404));
 
         mgr.updateAppWidget(widgetId, views);
+    }
+
+    static long computeMillisUntilNext(PrayerTimeCalculator.DayTimes dt) {
+        Calendar now = Calendar.getInstance();
+        Calendar target = (Calendar) now.clone();
+        if (dt.nextIsTomorrow) {
+            target.add(Calendar.DAY_OF_YEAR, 1);
+        }
+        int targetMin = dt.minutes[dt.nextIndex];
+        target.set(Calendar.HOUR_OF_DAY, targetMin / 60);
+        target.set(Calendar.MINUTE, targetMin % 60);
+        target.set(Calendar.SECOND, 0);
+        target.set(Calendar.MILLISECOND, 0);
+        long diff = target.getTimeInMillis() - now.getTimeInMillis();
+        return Math.max(1000L, diff);
     }
 }

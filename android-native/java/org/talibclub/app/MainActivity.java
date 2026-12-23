@@ -1,15 +1,70 @@
 package org.talibclub.app;
 
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
+
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 
 import com.getcapacitor.BridgeActivity;
 
 import org.talibclub.app.auth.NativeGoogleAuthPlugin;
+import org.talibclub.app.widgets.AdhanScheduler;
+import org.talibclub.app.widgets.AdhkarWidgetProvider;
+import org.talibclub.app.widgets.DuaWidgetProvider;
+import org.talibclub.app.widgets.PrayerWidgetCompactProvider;
+import org.talibclub.app.widgets.PrayerWidgetWideProvider;
+import org.talibclub.app.widgets.WidgetPrefs;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public class MainActivity extends BridgeActivity {
+
+    private static final int REQ_STARTUP_PERMS = 7601;
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(NativeGoogleAuthPlugin.class);
         super.onCreate(savedInstanceState);
+
+        requestEssentialPermissions();
+        syncWidgetsAndAlarms();
+    }
+
+    private void requestEssentialPermissions() {
+        List<String> needed = new ArrayList<>();
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            needed.add(Manifest.permission.ACCESS_COARSE_LOCATION);
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            needed.add(Manifest.permission.ACCESS_FINE_LOCATION);
+        }
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            needed.add(Manifest.permission.POST_NOTIFICATIONS);
+        }
+        if (!needed.isEmpty()) {
+            ActivityCompat.requestPermissions(this, needed.toArray(new String[0]), REQ_STARTUP_PERMS);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_STARTUP_PERMS) {
+            syncWidgetsAndAlarms();
+        }
+    }
+
+    private void syncWidgetsAndAlarms() {
+        WidgetPrefs.refreshFromLastKnownLocation(this);
+        AdhanScheduler.scheduleNextPrayer(this);
+        PrayerWidgetWideProvider.updateAll(this);
+        PrayerWidgetCompactProvider.updateAll(this);
+        AdhkarWidgetProvider.updateAll(this);
+        DuaWidgetProvider.updateAll(this);
     }
 }

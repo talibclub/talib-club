@@ -7,9 +7,12 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.media.AudioAttributes;
+import android.media.Ringtone;
 import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 
 import androidx.core.app.NotificationCompat;
 
@@ -48,6 +51,11 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
             PrayerWidgetWideProvider.updateAll(context);
             PrayerWidgetCompactProvider.updateAll(context);
         }
+    }
+
+    public static void triggerTestAlert(Context ctx) {
+        AdhanAlarmReceiver r = new AdhanAlarmReceiver();
+        r.showPrayerNotification(ctx, "ละหมาด (ทดสอบ)", "ตอนนี้");
     }
 
     private void showPrayerNotification(Context ctx, String prayerName, String timeStr) {
@@ -112,5 +120,22 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
             .setContentIntent(contentIntent);
 
         nm.notify(7300, builder.build());
+
+        // Play audible alert directly when sound is enabled so it is heard reliably across OEM ROMs
+        if (soundOn) {
+            try {
+                Uri uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+                if (uri == null) uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+                final Ringtone ringtone = RingtoneManager.getRingtone(ctx.getApplicationContext(), uri);
+                if (ringtone != null) {
+                    ringtone.play();
+                    new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                        try {
+                            if (ringtone.isPlaying()) ringtone.stop();
+                        } catch (Exception ignored) {}
+                    }, 6000);
+                }
+            } catch (Exception ignored) {}
+        }
     }
 }
