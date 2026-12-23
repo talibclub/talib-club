@@ -146,39 +146,44 @@ export default function StaffMembers({ authState, go }) {
         }
       }
 
-      // 2. Fetch bookshelf count (sum activeSeconds/totalReadSeconds from books later)
-      let bookshelfData = { total: 0, finished: 0 }
-      const shelfSnapPromise = getDocs(query(collection(db, "content_bookshelf"), where("uid", "==", uid)))
-      
-      // 3. Fetch reading sessions count using getCountFromServer (no document downloads!)
-      const sessionTotalPromise = getCountFromServer(query(collection(db, "content_reading_sessions"), where("uid", "==", uid)))
-      const sessionVerifiedPromise = getCountFromServer(query(collection(db, "content_reading_sessions"), where("uid", "==", uid), where("verified", "==", true)))
-
-      // 4. Fetch Quran bookmarks count using getCountFromServer
-      const quranBookmarksPromise = getCountFromServer(query(collection(db, "content_quran_bookmarks"), where("uid", "==", uid)))
-
-      const [shelfSnap, sessionTotalSnap, sessionVerifiedSnap, quranBookmarksSnap] = await Promise.all([
-        shelfSnapPromise,
-        sessionTotalPromise,
-        sessionVerifiedPromise,
-        quranBookmarksPromise,
+      // 2. Fetch bookshelf, reading sessions, and Quran bookmarks resiliently (allSettled)
+      const [shelfRes, sessionTotalRes, sessionVerifiedRes, quranBookmarksRes] = await Promise.allSettled([
+        getDocs(query(collection(db, "content_bookshelf"), where("uid", "==", uid))),
+        getCountFromServer(query(collection(db, "content_reading_sessions"), where("uid", "==", uid))),
+        getCountFromServer(query(collection(db, "content_reading_sessions"), where("uid", "==", uid), where("verified", "==", true))),
+        getDocs(query(collection(db, "content_quran_bookmarks"), where("uid", "==", uid))),
       ])
 
-      bookshelfData.total = shelfSnap.size
-      bookshelfData.finished = shelfSnap.docs.filter(d => d.data().progressStatus === "finished" || d.data().completed || d.data().status === "finished").length
-
-      let sessionsData = { 
-        total: sessionTotalSnap.data().count, 
-        totalSeconds: 0, 
-        verifiedCount: sessionVerifiedSnap.data().count 
+      const bookshelfData = { total: 0, finished: 0 }
+      let totalSeconds = 0
+      if (shelfRes.status === "fulfilled") {
+        const shelfSnap = shelfRes.value
+        bookshelfData.total = shelfSnap.size
+        bookshelfData.finished = shelfSnap.docs.filter(
+          d => d.data().progressStatus === "finished" || d.data().completed || d.data().status === "finished"
+        ).length
+        shelfSnap.docs.forEach(d => {
+          totalSeconds += Number(d.data().totalReadSeconds || 0)
+        })
       }
-      
-      // Sum up active seconds using totalReadSeconds stored on bookshelf items
-      shelfSnap.docs.forEach(d => {
-        sessionsData.totalSeconds += Number(d.data().totalReadSeconds || 0)
-      })
 
-      const quranBookmarksCount = quranBookmarksSnap.data().count
+      const sessionsData = {
+        total: sessionTotalRes.status === "fulfilled" ? sessionTotalRes.value.data().count : 0,
+        totalSeconds,
+        verifiedCount: sessionVerifiedRes.status === "fulfilled" ? sessionVerifiedRes.value.data().count : 0,
+      }
+
+      const quranBookmarksCount = quranBookmarksRes.status === "fulfilled"
+        ? quranBookmarksRes.value.docs.filter(d => !d.data()?.deleted).length
+        : 0
+
+      if (
+        shelfRes.status === "rejected" &&
+        sessionTotalRes.status === "rejected" &&
+        quranBookmarksRes.status === "rejected"
+      ) {
+        throw shelfRes.reason || sessionTotalRes.reason || quranBookmarksRes.reason
+      }
 
       const statsData = {
         streak: streakData,
