@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react"
 import { usePWA } from "../hooks/usePWA.js"
 import {
-  ANDROID_APK_URL,
-  ANDROID_RELEASES_URL,
   INSTALL_PICKER_EVENT,
   detectDevicePlatform,
+  triggerApkDownload,
 } from "../utils/appInstall.js"
 
 /**
@@ -102,24 +101,17 @@ export default function AppInstallSheet() {
                 </div>
               </div>
               <div className="install-option-actions">
-                <a
-                  href={ANDROID_APK_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <button
+                  type="button"
                   className="install-btn install-btn--primary"
-                  onClick={() => setOpen(false)}
+                  onClick={() => {
+                    triggerApkDownload()
+                    setOpen(false)
+                  }}
                 >
                   <i className="ti ti-download" />
                   <span>ดาวน์โหลดไฟล์ .APK</span>
-                </a>
-                <a
-                  href={ANDROID_RELEASES_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="install-link-subtle"
-                >
-                  ดูเวอร์ชันล่าสุดบน GitHub
-                </a>
+                </button>
               </div>
             </div>
 
@@ -232,14 +224,17 @@ export default function AppInstallSheet() {
 
             <div className="install-desktop-apk-row">
               <span>ใช้มือถือ Android?</span>
-              <a
-                href={ANDROID_APK_URL}
-                target="_blank"
-                rel="noopener noreferrer"
+              <button
+                type="button"
+                onClick={() => {
+                  triggerApkDownload()
+                  setOpen(false)
+                }}
                 className="install-link-subtle"
+                style={{ background: "none", border: "none", padding: 0, cursor: "pointer", fontFamily: "inherit" }}
               >
-                ดาวน์โหลดไฟล์ .APK ล่าสุด →
-              </a>
+                ดาวน์โหลดไฟล์ .APK ทันที ↓
+              </button>
             </div>
           </div>
         )}

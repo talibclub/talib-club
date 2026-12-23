@@ -67,9 +67,8 @@ describe("appInstall platform detection & install options", () => {
     expect(shouldShowInstallOption({ platform: "desktop", isInstallable: true, isInstalled: true })).toBe(false)
   })
 
-  it("exposes valid GitHub Releases URLs for Android APK", () => {
-    expect(ANDROID_APK_URL).toContain("github.com/talibclub/talib-club/releases/latest")
-    expect(ANDROID_APK_URL.endsWith(".apk")).toBe(true)
+  it("exposes direct same-origin download URL for Android APK", () => {
+    expect(ANDROID_APK_URL).toBe("/api/download-apk")
     expect(ANDROID_RELEASES_URL).toContain("github.com/talibclub/talib-club/releases")
   })
 })

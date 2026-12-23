@@ -3,8 +3,7 @@
  */
 
 export const ANDROID_APK_URL =
-  import.meta.env?.VITE_ANDROID_APK_URL ||
-  "https://github.com/talibclub/talib-club/releases/latest/download/talib-club.apk"
+  import.meta.env?.VITE_ANDROID_APK_URL || "/api/download-apk"
 
 export const ANDROID_RELEASES_URL =
   import.meta.env?.VITE_ANDROID_RELEASES_URL ||
@@ -42,10 +41,30 @@ export function shouldShowInstallOption({ platform, isInstallable, isInstalled }
 }
 
 /**
- * Trigger the global AppInstallSheet picker.
- * @param {{ source?: string }} [detail]
+ * Trigger a direct download of talib-club.apk without leaving an empty tab behind.
+ */
+export function triggerApkDownload() {
+  if (typeof document === "undefined") return
+  const link = document.createElement("a")
+  link.href = ANDROID_APK_URL
+  link.setAttribute("download", "talib-club.apk")
+  link.rel = "noopener noreferrer"
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+}
+
+/**
+ * Trigger app installation:
+ * - Android: downloads talib-club.apk immediately in 1 tap
+ * - iOS / Desktop: opens AppInstallSheet (PWA guide / desktop install)
+ * @param {{ source?: string, forceSheet?: boolean }} [detail]
  */
 export function openInstallPicker(detail = {}) {
   if (typeof window === "undefined") return
+  if (!detail.forceSheet && detectDevicePlatform() === "android") {
+    triggerApkDownload()
+    return
+  }
   window.dispatchEvent(new CustomEvent(INSTALL_PICKER_EVENT, { detail }))
 }
