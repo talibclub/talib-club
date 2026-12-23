@@ -93,7 +93,7 @@ public final class PrayerTimeCalculator {
 
         double dhuhr = 12.0 + tzHours - lng / 15.0 - eqt + (2.0 / 60.0); // +2 min safety buffer
         double fajr = dhuhr - hourAngle(FAJR_ANGLE, lat, decl);
-        double maghrib = dhuhr + hourAngle(0.833, lat, decl) + (2.0 / 60.0);
+        double maghrib = dhuhr + hourAngle(0.833, lat, decl);
         double isha = dhuhr + hourAngle(ISHA_ANGLE, lat, decl);
 
         // Shafi'i Asr (shadow factor = 1)

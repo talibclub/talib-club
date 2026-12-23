@@ -4,17 +4,19 @@ import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Build;
 
 import java.util.Calendar;
 
 /**
- * Schedules daily prayer notifications using AlarmManager so alerts fire even when
- * the app is closed or offline.
+ * Schedules exact daily prayer alarms using AlarmManager.setAlarmClock()
+ * so alerts fire ON THE EXACT SECOND without Doze/battery-saver delays.
  */
 public final class AdhanScheduler {
 
     private static final int REQUEST_CODE_BASE = 7100;
+    private static final int SHOW_INTENT_CODE = 7101;
 
     private AdhanScheduler() {}
 
@@ -36,6 +38,8 @@ public final class AdhanScheduler {
         trigger.set(Calendar.SECOND, 0);
         trigger.set(Calendar.MILLISECOND, 0);
 
+        long triggerAtMillis = trigger.getTimeInMillis();
+
         Intent intent = new Intent(ctx, AdhanAlarmReceiver.class);
         intent.setAction(AdhanAlarmReceiver.ACTION_PRAYER_ALERT);
         intent.putExtra("prayer_index", dt.nextIndex);
@@ -47,16 +51,24 @@ public final class AdhanScheduler {
         }
         PendingIntent pi = PendingIntent.getBroadcast(ctx, REQUEST_CODE_BASE, intent, flags);
 
+        Intent openIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://talibclub.org/prayer"));
+        openIntent.setPackage(ctx.getPackageName());
+        PendingIntent showPi = PendingIntent.getActivity(ctx, SHOW_INTENT_CODE, openIntent, flags);
+
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
-                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger.getTimeInMillis(), pi);
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger.getTimeInMillis(), pi);
+            // setAlarmClock is immune to Android Doze mode and OEM background throttling
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                AlarmManager.AlarmClockInfo info = new AlarmManager.AlarmClockInfo(triggerAtMillis, showPi);
+                am.setAlarmClock(info, pi);
             } else {
-                am.setExact(AlarmManager.RTC_WAKEUP, trigger.getTimeInMillis(), pi);
+                am.setExact(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi);
             }
         } catch (SecurityException ignored) {
-            am.set(AlarmManager.RTC_WAKEUP, trigger.getTimeInMillis(), pi);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi);
+            } else {
+                am.set(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi);
+            }
         }
     }
 }

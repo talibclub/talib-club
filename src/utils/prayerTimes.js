@@ -70,7 +70,7 @@ export function calculatePrayerMinutes(date, lat, lng, tzOffsetHours = -date.get
 
   const dhuhr = 12 + tzOffsetHours - lng / 15 - eqt + 2 / 60
   const fajr = dhuhr - hourAngle(20, lat, decl)
-  const maghrib = dhuhr + hourAngle(0.833, lat, decl) + 2 / 60
+  const maghrib = dhuhr + hourAngle(0.833, lat, decl)
   const isha = dhuhr + hourAngle(18, lat, decl)
   const asrAngle = -r2d(Math.atan(1 / (1 + dtan(Math.abs(lat - decl)))))
   const asr = dhuhr + hourAngle(asrAngle, lat, decl)
