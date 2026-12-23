@@ -1,0 +1,32 @@
+{
+  "appId": "org.talibclub.app",
+  "appName": "Talib Club",
+  "webDir": "dist",
+  "server": {
+    "url": "https://talibclub.org",
+    "cleartext": false,
+    "androidScheme": "https",
+    "allowNavigation": [
+      "talibclub.org",
+      "*.talibclub.org",
+      "*.firebaseapp.com",
+      "*.googleapis.com",
+      "accounts.google.com",
+      "shamela.ws",
+      "*.shamela.ws"
+    ]
+  },
+  "android": {
+    "backgroundColor": "#f8f7f4",
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1200,
+      "backgroundColor": "#0f6e56",
+      "showSpinner": false
+    }
+  }
+}

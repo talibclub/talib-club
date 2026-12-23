@@ -784,17 +784,9 @@ export function useUserCollection(name, uid) {
 
     setLoading(true)
     try {
-      let snapshot
-      try {
-        snapshot = await getDocs(query(
-          collection(db, collectionName),
-          where("uid", "==", uid),
-          where("deleted", "==", false)
-        ))
-      } catch (indexErr) {
-        console.warn(`useUserCollection: falling back to uid-only query (${name})`, indexErr)
-        snapshot = await getDocs(query(collection(db, collectionName), where("uid", "==", uid)))
-      }
+      // Query by uid only and filter soft-deleted items client-side so legacy
+      // documents without an explicit `deleted: false` field are never hidden.
+      const snapshot = await getDocs(query(collection(db, collectionName), where("uid", "==", uid)))
       const docs = snapshot.docs
         .map(d => ({ ...d.data(), id: d.data().id ?? d.id }))
         .filter(d => !d.deleted)
@@ -839,7 +831,10 @@ export function useUserCollection(name, uid) {
     })
     await setDoc(doc(db, collectionName, id), payload, { merge: true })
     invalidateUserCollectionCache(collectionName, uid)
-  }, [collectionName, uid, isQuranBookmarks])
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("talib:user-stats-changed", { detail: { name } }))
+    }
+  }, [collectionName, uid, isQuranBookmarks, name])
 
   const deleteItem = useCallback(async (id) => {
     if (!collectionName) return
@@ -850,10 +845,13 @@ export function useUserCollection(name, uid) {
       return merged
     })
     await setDoc(doc(db, collectionName, String(id)), {
-      id: String(id), deleted: true, updatedAt: serverTimestamp()
+      id: String(id), uid, deleted: true, updatedAt: serverTimestamp()
     }, { merge: true })
     invalidateUserCollectionCache(collectionName, uid)
-  }, [collectionName, uid, isQuranBookmarks])
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("talib:user-stats-changed", { detail: { name } }))
+    }
+  }, [collectionName, uid, isQuranBookmarks, name])
 
   return { items, loading, saveItem, deleteItem, refetch: fetchItems }
 }

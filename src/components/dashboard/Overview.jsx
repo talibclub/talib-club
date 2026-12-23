@@ -1,9 +1,9 @@
 import { visibleShelf } from '../../utils/bookshelf.js'
 import { BOOKS } from '../../data/books.js'
 import { useState, useEffect, useMemo, useCallback } from "react"
-import { collection, query, where, getCountFromServer } from "firebase/firestore"
+import { collection, query, where, getCountFromServer, getDocs } from "firebase/firestore"
 import { db } from "../../lib/firebase.js"
-import { useContentCollection, useUserDoc } from "../../lib/contentStore.js"
+import { useContentCollection, useUserCollection, useUserDoc } from "../../lib/contentStore.js"
 import DashboardNav from "../DashboardNav.jsx"
 import QuranWidgetCard from "../QuranWidgetCard.jsx"
 
@@ -25,21 +25,22 @@ export default function Overview({ authState, go, setView, onOpenQuran, onOpenSa
   const resolvedShelf = useMemo(() => visibleShelf(shelfItems, books, uid), [shelfItems, books, uid])
   const { item: remoteLastRead } = useUserDoc("quran_last_read", uid, uid ? `${uid}_last_read` : null)
   const { item: remoteStreak } = useUserDoc("reading_streaks", uid, uid, null)
+  const { items: savedVerses } = useUserCollection("quran_bookmarks", uid)
 
   const [counts, setCounts] = useState({
     activeBooks: 0,
     finishedBooks: 0,
-    bookmarkCount: 0,
     sessionCount: 0,
   })
   const [loadingCounts, setLoadingCounts] = useState(true)
 
   // Memoize fetch function to prevent duplicate queries on re-render
-  const fetchOverviewData = useCallback(async (userId) => {
+  const fetchOverviewData = useCallback(async (userId, forceRefresh = false) => {
     if (!userId) return
 
     const now = Date.now()
     if (
+      !forceRefresh &&
       cachedOverviewUid === userId &&
       cachedOverviewCounts &&
       now - cachedOverviewTimestamp < OVERVIEW_CACHE_TTL
@@ -49,7 +50,7 @@ export default function Overview({ authState, go, setView, onOpenQuran, onOpenSa
       return
     }
 
-    if (inFlightOverviewPromise) {
+    if (inFlightOverviewPromise && !forceRefresh) {
       try {
         await inFlightOverviewPromise
         if (cachedOverviewUid === userId) {
@@ -63,28 +64,34 @@ export default function Overview({ authState, go, setView, onOpenQuran, onOpenSa
     }
 
     setLoadingCounts(true)
-    
-    inFlightOverviewPromise = Promise.all([
-      getCountFromServer(query(collection(db, "content_quran_bookmarks"), where("uid", "==", userId))),
-      getCountFromServer(query(collection(db, "content_reading_sessions"), where("uid", "==", userId), where("verified", "==", true))),
-    ])
-    
+
+    const loadSessionCount = async () => {
+      try {
+        const snap = await getCountFromServer(
+          query(collection(db, "content_reading_sessions"), where("uid", "==", userId), where("verified", "==", true))
+        )
+        return snap.data().count
+      } catch {
+        // Fallback to uid-only query if composite index is unavailable
+        const snap = await getDocs(query(collection(db, "content_reading_sessions"), where("uid", "==", userId)))
+        return snap.docs.filter((d) => d.data()?.verified !== false).length
+      }
+    }
+
+    inFlightOverviewPromise = loadSessionCount()
+
     try {
-      const [
-        bookmarkSnap,
-        sessionSnap,
-      ] = await inFlightOverviewPromise
-      
+      const sessionCountVal = await inFlightOverviewPromise
+
       const newCounts = {
-        bookmarkCount: bookmarkSnap.data().count,
-        sessionCount: sessionSnap.data().count,
+        sessionCount: sessionCountVal,
       }
 
       // Update cache
       cachedOverviewCounts = newCounts
       cachedOverviewTimestamp = now
       cachedOverviewUid = userId
-      
+
       setCounts(newCounts)
     } catch (err) {
       if (import.meta.env.DEV) {
@@ -102,15 +109,21 @@ export default function Overview({ authState, go, setView, onOpenQuran, onOpenSa
       return
     }
     fetchOverviewData(uid)
+    const onStatsChanged = () => {
+      cachedOverviewTimestamp = 0
+      fetchOverviewData(uid, true)
+    }
+    window.addEventListener("talib:user-stats-changed", onStatsChanged)
+    return () => window.removeEventListener("talib:user-stats-changed", onStatsChanged)
   }, [uid, fetchOverviewData])
 
   const streakCount = Number(remoteStreak?.streakCount || 0)
   const streakSettings = { streakCount }
   const sessionCount = counts.sessionCount
   const finishedCount = resolvedShelf.filter(item => item.status === "finished").length
-  const bookmarkCount = counts.bookmarkCount
+  const bookmarkCount = savedVerses.length
   const activeBooksCount = resolvedShelf.filter(item => item.status !== "finished").length
-  const userSavedVersesCount = counts.bookmarkCount
+  const userSavedVersesCount = bookmarkCount
   const [sharedCount, setSharedCount] = useState(() => Number(localStorage.getItem("talib_shared_articles_count") || 0))
 
   useEffect(() => {

@@ -1,8 +1,8 @@
 import { useState, useEffect, useMemo } from "react"
 import toast from 'react-hot-toast'
 import { db } from "../../lib/firebase.js"
-import { collection, query, where, getCountFromServer } from "firebase/firestore"
-import { useContentCollection, useUserCollection, useUserDoc } from "../../lib/contentStore.js"
+import { collection, query, where, getDocs } from "firebase/firestore"
+import { useContentCollection, useUserDoc } from "../../lib/contentStore.js"
 import { initials, parseHistoryTargetId, normalizeStreakSettings, fieldStyle } from "./dashboardUtils.js"
 
 const PROFILE_STATS_CACHE_TTL = 60 * 1000
@@ -45,6 +45,7 @@ export default function ProfilePanel({ authState, copied, copyText, go, setView,
     booksDownloaded: 0,
     mediaWatched: 0,
     verifiedSessions: 0,
+    readingMinutes: 0,
   })
   const [loadingDbStats, setLoadingDbStats] = useState(false)
 
@@ -52,39 +53,54 @@ export default function ProfilePanel({ authState, copied, copyText, go, setView,
     if (!user?.uid) return
 
     const cacheKey = user.uid
-    const cached = profileStatsCache.get(cacheKey)
-    if (cached && Date.now() - cached.at < PROFILE_STATS_CACHE_TTL) {
-      setDbStats(cached.data)
-      setLoadingDbStats(false)
-      return
-    }
 
-    setLoadingDbStats(true)
+    const fetchDbStats = async (forceRefresh = false) => {
+      const cached = profileStatsCache.get(cacheKey)
+      if (!forceRefresh && cached && Date.now() - cached.at < PROFILE_STATS_CACHE_TTL) {
+        setDbStats(cached.data)
+        setLoadingDbStats(false)
+        return
+      }
 
-    const fetchDbStats = async () => {
+      setLoadingDbStats(true)
       try {
-        const [artSnap, bookSnap, mediaSnap, sessionSnap] = await Promise.all([
-          getCountFromServer(query(collection(db, "content_history"), where("uid", "==", user.uid), where("type", "==", "article"))),
-          getCountFromServer(query(collection(db, "content_history"), where("uid", "==", user.uid), where("type", "==", "book"))),
-          getCountFromServer(query(collection(db, "content_history"), where("uid", "==", user.uid), where("type", "==", "media"))),
-          getCountFromServer(query(collection(db, "content_reading_sessions"), where("uid", "==", user.uid), where("verified", "==", true))),
+        // Query by uid only so no composite index is required, and compute real readingMinutes
+        const [historyRes, sessionsRes] = await Promise.allSettled([
+          getDocs(query(collection(db, "content_history"), where("uid", "==", user.uid))),
+          getDocs(query(collection(db, "content_reading_sessions"), where("uid", "==", user.uid))),
         ])
-        
-        setDbStats({
-          articlesRead: artSnap.data().count,
-          booksDownloaded: bookSnap.data().count,
-          mediaWatched: mediaSnap.data().count,
-          verifiedSessions: sessionSnap.data().count,
-        })
-        profileStatsCache.set(cacheKey, {
-          at: Date.now(),
-          data: {
-            articlesRead: artSnap.data().count,
-            booksDownloaded: bookSnap.data().count,
-            mediaWatched: mediaSnap.data().count,
-            verifiedSessions: sessionSnap.data().count,
+
+        let articlesRead = 0
+        let booksDownloaded = 0
+        let mediaWatched = 0
+        if (historyRes.status === "fulfilled") {
+          for (const d of historyRes.value.docs) {
+            const t = d.data()?.type
+            if (t === "article") articlesRead += 1
+            else if (t === "book") booksDownloaded += 1
+            else if (t === "media") mediaWatched += 1
           }
-        })
+        }
+
+        let verifiedSessions = 0
+        let totalActiveSeconds = 0
+        if (sessionsRes.status === "fulfilled") {
+          for (const d of sessionsRes.value.docs) {
+            const data = d.data() || {}
+            if (data.verified !== false) verifiedSessions += 1
+            totalActiveSeconds += Number(data.activeSeconds || 0)
+          }
+        }
+
+        const nextStats = {
+          articlesRead,
+          booksDownloaded,
+          mediaWatched,
+          verifiedSessions,
+          readingMinutes: Math.round(totalActiveSeconds / 60),
+        }
+        setDbStats(nextStats)
+        profileStatsCache.set(cacheKey, { at: Date.now(), data: nextStats })
       } catch (err) {
         if (import.meta.env.DEV) {
           console.error("Failed to fetch profile counts:", err)
@@ -93,7 +109,14 @@ export default function ProfilePanel({ authState, copied, copyText, go, setView,
         setLoadingDbStats(false)
       }
     }
-    fetchDbStats()
+
+    fetchDbStats(false)
+    const onStatsChanged = () => {
+      profileStatsCache.delete(cacheKey)
+      fetchDbStats(true)
+    }
+    window.addEventListener("talib:user-stats-changed", onStatsChanged)
+    return () => window.removeEventListener("talib:user-stats-changed", onStatsChanged)
   }, [user?.uid])
 
   const isGoogleUser = user?.providerData?.some(p => p.providerId === "google.com") || false;
@@ -123,9 +146,9 @@ export default function ProfilePanel({ authState, copied, copyText, go, setView,
         current: streakRecord?.streakCount || 0
       },
       verifiedSessions: dbStats.verifiedSessions,
-      readingMinutes: 0
+      readingMinutes: dbStats.readingMinutes || 0
     };
-  }, [dbStats, streakRecord, user?.uid])
+  }, [dbStats, streakRecord])
 
   const handleHistoryClick = (h) => {
     const targetId = h.itemId || parseHistoryTargetId(h) || h.id;

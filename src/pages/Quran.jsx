@@ -651,14 +651,16 @@ export default function Quran({ initialSura, initialAyah, authState }) {
     const toastId = toast.loading("กำลังบันทึก...")
 
     try {
+      const suraNum = Number(activeBookmarkModal.sura)
+      const ayaNum = Number(activeBookmarkModal.aya)
       const isNew = !activeBookmarkModal.bookmarkId
-      const id = activeBookmarkModal.bookmarkId || `${uid}_sura_${activeBookmarkModal.sura}_aya_${activeBookmarkModal.aya}`
+      const id = activeBookmarkModal.bookmarkId || `${uid}_sura_${suraNum}_aya_${ayaNum}`
 
       await saveItem({
         id,
         uid,
-        sura: activeBookmarkModal.sura,
-        aya: activeBookmarkModal.aya,
+        sura: suraNum,
+        aya: ayaNum,
         suraName: activeBookmarkModal.suraName,
         arabicText: activeBookmarkModal.arabicText || "",
         translation: activeBookmarkModal.translation || "",
@@ -697,7 +699,9 @@ export default function Quran({ initialSura, initialAyah, authState }) {
 
   const getBookmarkForVerse = (ayaNumber) => {
     if (!uid) return null
-    return savedVerses.find(v => v.uid === uid && v.sura === selectedSura && v.aya === ayaNumber)
+    return savedVerses.find(
+      v => v.uid === uid && Number(v.sura) === Number(selectedSura) && Number(v.aya) === Number(ayaNumber)
+    )
   }
 
   // Filter Surahs

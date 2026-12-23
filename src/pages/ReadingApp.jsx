@@ -942,6 +942,9 @@ export default function ReadingApp({ authState, go, ctx, theme }) {
       invalidateCollectionCache("content_bookshelf")
       invalidateUserDocumentCache("content_reading_streaks", uid)
       refetchStreak?.().catch(console.error)
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("talib:user-stats-changed", { detail: { name: "reading_sessions" } }))
+      }
 
       toast.success(`บันทึกการอ่านเสร็จสมบูรณ์! (+${sessionGems} 💎) คะแนนยืนยันการเรียนรู้: ${report.score}/100`)
       resetTimer()

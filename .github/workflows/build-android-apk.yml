@@ -1,0 +1,112 @@
+name: Build Android APK (Talib Club)
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag name (e.g. v1.0.0 — leave empty for auto date tag)"
+        required: false
+        default: ""
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Setup Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Install dependencies & build web assets
+        env:
+          VITE_WEB_FIREBASE_API_KEY: ${{ secrets.VITE_WEB_FIREBASE_API_KEY }}
+          VITE_WEB_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_WEB_FIREBASE_AUTH_DOMAIN }}
+          VITE_WEB_FIREBASE_PROJECT_ID: ${{ secrets.VITE_WEB_FIREBASE_PROJECT_ID }}
+          VITE_WEB_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_WEB_FIREBASE_STORAGE_BUCKET }}
+          VITE_WEB_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_WEB_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_WEB_FIREBASE_APP_ID: ${{ secrets.VITE_WEB_FIREBASE_APP_ID }}
+          VITE_WEB_FIREBASE_MEASUREMENT_ID: ${{ secrets.VITE_WEB_FIREBASE_MEASUREMENT_ID }}
+        run: |
+          npm ci
+          npm run build
+
+      - name: Install Capacitor Android toolchain (CI only)
+        run: |
+          npm install --no-save @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+
+      - name: Generate & sync Android project
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: Apply Talib Club app icon to Android mipmaps
+        run: |
+          if [ -f "public/icon-512.png" ]; then
+            for dir in android/app/src/main/res/mipmap-*; do
+              if [ -d "$dir" ]; then
+                cp public/icon-512.png "$dir/ic_launcher.png"
+                cp public/icon-512.png "$dir/ic_launcher_round.png"
+                cp public/icon-512.png "$dir/ic_launcher_foreground.png"
+              fi
+            done
+          fi
+
+      - name: Build Android APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Prepare talib-club.apk artifact
+        run: |
+          mkdir -p release-output
+          cp android/app/build/outputs/apk/debug/app-debug.apk release-output/talib-club.apk
+          ls -lh release-output/talib-club.apk
+
+      - name: Upload APK as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: talib-club-android-apk
+          path: release-output/talib-club.apk
+          retention-days: 30
+
+      - name: Determine release tag
+        id: tag
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            echo "name=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          elif [ -n "${{ github.event.inputs.release_tag }}" ]; then
+            echo "name=${{ github.event.inputs.release_tag }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=android-$(date -u +%Y.%m.%d-%H%M)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish talib-club.apk to GitHub Releases (latest)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag.outputs.name }}
+          name: "Talib Club Android (${{ steps.tag.outputs.name }})"
+          body: |
+            ไฟล์ติดตั้งแอป **Talib Club สำหรับ Android (.APK)**
+            - เปิดใช้งานเต็มจอพร้อมระบบเสียงพื้นหลังอัลกุรอานและโหมดโฟกัสอัซการ์
+            - อัปเดตเนื้อหาและฟีเจอร์อัตโนมัติจาก `https://talibclub.org`
+          files: release-output/talib-club.apk
+          make_latest: true
