@@ -27,11 +27,11 @@ jobs:
           node-version: "20"
           cache: "npm"
 
-      - name: Setup Java 21 (Temurin)
+      - name: Setup Java 17 (Temurin)
         uses: actions/setup-java@v4
         with:
           distribution: "temurin"
-          java-version: "21"
+          java-version: "17"
 
       - name: Install dependencies & build web assets
         env:
@@ -60,7 +60,8 @@ jobs:
       - name: Apply Talib Club app icon to Android mipmaps
         run: |
           if [ -f "public/icon-512.png" ]; then
-            for dir in android/app/src/main/res/mipmap-*; do
+            for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+              dir="android/app/src/main/res/mipmap-${density}"
               if [ -d "$dir" ]; then
                 cp public/icon-512.png "$dir/ic_launcher.png"
                 cp public/icon-512.png "$dir/ic_launcher_round.png"
