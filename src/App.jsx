@@ -57,6 +57,7 @@ const OpenHouseCampus = lazyWithRetry(() => import("./pages/OpenHouseCampus.jsx"
 const BookCampaigns = lazyWithRetry(() => import("./pages/BookCampaigns.jsx"))
 const BookRegistration = lazyWithRetry(() => import("./pages/BookRegistration.jsx"))
 const Duas = lazyWithRetry(() => import("./pages/Duas.jsx"))
+const Prayer = lazyWithRetry(() => import("./pages/Prayer.jsx"))
 const Quran = lazyWithRetry(() => import("./pages/Quran.jsx"))
 import { Toaster } from "react-hot-toast"
 import PWAInstallBanner from "./components/PWAInstallBanner.jsx"
@@ -432,6 +433,7 @@ export default function App() {
               <Route path="/books" element={<BookCampaigns go={go} />} />
               <Route path="/book-register" element={<BookRegistration go={go} ctx={ctx} />} />
               <Route path="/duas" element={<Duas go={go} theme={theme} setTheme={setTheme} />} />
+              <Route path="/prayer" element={<Prayer go={go} />} />
               <Route path="/reader" element={
                 <RequireLogin authState={authState}>
                   <ReadingApp authState={authState} go={go} ctx={ctx} theme={theme} />

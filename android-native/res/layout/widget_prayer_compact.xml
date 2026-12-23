@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/pc_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg_alabaster"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <TextView
+        android:id="@+id/pc_hijri"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="13 เราะญับ 1448"
+        android:textColor="#0F6E56"
+        android:textSize="11sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/pc_name"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="อัศริ"
+        android:textColor="#5B6B65"
+        android:textSize="12sp" />
+
+    <TextView
+        android:id="@+id/pc_time"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="15:39"
+        android:textColor="#18211E"
+        android:textSize="26sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/pc_countdown"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="อีก 42 นาที"
+        android:textColor="#0F6E56"
+        android:textSize="11sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/pc_qibla"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="🧭 287°"
+        android:textColor="#5B6B65"
+        android:textSize="11sp" />
+</LinearLayout>

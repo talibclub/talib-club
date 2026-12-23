@@ -57,6 +57,10 @@ jobs:
           fi
           npx cap sync android
 
+      - name: Inject Talib Club Native Android Widgets & Adhan Scheduler
+        run: |
+          node ./scripts/inject-android-widgets.mjs
+
       - name: Apply Talib Club app icon to Android mipmaps
         run: |
           if [ -f "public/icon-512.png" ]; then

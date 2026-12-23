@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#F8F7F4">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="ปรับแต่งวิดเจ็ต Talib Club"
+            android:textColor="#0F6E56"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="เลือกธีมที่เข้ากับหน้าจอโฮมและตั้งค่าแจ้งเตือนเวลาละหมาด"
+            android:textColor="#5B6B65"
+            android:textSize="13sp" />
+
+        <!-- Theme Picker -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="ธีมหน้าตาวิดเจ็ต"
+            android:textColor="#18211E"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <RadioGroup
+            android:id="@+id/cfg_theme_group"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp">
+
+            <RadioButton
+                android:id="@+id/cfg_theme_alabaster"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Alabaster (ครีมอบอุ่นสบายตา — แนะนำ)" />
+
+            <RadioButton
+                android:id="@+id/cfg_theme_emerald"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Emerald (เขียวอิสลามหรูหรา)" />
+
+            <RadioButton
+                android:id="@+id/cfg_theme_dark"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="AMOLED Dark (โหมดมืดประหยัดแบต)" />
+
+            <RadioButton
+                android:id="@+id/cfg_theme_glass"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Glass (โปร่งแสง เข้ากับทุกวอลเปเปอร์)" />
+        </RadioGroup>
+
+        <!-- Adhan Sound -->
+        <Switch
+            android:id="@+id/cfg_adhan_switch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:checked="true"
+            android:text="เปิดเสียงแจ้งเตือนเมื่อถึงเวลาละหมาด"
+            android:textColor="#18211E"
+            android:textSize="14sp" />
+
+        <!-- Hijri Date Adjustment -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="ปรับปฏิทินฮิจเราะห์ (ให้ตรงประกาศดูดวงจันทร์)"
+            android:textColor="#18211E"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/cfg_hijri_preview"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textColor="#0F6E56"
+            android:textSize="13sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/cfg_hijri_minus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="-1 วัน" />
+
+            <Button
+                android:id="@+id/cfg_hijri_plus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="+1 วัน" />
+        </LinearLayout>
+
+        <!-- GPS Location -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="ตำแหน่งคำนวณเวลาละหมาด &amp; กิบลัต"
+            android:textColor="#18211E"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/cfg_loc_status"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textColor="#5B6B65"
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/cfg_gps_btn"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="อัปเดตตำแหน่งจาก GPS ตอนนี้" />
+
+        <Button
+            android:id="@+id/cfg_save_btn"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:backgroundTint="#0F6E56"
+            android:text="บันทึกและใช้งานวิดเจ็ต"
+            android:textColor="#FFFFFF" />
+    </LinearLayout>
+</ScrollView>
