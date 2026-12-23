@@ -15,6 +15,28 @@ main.sanctuary-main {
   flex-direction: column;
   background: var(--bg);
   color: var(--text);
+  position: relative;
+}
+
+.adhkar-app.is-focus-mode {
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.adhkar-app.theme-morning {
+  background-image: radial-gradient(ellipse 85% 45% at 50% 0%, rgba(217, 147, 42, 0.11), transparent 70%);
+}
+
+body.dark .adhkar-app.theme-morning {
+  background-image: radial-gradient(ellipse 85% 45% at 50% 0%, rgba(217, 147, 42, 0.14), transparent 70%);
+}
+
+.adhkar-app.theme-evening {
+  background-image: radial-gradient(ellipse 85% 45% at 50% 0%, rgba(75, 108, 183, 0.12), transparent 70%);
+}
+
+body.dark .adhkar-app.theme-evening {
+  background-image: radial-gradient(ellipse 85% 45% at 50% 0%, rgba(86, 118, 201, 0.18), transparent 70%);
 }
 
 /* ── Minimal Native App Top Bar (52px) ── */
@@ -349,16 +371,70 @@ body.dark .adhkar-index-item.done .adhkar-index-num {
    ═══════════════════════════════════════════════════════════════ */
 .adhkar-focus-stage {
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   display: flex;
   flex-direction: column;
-  justify-content: center;
   width: 100%;
   max-width: 720px;
   margin: 0 auto;
-  padding: 20px 20px 104px;
+  padding: 16px 18px 24px;
   cursor: pointer;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
+}
+
+.adhkar-reading-card {
+  margin: auto 0;
+  padding: 22px 20px 18px;
+  border-radius: 22px;
+  background: var(--card);
+  border: 0.5px solid var(--br);
+  box-shadow: 0 8px 28px rgba(15, 23, 20, 0.04);
+  transition: border-color 0.2s, box-shadow 0.2s, transform 0.14s ease;
+}
+
+body.dark .adhkar-reading-card {
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
+}
+
+.adhkar-reading-card.is-pulsing {
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px var(--teal-bg), 0 10px 28px rgba(15, 110, 86, 0.12);
+}
+
+.adhkar-reading-card.is-complete {
+  border-color: rgba(15, 110, 86, 0.45);
+}
+
+.adhkar-ornament-rule {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 8px 0;
+  color: var(--teal);
+  opacity: 0.72;
+  font-size: 11px;
+}
+
+.adhkar-app.theme-morning .adhkar-ornament-rule {
+  color: #c28624;
+}
+
+.adhkar-app.theme-evening .adhkar-ornament-rule {
+  color: #5b7dd4;
+}
+
+.adhkar-ornament-rule::before,
+.adhkar-ornament-rule::after {
+  content: "";
+  flex: 1;
+  max-width: 90px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, currentColor, transparent);
+  opacity: 0.45;
 }
 
 .adhkar-focus-meta {
@@ -366,7 +442,7 @@ body.dark .adhkar-index-item.done .adhkar-index-num {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 
 .adhkar-focus-step {
@@ -469,11 +545,25 @@ body.dark .adhkar-index-item.done .adhkar-index-num {
   direction: rtl;
   text-align: center;
   color: var(--text);
-  line-height: 2.35;
-  padding: 16px 4px;
-  margin: 0 0 20px;
+  line-height: 2.3;
+  padding: 12px 6px;
+  margin: 4px 0 10px;
   word-spacing: 2px;
   font-feature-settings: "liga" 1, "calt" 1;
+}
+
+.ar-ornament {
+  color: #c28624;
+  font-weight: 400;
+  padding: 0 2px;
+}
+
+body.dark .ar-ornament {
+  color: #e6b355;
+}
+
+.adhkar-app.theme-evening .ar-ornament {
+  color: var(--teal);
 }
 
 .adhkar-translit-pure {
@@ -570,17 +660,14 @@ body.dark .adhkar-index-item.done .adhkar-index-num {
   margin-bottom: 14px;
 }
 
-/* ── Floating Minimalist Pill Dock (Apple/Pillars-grade) ── */
+/* ── Pinned Minimalist Pill Dock (Always visible at bottom — zero scroll!) ── */
 .adhkar-bottom-dock {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: max(18px, env(safe-area-inset-bottom, 0px));
+  flex-shrink: 0;
   z-index: 40;
   display: flex;
   justify-content: center;
-  padding: 0 16px;
-  pointer-events: none;
+  padding: 10px 16px max(14px, env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(180deg, transparent 0%, var(--bg) 35%);
 }
 
 .adhkar-dock-inner {
@@ -873,18 +960,22 @@ body.dark .dua-counter-pill.done {
   }
 
   .adhkar-focus-stage {
-    padding: 16px 16px 96px;
-    justify-content: flex-start;
+    padding: 12px 12px 16px;
+  }
+
+  .adhkar-reading-card {
+    padding: 16px 14px 14px;
+    border-radius: 18px;
   }
 
   .adhkar-focus-title {
-    font-size: 14.5px;
-    margin-bottom: 12px;
+    font-size: 14px;
+    margin-bottom: 8px;
   }
 
   .adhkar-arabic-pure {
-    padding: 12px 0;
-    line-height: 2.25;
+    padding: 8px 0;
+    line-height: 2.22;
   }
 
   .dua-editorial-card {

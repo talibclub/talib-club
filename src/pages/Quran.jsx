@@ -1009,17 +1009,18 @@ export default function Quran({ initialSura, initialAyah, authState }) {
                   className="btn btn-outline btn-sm"
                   style={{ padding: "6px 10px", fontSize: 11.5, justifyContent: "center", whiteSpace: "nowrap" }}
                   onClick={() => {
-                    if (audioState === "playing") {
+                    const isThisSurah = Number(playingAudio?.sura) === Number(selectedSura)
+                    if (isThisSurah && audioState === "playing") {
                       pause()
-                    } else if (audioState === "paused") {
+                    } else if (isThisSurah && audioState === "paused") {
                       resume()
                     } else if (verses.length > 0) {
                       play(verses[0].sura, verses[0].aya, currentSuraInfo.englishName, verses, true)
                     }
                   }}
                 >
-                  <i className={`ti ${audioState === "playing" ? "ti-player-pause" : "ti-player-play"}`} />
-                  {audioState === "playing" ? "หยุด" : "ฟังเสียง"}
+                  <i className={`ti ${Number(playingAudio?.sura) === Number(selectedSura) && audioState === "playing" ? "ti-player-pause" : "ti-player-play"}`} />
+                  {Number(playingAudio?.sura) === Number(selectedSura) && audioState === "playing" ? "หยุด" : "ฟังเสียง"}
                 </button>
                 <button
                   type="button"
@@ -1044,13 +1045,13 @@ export default function Quran({ initialSura, initialAyah, authState }) {
           <QuranHeader
             currentSuraInfo={currentSuraInfo}
             selectedPage={selectedPage}
+            playingAudio={playingAudio}
             audioState={audioState}
             autoplayNext={autoplayNext}
             pause={pause}
             resume={resume}
             pageVerses={pageVerses}
             verses={verses}
-            setAutoplayNext={setAutoplayNext}
             play={play}
             selectedSura={selectedSura}
             showObjective={showObjective}
@@ -1063,7 +1064,6 @@ export default function Quran({ initialSura, initialAyah, authState }) {
             setArabicSize={setArabicSize}
             thaiSize={thaiSize}
             setThaiSize={setThaiSize}
-            quranFont={quranFont}
             tajweedEnabled={tajweedEnabled}
             setTajweedEnabled={setTajweedEnabled}
             translationKey={translationKey}
@@ -1071,7 +1071,6 @@ export default function Quran({ initialSura, initialAyah, authState }) {
             setSelectedPage={setSelectedPage}
             showTajweedLegend={showTajweedLegend}
             setShowTajweedLegend={setShowTajweedLegend}
-            scrollToReadingArea={scrollToReadingArea}
             onEnterFocus={() => setFocusReading(true)}
           />
           )}

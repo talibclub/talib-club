@@ -356,7 +356,7 @@ export default function App() {
           <i className="ti ti-chevron-right" style={{ fontSize: 14, opacity: 0.7 }} />
         </div>
       )}
-      <main className={`${page === "duas" ? "sanctuary-main" : WIDE_PAGES.has(page) ? "wide" : ""} fade-in-active`}>
+      <main className={page === "duas" ? "sanctuary-main" : `${WIDE_PAGES.has(page) ? "wide" : ""} fade-in-active`}>
         <PageErrorBoundary resetKey={`${page}:${JSON.stringify(ctx || {})}`} go={go}>
           <Suspense fallback={<LoadingState message="กำลังโหลดหน้าเว็บ..." />}>
             <Routes>

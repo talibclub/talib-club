@@ -1,17 +1,17 @@
-import React from 'react';
-import { SURA_LIST } from "../../../data/surahs.js";
+import React, { useState } from 'react';
 import { getSurahTheme } from "../../../data/quranThemes.js";
+import { usePWA } from "../../../hooks/usePWA.js";
 
 export default function QuranHeader({
   currentSuraInfo,
   selectedPage,
+  playingAudio,
   audioState,
   autoplayNext,
   pause,
   resume,
   pageVerses,
   verses,
-  setAutoplayNext,
   play,
   selectedSura,
   showObjective,
@@ -24,7 +24,6 @@ export default function QuranHeader({
   setArabicSize,
   thaiSize,
   setThaiSize,
-  quranFont,
   tajweedEnabled,
   setTajweedEnabled,
   translationKey,
@@ -32,34 +31,85 @@ export default function QuranHeader({
   setSelectedPage,
   showTajweedLegend,
   setShowTajweedLegend,
-  scrollToReadingArea,
   onEnterFocus
 }) {
+  const { isInstallable, isInstalled, installApp } = usePWA();
+  const [showInstallTip, setShowInstallTip] = useState(false);
+  const isThisSurahAudio = Number(playingAudio?.sura) === Number(selectedSura);
+  const isPlayingThisSurah = isThisSurahAudio && audioState === "playing";
   return (
     <>
           {/* SURAH SUMMARY CARD */}
-          <div className="card" style={{ padding: "16px 20px", marginBottom: 16, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 14 }}>
-            <div>
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <span className="badge badge-teal" style={{ fontSize: 9 }}>ซูเราะห์ที่ {currentSuraInfo.number}</span>
-                <span className="badge badge-acc" style={{ fontSize: 9 }}>
-                  {currentSuraInfo.revelationType === "Meccan" ? "มักกียะฮ์ (ประทานที่มักกะฮ์)" : "มะดะนียะฮ์ (ประทานที่มะดีนะฮ์)"}
-                </span>
+          <div className="card" style={{ padding: isMobile ? "16px" : "18px 22px", marginBottom: 16, display: "flex", flexDirection: "column", gap: 14 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+              <div style={{ minWidth: 0, flex: "1 1 180px" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                  <span className="badge badge-teal" style={{ fontSize: 10 }}>ซูเราะห์ที่ {currentSuraInfo.number}</span>
+                  <span className="badge badge-acc" style={{ fontSize: 10 }}>
+                    {currentSuraInfo.revelationType === "Meccan" ? "มักกียะฮ์" : "มะดะนียะฮ์"}
+                  </span>
+                </div>
+                <h2 style={{ marginTop: 6, marginBottom: 2, fontSize: 18, fontWeight: 600 }}>
+                  {currentSuraInfo.englishName}{" "}
+                  <span style={{ fontWeight: 300, fontSize: 13, color: "var(--t2)" }}>({currentSuraInfo.englishNameTranslation})</span>
+                </h2>
+                <div style={{ fontSize: 11.5, color: "var(--t2)" }}>
+                  จำนวน {currentSuraInfo.numberOfAyahs} อายะฮ์
+                </div>
               </div>
-              <h2 style={{ marginTop: 6, fontSize: 18, fontWeight: 600 }}>
-                {currentSuraInfo.englishName} <span style={{ fontWeight: 300, fontSize: 13, color: "var(--t2)" }}>({currentSuraInfo.englishNameTranslation})</span>
-              </h2>
-              <div style={{ fontSize: 11, color: "var(--t2)", marginTop: 2 }}>
-                จำนวน {currentSuraInfo.numberOfAyahs} อายะฮ์
+
+              {/* Arabic Big Calligraphy Name */}
+              <div style={{ fontSize: isMobile ? 28 : 34, fontFamily: "'Amiri', serif", color: "var(--teal)", lineHeight: 1.35, whiteSpace: "nowrap" }}>
+                {currentSuraInfo.name}
               </div>
             </div>
 
-            {/* Arabic Big Calligraphy Name */}
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8 }}>
-              <div style={{ fontSize: 32, fontFamily: "'Amiri', serif", color: "var(--teal)", textShadow: "0 0 1px rgba(45,190,160,0.1)" }}>
-                {currentSuraInfo.name}
-              </div>
-              <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
+            {/* Symmetrical Action Row */}
+            <div style={{
+              display: "grid",
+              gridTemplateColumns: isMobile ? "repeat(2, minmax(0, 1fr))" : "repeat(3, minmax(0, 1fr))",
+              gap: 8,
+              paddingTop: 12,
+              borderTop: "0.5px solid var(--br2)",
+            }}>
+              {!selectedPage && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    if (isPlayingThisSurah && autoplayNext) {
+                      pause()
+                    } else if (isThisSurahAudio && audioState === "paused" && autoplayNext) {
+                      resume()
+                    } else {
+                      const currentList = selectedPage ? pageVerses : verses
+                      if (currentList.length > 0) {
+                        play(currentList[0].sura, currentList[0].aya, currentSuraInfo.englishName || "", currentList, true)
+                      }
+                    }
+                  }}
+                  style={{
+                    gridColumn: isMobile && !isInstalled ? "1 / -1" : undefined,
+                    background: (isPlayingThisSurah && autoplayNext) ? "rgba(220, 38, 38, 0.08)" : "var(--teal)",
+                    border: (isPlayingThisSurah && autoplayNext) ? "0.5px solid #dc2626" : "0.5px solid var(--teal)",
+                    color: (isPlayingThisSurah && autoplayNext) ? "#dc2626" : "#fff",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 6,
+                    fontSize: 12,
+                    padding: "9px 12px",
+                    borderRadius: 12,
+                    cursor: "pointer",
+                    fontWeight: 500,
+                    whiteSpace: "nowrap",
+                    transition: "all 0.2s"
+                  }}
+                >
+                  <i className={(isPlayingThisSurah && autoplayNext) ? "ti ti-player-pause" : "ti ti-player-play"} style={{ fontSize: 14 }}></i>
+                  {(isPlayingThisSurah && autoplayNext) ? "หยุดเล่นเสียง" : "ฟังเสียงทั้งซูเราะฮ์"}
+                </button>
+              )}
               {onEnterFocus && (
                 <button
                   type="button"
@@ -71,56 +121,68 @@ export default function QuranHeader({
                     color: "var(--text)",
                     display: "inline-flex",
                     alignItems: "center",
-                    gap: 5,
-                    fontSize: 11,
-                    padding: "4px 11px",
+                    justifyContent: "center",
+                    gap: 6,
+                    fontSize: 12,
+                    padding: "9px 12px",
                     borderRadius: 12,
                     cursor: "pointer",
                     fontWeight: 500,
+                    whiteSpace: "nowrap",
                   }}
                   title="ซ่อนแถบข้างและการ์ดส่วนเกินเพื่อโฟกัสการอ่าน"
                 >
-                  <i className="ti ti-arrows-maximize" style={{ fontSize: 12 }} />
+                  <i className="ti ti-arrows-maximize" style={{ fontSize: 14 }} />
                   โหมดโฟกัส
                 </button>
               )}
-              {!selectedPage && (
+              {!isInstalled && (
                 <button
+                  type="button"
                   className="btn"
                   onClick={() => {
-                    if (audioState === "playing" && autoplayNext) {
-                      pause()
-                    } else if (audioState === "paused" && autoplayNext) {
-                      resume()
+                    if (isInstallable) {
+                      installApp();
                     } else {
-                      const currentList = selectedPage ? pageVerses : verses
-                      if (currentList.length > 0) {
-                        play(currentList[0].sura, currentList[0].aya, SURA_LIST.find(s => Number(s.number) === Number(currentList[0].sura))?.englishName || "", currentList, true)
-                      }
+                      setShowInstallTip(v => !v);
                     }
                   }}
                   style={{
-                    background: (audioState === "playing" && autoplayNext) ? "rgba(220, 38, 38, 0.06)" : "rgba(45, 190, 160, 0.06)",
-                    border: (audioState === "playing" && autoplayNext) ? "0.5px solid #dc2626" : "0.5px solid var(--teal)",
-                    color: (audioState === "playing" && autoplayNext) ? "#dc2626" : "var(--teal)",
-                    display: "flex",
+                    background: "var(--bg2)",
+                    border: "0.5px solid var(--br)",
+                    color: "var(--t2)",
+                    display: "inline-flex",
                     alignItems: "center",
+                    justifyContent: "center",
                     gap: 6,
-                    fontSize: 11,
-                    padding: "4px 12px",
+                    fontSize: 12,
+                    padding: "9px 12px",
                     borderRadius: 12,
                     cursor: "pointer",
                     fontWeight: 500,
-                    transition: "all 0.2s"
+                    whiteSpace: "nowrap",
                   }}
+                  title="ติดตั้งอัลกุรอานลงหน้าจอมือถือ"
                 >
-                  <i className={(audioState === "playing" && autoplayNext) ? "ti ti-player-pause" : "ti ti-player-play"} style={{ fontSize: 12 }}></i>
-                  {(audioState === "playing" && autoplayNext) ? "หยุดเล่นเสียง" : "ฟังเสียงทั้งซูเราะฮ์"}
+                  <i className="ti ti-download" style={{ fontSize: 14 }} />
+                  ลงมือถือ
                 </button>
               )}
-              </div>
             </div>
           </div>
+
+          {showInstallTip && (
+            <div className="card" style={{ padding: "12px 16px", marginBottom: 14, background: "var(--teal-bg)", border: "0.5px solid rgba(15,110,86,0.28)", fontSize: 12, lineHeight: 1.7 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+                <strong style={{ color: "var(--teal)" }}>วิธีติดตั้งอัลกุรอานไว้บนหน้าจอมือถือ</strong>
+                <button type="button" onClick={() => setShowInstallTip(false)} style={{ background: "none", border: "none", color: "var(--t3)", cursor: "pointer" }} aria-label="ปิด">
+                  <i className="ti ti-x" />
+                </button>
+              </div>
+              <div><strong>iPhone (Safari):</strong> กดปุ่มแชร์ด้านล่าง → เลือก <strong>เพิ่มไปยังหน้าจอโฮม</strong></div>
+              <div><strong>Android (Chrome):</strong> กดเมนูจุด 3 จุดมุมขวาบน → เลือก <strong>ติดตั้งแอป / เพิ่มลงหน้าจอหลัก</strong> (กดค้างไอคอนเพื่อเข้าอัลกุรอาน/แผนภาพได้ทันที)</div>
+            </div>
+          )}
 
           {/* SURAH OBJECTIVE CARD */}
           {getSurahTheme(selectedSura) && (

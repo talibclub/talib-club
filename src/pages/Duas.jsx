@@ -3,15 +3,35 @@ import { useSearchParams } from "react-router-dom"
 import toast from "react-hot-toast"
 import SEOHead, { BASE_URL } from "../components/SEOHead.jsx"
 import { AUTHENTIC_DUAS, DUA_CATEGORIES, ADHKAR_EDITIONS, getMorningAdhkar, getEveningAdhkar } from "../data/duas.js"
+import { usePWA } from "../hooks/usePWA.js"
 import "../styles/duas.css"
 
-const AR_SIZES = { sm: 24, md: 28, lg: 34, xl: 40 }
+const AR_SIZES = {
+  sm: "clamp(20px, 5vw, 24px)",
+  md: "clamp(23px, 5.8vw, 28px)",
+  lg: "clamp(26px, 6.6vw, 33px)",
+  xl: "clamp(30px, 7.5vw, 38px)",
+}
 const AR_SIZE_OPTIONS = [
   { id: "sm", label: "เล็ก" },
   { id: "md", label: "กลาง" },
   { id: "lg", label: "ใหญ่" },
   { id: "xl", label: "ใหญ่มาก" },
 ]
+
+const AR_ORNAMENT_RE = /(۝|۞|ۚ|ۗ|ۖ|ۙ|ۛ)/g
+const AR_ORNAMENT_SET = new Set(["۝", "۞", "ۚ", "ۗ", "ۖ", "ۙ", "ۛ"])
+
+// Highlight Qur'anic verse/waqf ornaments in warm gold/emerald for joyful, effortless Arabic reading
+function renderStyledArabic(text) {
+  if (!text) return null
+  const parts = String(text).split(AR_ORNAMENT_RE)
+  return parts.map((part, idx) =>
+    AR_ORNAMENT_SET.has(part)
+      ? <span key={idx} className="ar-ornament">{part}</span>
+      : part
+  )
+}
 
 function getTodayKey() {
   const d = new Date()
@@ -40,15 +60,23 @@ export default function Duas({ go, theme, setTheme }) {
   const [search, setSearch] = useState("")
 
   // Clean modal sheets
-  const [openSheet, setOpenSheet] = useState(null) // null | "settings" | "index" | "edition"
+  const [openSheet, setOpenSheet] = useState(null) // null | "settings" | "index" | "edition" | "install"
   const [showTranslit, setShowTranslit] = useState(false)
   const [showTranslation, setShowTranslation] = useState(false)
   const [peekMeaningId, setPeekMeaningId] = useState(null)
   const [autoAdvance, setAutoAdvance] = useState(true)
-  const [arSize, setArSize] = useState("lg")
+  const [arSize, setArSize] = useState("md")
+  const [tapPulse, setTapPulse] = useState(false)
+  const { isInstallable, isInstalled, installApp } = usePWA()
 
   const autoAdvanceRef = useRef(null)
   const touchStartRef = useRef(null)
+
+  useEffect(() => {
+    if (!tapPulse) return
+    const t = setTimeout(() => setTapPulse(false), 240)
+    return () => clearTimeout(t)
+  }, [tapPulse])
 
   const todayKey = getTodayKey()
   const storageKey = `talib_adhkar_progress_${todayKey}_${mode}`
@@ -150,6 +178,7 @@ export default function Duas({ go, theme, setTheme }) {
     if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
       navigator.vibrate(14)
     }
+    setTapPulse(true)
     setCounts(prev => {
       const cur = prev[dua.id] || 0
       const next = cur >= dua.count ? 0 : cur + 1
@@ -234,7 +263,7 @@ export default function Duas({ go, theme, setTheme }) {
   }
 
   return (
-    <div className="adhkar-app">
+    <div className={`adhkar-app ${isGuidedAdhkar ? `is-focus-mode theme-${mode}` : ""}`}>
       <SEOHead
         title={mode === "morning" ? "อัซการ์ยามเช้าฉบับสมบูรณ์ | Talib Club" : mode === "evening" ? "อัซการ์ยามเย็นฉบับสมบูรณ์ | Talib Club" : "คลังดุอาอ์และอัซการ์ศอเฮียะฮ์ | Talib Club"}
         description="อัซการ์ยามเช้าและยามเย็นฉบับสมบูรณ์ครบ 24 บทตามหิสนุลมุสลิม ตรวจสอบความศอเฮียะฮ์จาก Al-Maktaba Al-Shamela ในโหมดอ่านโฟกัสเต็มหน้าจอ"
@@ -284,6 +313,23 @@ export default function Duas({ go, theme, setTheme }) {
         </div>
 
         <div className="adhkar-top-right">
+          {!isInstalled && (
+            <button
+              type="button"
+              className={`adhkar-top-btn ${openSheet === "install" ? "active" : ""}`}
+              onClick={() => {
+                if (isInstallable) {
+                  installApp()
+                } else {
+                  setOpenSheet(s => (s === "install" ? null : "install"))
+                }
+              }}
+              title="ติดตั้งแอปลงมือถือ"
+              aria-label="ติดตั้งแอปลงมือถือ"
+            >
+              <i className="ti ti-download" style={{ fontSize: 18 }} />
+            </button>
+          )}
           {isGuidedAdhkar && (
             <button
               type="button"
@@ -367,7 +413,7 @@ export default function Duas({ go, theme, setTheme }) {
                   </div>
                 </div>
               ) : (
-                <>
+                <div className={`adhkar-reading-card ${tapPulse ? "is-pulsing" : ""} ${done ? "is-complete" : ""}`}>
                   <div className="adhkar-focus-meta" onClick={(e) => e.stopPropagation()}>
                     <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                       <div className="adhkar-edition-wrap">
@@ -435,11 +481,19 @@ export default function Duas({ go, theme, setTheme }) {
 
                   <h1 className="adhkar-focus-title">{currentDua.title}</h1>
 
+                  <div className="adhkar-ornament-rule" aria-hidden="true">
+                    <span>{mode === "morning" ? "✦ ❖ ✦" : "✦ ☾ ✦"}</span>
+                  </div>
+
                   <div
                     className="adhkar-arabic-pure"
                     style={{ fontSize: AR_SIZES[arSize] }}
                   >
-                    {arText}
+                    {renderStyledArabic(arText)}
+                  </div>
+
+                  <div className="adhkar-ornament-rule" aria-hidden="true">
+                    <span>❖</span>
                   </div>
 
                   {showTranslit && (
@@ -488,9 +542,9 @@ export default function Duas({ go, theme, setTheme }) {
                   </div>
 
                   <div className="adhkar-tap-hint">
-                    แตะพื้นที่ว่างหรือปุ่มด้านล่างเพื่อนับ · ปัดซ้าย–ขวาเพื่อเปลี่ยนบท
+                    แตะการ์ดหรือปุ่มด้านล่างเพื่อนับ · ปัดซ้าย–ขวาเพื่อเปลี่ยนบท
                   </div>
-                </>
+                </div>
               )}
             </div>
 
@@ -665,6 +719,24 @@ export default function Duas({ go, theme, setTheme }) {
       {/* Transparent Click-Outside Layer (No Dimmed Overlay) */}
       {openSheet && (
         <div className="adhkar-click-away" onClick={() => setOpenSheet(null)} aria-hidden="true" />
+      )}
+
+      {/* ═══════════════════════════════════════════════════════
+          ANCHORED POPOVER: INSTALL TO PHONE (iOS / Android Guide)
+         ═══════════════════════════════════════════════════════ */}
+      {openSheet === "install" && (
+        <div className="adhkar-popover-panel" onClick={(e) => e.stopPropagation()}>
+          <div className="adhkar-sheet-head">
+            <h3>ติดตั้งอัซการ์ลงหน้าจอมือถือ</h3>
+            <button type="button" className="adhkar-top-btn" onClick={() => setOpenSheet(null)} aria-label="ปิด">
+              <i className="ti ti-x" />
+            </button>
+          </div>
+          <div style={{ fontSize: 12.5, color: "var(--t2)", lineHeight: 1.75, display: "flex", flexDirection: "column", gap: 8 }}>
+            <div><strong>iPhone (Safari):</strong> กดปุ่มแชร์ด้านล่าง → เลือก <strong>เพิ่มไปยังหน้าจอโฮม (Add to Home Screen)</strong></div>
+            <div><strong>Android (Chrome):</strong> กดเมนูจุด 3 จุดมุมขวาบน → เลือก <strong>ติดตั้งแอป / เพิ่มลงหน้าจอหลัก</strong> (กดค้างที่ไอคอนเพื่อเข้าอัซการ์เช้า–เย็นได้ใน 1 แตะ)</div>
+          </div>
+        </div>
       )}
 
       {/* ═══════════════════════════════════════════════════════
