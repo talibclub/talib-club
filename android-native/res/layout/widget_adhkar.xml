@@ -5,7 +5,7 @@
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg_alabaster"
     android:orientation="vertical"
-    android:padding="14dp">
+    android:padding="13dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -15,32 +15,48 @@
 
         <TextView
             android:id="@+id/aw_period"
-            android:layout_width="0dp"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="☀️ อัซการ์ยามเช้า"
+            android:background="@drawable/widget_pill_light"
+            android:paddingLeft="10dp"
+            android:paddingTop="3dp"
+            android:paddingRight="10dp"
+            android:paddingBottom="3dp"
+            android:text="อัซการ์ยามเช้า"
             android:textColor="#0F6E56"
-            android:textSize="12sp"
+            android:textSize="10.5sp"
             android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
 
         <TextView
             android:id="@+id/aw_index"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="บทที่ 1/6"
-            android:textColor="#5B6B65"
-            android:textSize="11sp" />
+            android:text="1 / 6"
+            android:textColor="#63746D"
+            android:textSize="10.5sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
+    <!-- Soft Calligraphy Card -->
     <LinearLayout
         android:id="@+id/aw_body"
         android:layout_width="match_parent"
         android:layout_height="0dp"
+        android:layout_marginTop="7dp"
+        android:layout_marginBottom="7dp"
         android:layout_weight="1"
+        android:background="@drawable/widget_inner_light"
         android:gravity="center_vertical"
         android:orientation="vertical"
-        android:paddingTop="4dp"
-        android:paddingBottom="4dp">
+        android:paddingLeft="12dp"
+        android:paddingTop="6dp"
+        android:paddingRight="12dp"
+        android:paddingBottom="6dp">
 
         <TextView
             android:id="@+id/aw_ar"
@@ -50,19 +66,19 @@
             android:gravity="end"
             android:maxLines="2"
             android:text="بِسْمِ اللَّهِ الَّذِي لَا يَضُرُّ مَعَ اسْمِهِ شَيْءٌ"
-            android:textColor="#18211E"
+            android:textColor="#1B2622"
             android:textSize="17sp" />
 
         <TextView
             android:id="@+id/aw_th"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="3dp"
             android:ellipsize="end"
             android:maxLines="1"
             android:text="ด้วยพระนามของอัลลอฮ์..."
-            android:textColor="#5B6B65"
-            android:textSize="11sp" />
+            android:textColor="#63746D"
+            android:textSize="10.5sp" />
     </LinearLayout>
 
     <LinearLayout
@@ -77,26 +93,28 @@
             android:layout_height="wrap_content"
             android:layout_marginEnd="6dp"
             android:background="@drawable/widget_pill_light"
-            android:paddingLeft="10dp"
+            android:paddingLeft="11dp"
             android:paddingTop="5dp"
-            android:paddingRight="10dp"
+            android:paddingRight="11dp"
             android:paddingBottom="5dp"
-            android:text="◀"
+            android:text="‹"
             android:textColor="#0F6E56"
-            android:textSize="12sp" />
+            android:textSize="13sp"
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/aw_next_btn"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/widget_pill_light"
-            android:paddingLeft="10dp"
+            android:paddingLeft="11dp"
             android:paddingTop="5dp"
-            android:paddingRight="10dp"
+            android:paddingRight="11dp"
             android:paddingBottom="5dp"
-            android:text="▶"
+            android:text="›"
             android:textColor="#0F6E56"
-            android:textSize="12sp" />
+            android:textSize="13sp"
+            android:textStyle="bold" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -108,13 +126,13 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/widget_btn_primary"
-            android:paddingLeft="14dp"
+            android:paddingLeft="16dp"
             android:paddingTop="6dp"
-            android:paddingRight="14dp"
+            android:paddingRight="16dp"
             android:paddingBottom="6dp"
             android:text="แตะนับ 0 / 3"
             android:textColor="#FFFFFF"
-            android:textSize="12sp"
+            android:textSize="11.5sp"
             android:textStyle="bold" />
     </LinearLayout>
 </LinearLayout>

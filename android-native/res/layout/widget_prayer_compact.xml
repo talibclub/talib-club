@@ -12,35 +12,41 @@
         android:id="@+id/pc_hijri"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:background="@drawable/widget_pill_light"
         android:ellipsize="end"
         android:maxLines="1"
+        android:paddingLeft="9dp"
+        android:paddingTop="3dp"
+        android:paddingRight="9dp"
+        android:paddingBottom="3dp"
         android:text="13 เราะญับ 1448"
         android:textColor="#0F6E56"
-        android:textSize="11sp"
+        android:textSize="10sp"
         android:textStyle="bold" />
 
     <TextView
         android:id="@+id/pc_name"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:text="อัศริ"
-        android:textColor="#5B6B65"
-        android:textSize="12sp" />
+        android:layout_marginTop="6dp"
+        android:text="ละหมาดอัศริ"
+        android:textColor="#63746D"
+        android:textSize="11.5sp" />
 
     <TextView
         android:id="@+id/pc_time"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="15:39"
-        android:textColor="#18211E"
-        android:textSize="26sp"
+        android:textColor="#1B2622"
+        android:textSize="28sp"
         android:textStyle="bold" />
 
     <TextView
         android:id="@+id/pc_countdown"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
         android:text="อีก 42 นาที"
         android:textColor="#0F6E56"
         android:textSize="11sp"
@@ -50,8 +56,8 @@
         android:id="@+id/pc_qibla"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:text="🧭 287°"
-        android:textColor="#5B6B65"
-        android:textSize="11sp" />
+        android:layout_marginTop="5dp"
+        android:text="กิบลัต 287°"
+        android:textColor="#63746D"
+        android:textSize="10sp" />
 </LinearLayout>

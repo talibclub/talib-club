@@ -35,6 +35,7 @@ public class PrayerWidgetCompactProvider extends AppWidgetProvider {
         RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget_prayer_compact);
         WidgetThemeHelper.Palette p = WidgetThemeHelper.resolve(ctx);
         WidgetThemeHelper.applyRootBackground(views, R.id.pc_root, p);
+        views.setInt(R.id.pc_hijri, "setBackgroundResource", p.pillBgRes);
 
         double lat = WidgetPrefs.getLat(ctx);
         double lng = WidgetPrefs.getLng(ctx);
@@ -45,7 +46,7 @@ public class PrayerWidgetCompactProvider extends AppWidgetProvider {
         views.setTextViewText(R.id.pc_hijri, hijri);
         views.setTextColor(R.id.pc_hijri, p.accent);
 
-        views.setTextViewText(R.id.pc_name, PrayerTimeCalculator.PRAYER_NAMES_TH[dt.nextIndex]);
+        views.setTextViewText(R.id.pc_name, "ละหมาด" + PrayerTimeCalculator.PRAYER_NAMES_TH[dt.nextIndex]);
         views.setTextColor(R.id.pc_name, p.textSecondary);
 
         views.setTextViewText(R.id.pc_time, PrayerTimeCalculator.formatMinutes(dt.minutes[dt.nextIndex]));
@@ -54,7 +55,7 @@ public class PrayerWidgetCompactProvider extends AppWidgetProvider {
         views.setTextViewText(R.id.pc_countdown, PrayerTimeCalculator.formatCountdownTh(dt.minutesUntilNext));
         views.setTextColor(R.id.pc_countdown, p.accent);
 
-        views.setTextViewText(R.id.pc_qibla, "🧭 " + qibla + "°");
+        views.setTextViewText(R.id.pc_qibla, "กิบลัต " + qibla + "°");
         views.setTextColor(R.id.pc_qibla, p.textSecondary);
 
         views.setOnClickPendingIntent(R.id.pc_root, WidgetThemeHelper.openAppIntent(ctx, "/prayer", 7410));

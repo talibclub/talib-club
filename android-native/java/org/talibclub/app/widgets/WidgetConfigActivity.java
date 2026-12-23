@@ -5,11 +5,10 @@ import android.app.Activity;
 import android.appwidget.AppWidgetManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
-import android.widget.Button;
-import android.widget.RadioButton;
-import android.widget.RadioGroup;
+import android.view.View;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -20,17 +19,27 @@ import androidx.core.content.ContextCompat;
 import org.talibclub.app.R;
 
 /**
- * Native Android Widget Customization Activity:
- * Lets users customize widget theme (Alabaster / Emerald / Dark / Glass),
- * toggle Adhan notification sound, adjust Hijri date offset (-1 / 0 / +1),
- * and refresh GPS location.
+ * Modern visual customization screen for Talib Club Android Home Screen Widgets:
+ * Live preview card + 5 aesthetic theme swatch cards + Adhan toggle + Hijri offset + GPS.
  */
 public class WidgetConfigActivity extends Activity {
 
     private static final int REQ_PERMS = 7501;
     private int appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID;
+    private String selectedTheme;
+
     private TextView locStatus;
     private TextView hijriPreview;
+    private View previewBox;
+    private View previewInner;
+    private TextView prevHijri;
+    private TextView prevCity;
+    private TextView prevNext;
+    private TextView prevSub;
+    private TextView prevBadge;
+    private Switch adhanSwitch;
+
+    private View cardAlabaster, cardEmerald, cardSand, cardDark, cardGlass;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -44,24 +53,34 @@ public class WidgetConfigActivity extends Activity {
             appWidgetId = extras.getInt(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID);
         }
 
-        RadioGroup themeGroup = findViewById(R.id.cfg_theme_group);
-        String currentTheme = WidgetPrefs.getTheme(this);
-        if (WidgetPrefs.THEME_EMERALD.equals(currentTheme)) {
-            ((RadioButton) findViewById(R.id.cfg_theme_emerald)).setChecked(true);
-        } else if (WidgetPrefs.THEME_DARK.equals(currentTheme)) {
-            ((RadioButton) findViewById(R.id.cfg_theme_dark)).setChecked(true);
-        } else if (WidgetPrefs.THEME_GLASS.equals(currentTheme)) {
-            ((RadioButton) findViewById(R.id.cfg_theme_glass)).setChecked(true);
-        } else {
-            ((RadioButton) findViewById(R.id.cfg_theme_alabaster)).setChecked(true);
-        }
+        selectedTheme = WidgetPrefs.getTheme(this);
 
-        Switch adhanSwitch = findViewById(R.id.cfg_adhan_switch);
+        previewBox = findViewById(R.id.cfg_preview_box);
+        previewInner = findViewById(R.id.cfg_prev_inner);
+        prevHijri = findViewById(R.id.cfg_prev_hijri);
+        prevCity = findViewById(R.id.cfg_prev_city);
+        prevNext = findViewById(R.id.cfg_prev_next);
+        prevSub = findViewById(R.id.cfg_prev_sub);
+        prevBadge = findViewById(R.id.cfg_prev_badge);
+
+        cardAlabaster = findViewById(R.id.cfg_card_alabaster);
+        cardEmerald = findViewById(R.id.cfg_card_emerald);
+        cardSand = findViewById(R.id.cfg_card_sand);
+        cardDark = findViewById(R.id.cfg_card_dark);
+        cardGlass = findViewById(R.id.cfg_card_glass);
+
+        cardAlabaster.setOnClickListener(v -> selectTheme(WidgetPrefs.THEME_ALABASTER));
+        cardEmerald.setOnClickListener(v -> selectTheme(WidgetPrefs.THEME_EMERALD));
+        cardSand.setOnClickListener(v -> selectTheme(WidgetPrefs.THEME_SAND));
+        cardDark.setOnClickListener(v -> selectTheme(WidgetPrefs.THEME_DARK));
+        cardGlass.setOnClickListener(v -> selectTheme(WidgetPrefs.THEME_GLASS));
+
+        adhanSwitch = findViewById(R.id.cfg_adhan_switch);
         adhanSwitch.setChecked(WidgetPrefs.isAdhanEnabled(this));
+        adhanSwitch.setOnCheckedChangeListener((btn, checked) -> refreshPreviews());
 
         hijriPreview = findViewById(R.id.cfg_hijri_preview);
         locStatus = findViewById(R.id.cfg_loc_status);
-        refreshPreviews();
 
         findViewById(R.id.cfg_hijri_minus).setOnClickListener(v -> {
             WidgetPrefs.setHijriOffset(this, WidgetPrefs.getHijriOffset(this) - 1);
@@ -71,22 +90,14 @@ public class WidgetConfigActivity extends Activity {
             WidgetPrefs.setHijriOffset(this, WidgetPrefs.getHijriOffset(this) + 1);
             refreshPreviews();
         });
-
         findViewById(R.id.cfg_gps_btn).setOnClickListener(v -> requestLocationAndRefresh());
 
-        Button saveBtn = findViewById(R.id.cfg_save_btn);
-        saveBtn.setOnClickListener(v -> {
-            int checked = themeGroup.getCheckedRadioButtonId();
-            if (checked == R.id.cfg_theme_emerald) WidgetPrefs.setTheme(this, WidgetPrefs.THEME_EMERALD);
-            else if (checked == R.id.cfg_theme_dark) WidgetPrefs.setTheme(this, WidgetPrefs.THEME_DARK);
-            else if (checked == R.id.cfg_theme_glass) WidgetPrefs.setTheme(this, WidgetPrefs.THEME_GLASS);
-            else WidgetPrefs.setTheme(this, WidgetPrefs.THEME_ALABASTER);
-
+        findViewById(R.id.cfg_save_btn).setOnClickListener(v -> {
+            WidgetPrefs.setTheme(this, selectedTheme);
             WidgetPrefs.setAdhanEnabled(this, adhanSwitch.isChecked());
             WidgetPrefs.refreshFromLastKnownLocation(this);
             AdhanScheduler.scheduleNextPrayer(this);
 
-            // Refresh all 4 widget types immediately
             PrayerWidgetWideProvider.updateAll(this);
             PrayerWidgetCompactProvider.updateAll(this);
             AdhkarWidgetProvider.updateAll(this);
@@ -97,17 +108,54 @@ public class WidgetConfigActivity extends Activity {
                 result.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId);
                 setResult(RESULT_OK, result);
             }
-            Toast.makeText(this, "บันทึกการตั้งค่าวิดเจ็ต Talib Club แล้ว", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "บันทึกสไตล์วิดเจ็ต Talib Club แล้ว", Toast.LENGTH_SHORT).show();
             finish();
         });
+
+        selectTheme(selectedTheme);
+    }
+
+    private void selectTheme(String theme) {
+        selectedTheme = theme;
+        cardAlabaster.setBackgroundResource(WidgetPrefs.THEME_ALABASTER.equals(theme) ? R.drawable.cfg_swatch_selected : R.drawable.cfg_card);
+        cardEmerald.setBackgroundResource(WidgetPrefs.THEME_EMERALD.equals(theme) ? R.drawable.cfg_swatch_selected : R.drawable.cfg_card);
+        cardSand.setBackgroundResource(WidgetPrefs.THEME_SAND.equals(theme) ? R.drawable.cfg_swatch_selected : R.drawable.cfg_card);
+        cardDark.setBackgroundResource(WidgetPrefs.THEME_DARK.equals(theme) ? R.drawable.cfg_swatch_selected : R.drawable.cfg_card);
+        cardGlass.setBackgroundResource(WidgetPrefs.THEME_GLASS.equals(theme) ? R.drawable.cfg_swatch_selected : R.drawable.cfg_card);
+        refreshPreviews();
     }
 
     private void refreshPreviews() {
+        WidgetThemeHelper.Palette p = WidgetThemeHelper.resolveForTheme(selectedTheme);
+        previewBox.setBackgroundResource(p.bgRes);
+        previewInner.setBackgroundResource(p.innerCardRes);
+
         int offset = WidgetPrefs.getHijriOffset(this);
+        String hijri = PrayerTimeCalculator.formatHijriDateTh(offset);
         String offsetLabel = offset == 0 ? "ปกติ" : (offset > 0 ? "+" + offset + " วัน" : offset + " วัน");
-        hijriPreview.setText(PrayerTimeCalculator.formatHijriDateTh(offset) + " (" + offsetLabel + ")");
-        locStatus.setText("📍 " + WidgetPrefs.getCity(this) + " · กิบลัต " +
-            PrayerTimeCalculator.calculateQiblaBearing(WidgetPrefs.getLat(this), WidgetPrefs.getLng(this)) + "°");
+        hijriPreview.setText(hijri + " (" + offsetLabel + ")");
+
+        double lat = WidgetPrefs.getLat(this);
+        double lng = WidgetPrefs.getLng(this);
+        String city = WidgetPrefs.getCity(this);
+        int qibla = PrayerTimeCalculator.calculateQiblaBearing(lat, lng);
+        PrayerTimeCalculator.DayTimes dt = PrayerTimeCalculator.calculateForToday(lat, lng);
+
+        locStatus.setText(city + " · กิบลัต " + qibla + "°");
+
+        prevHijri.setText(hijri);
+        prevHijri.setTextColor(p.accent);
+        prevCity.setText(city);
+        prevCity.setTextColor(p.textSecondary);
+        prevNext.setText(PrayerTimeCalculator.PRAYER_NAMES_TH[dt.nextIndex] + " · " + PrayerTimeCalculator.formatMinutes(dt.minutes[dt.nextIndex]));
+        prevNext.setTextColor(p.textPrimary);
+        prevSub.setText(PrayerTimeCalculator.formatCountdownTh(dt.minutesUntilNext) + " · กิบลัต " + qibla + "°");
+        prevSub.setTextColor(p.accent);
+
+        boolean soundOn = adhanSwitch.isChecked();
+        prevBadge.setText(soundOn ? "เสียง: เปิด" : "เสียง: ปิด");
+        prevBadge.setBackgroundResource(soundOn ? R.drawable.widget_btn_primary : p.pillBgRes);
+        prevBadge.setTextColor(soundOn ? Color.WHITE : p.textSecondary);
     }
 
     private void requestLocationAndRefresh() {

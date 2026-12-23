@@ -58,6 +58,10 @@ public class PrayerWidgetWideProvider extends AppWidgetProvider {
         RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget_prayer_wide);
         WidgetThemeHelper.Palette p = WidgetThemeHelper.resolve(ctx);
         WidgetThemeHelper.applyRootBackground(views, R.id.pw_root, p);
+        views.setInt(R.id.pw_hero_card, "setBackgroundResource", p.innerCardRes);
+        views.setInt(R.id.pw_qibla, "setBackgroundResource", p.pillBgRes);
+        views.setInt(R.id.pw_theme_btn, "setBackgroundResource", p.pillBgRes);
+        views.setTextColor(R.id.pw_theme_btn, p.accent);
 
         double lat = WidgetPrefs.getLat(ctx);
         double lng = WidgetPrefs.getLng(ctx);
@@ -69,7 +73,7 @@ public class PrayerWidgetWideProvider extends AppWidgetProvider {
         views.setTextViewText(R.id.pw_hijri, hijri);
         views.setTextColor(R.id.pw_hijri, p.accent);
 
-        views.setTextViewText(R.id.pw_city, "📍 " + city);
+        views.setTextViewText(R.id.pw_city, city);
         views.setTextColor(R.id.pw_city, p.textSecondary);
 
         String nextName = PrayerTimeCalculator.PRAYER_NAMES_TH[dt.nextIndex];
@@ -80,21 +84,24 @@ public class PrayerWidgetWideProvider extends AppWidgetProvider {
         views.setTextViewText(R.id.pw_countdown, PrayerTimeCalculator.formatCountdownTh(dt.minutesUntilNext));
         views.setTextColor(R.id.pw_countdown, p.accent);
 
-        views.setTextViewText(R.id.pw_qibla, "🧭 กิบลัต " + qibla + "°");
+        views.setTextViewText(R.id.pw_qibla, "กิบลัต " + qibla + "°");
         views.setTextColor(R.id.pw_qibla, p.textPrimary);
 
         boolean adhanOn = WidgetPrefs.isAdhanEnabled(ctx);
-        views.setTextViewText(R.id.pw_adhan_btn, adhanOn ? "🔊 อะซาน" : "🔕 เงียบ");
-        views.setTextColor(R.id.pw_adhan_btn, adhanOn ? p.accent : p.textSecondary);
+        views.setTextViewText(R.id.pw_adhan_btn, adhanOn ? "เสียง: เปิด" : "เสียง: ปิด");
+        views.setInt(R.id.pw_adhan_btn, "setBackgroundResource", adhanOn ? R.drawable.widget_btn_primary : p.pillBgRes);
+        views.setTextColor(R.id.pw_adhan_btn, adhanOn ? android.graphics.Color.WHITE : p.textSecondary);
 
+        int[] slotIds = { R.id.pw_slot0, R.id.pw_slot1, R.id.pw_slot2, R.id.pw_slot3, R.id.pw_slot4 };
         int[] timeIds = { R.id.pw_t0, R.id.pw_t1, R.id.pw_t2, R.id.pw_t3, R.id.pw_t4 };
         int[] labelIds = { R.id.pw_l0, R.id.pw_l1, R.id.pw_l2, R.id.pw_l3, R.id.pw_l4 };
         for (int i = 0; i < 5; i++) {
             boolean isNext = (i == dt.nextIndex);
+            views.setInt(slotIds[i], "setBackgroundResource", isNext ? R.drawable.widget_active_pill : p.innerCardRes);
             views.setTextViewText(labelIds[i], PrayerTimeCalculator.PRAYER_NAMES_TH[i]);
             views.setTextViewText(timeIds[i], PrayerTimeCalculator.formatMinutes(dt.minutes[i]));
-            views.setTextColor(labelIds[i], isNext ? p.accent : p.textSecondary);
-            views.setTextColor(timeIds[i], isNext ? p.accent : p.textPrimary);
+            views.setTextColor(labelIds[i], isNext ? android.graphics.Color.parseColor("#E6FFFFFF") : p.textSecondary);
+            views.setTextColor(timeIds[i], isNext ? android.graphics.Color.WHITE : p.textPrimary);
         }
 
         // Click handlers

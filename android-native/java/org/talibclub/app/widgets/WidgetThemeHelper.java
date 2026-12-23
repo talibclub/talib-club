@@ -11,64 +11,94 @@ import android.widget.RemoteViews;
 import org.talibclub.app.R;
 
 /**
- * Shared theme palette helper for all 4 Talib Club Android Home Screen Widgets.
+ * Shared aesthetic theme palette helper for all 4 Talib Club Android Home Screen Widgets.
  */
 public final class WidgetThemeHelper {
 
     public static final class Palette {
         public final int bgRes;
+        public final int innerCardRes;
         public final int textPrimary;
         public final int textSecondary;
         public final int accent;
         public final int pillBgRes;
+        public final boolean isDark;
 
-        public Palette(int bgRes, int textPrimary, int textSecondary, int accent, int pillBgRes) {
+        public Palette(int bgRes, int innerCardRes, int textPrimary, int textSecondary, int accent, int pillBgRes, boolean isDark) {
             this.bgRes = bgRes;
+            this.innerCardRes = innerCardRes;
             this.textPrimary = textPrimary;
             this.textSecondary = textSecondary;
             this.accent = accent;
             this.pillBgRes = pillBgRes;
+            this.isDark = isDark;
         }
     }
 
     private WidgetThemeHelper() {}
 
     public static Palette resolve(Context ctx) {
-        String theme = WidgetPrefs.getTheme(ctx);
+        return resolveForTheme(WidgetPrefs.getTheme(ctx));
+    }
+
+    public static Palette resolveForTheme(String theme) {
         if (WidgetPrefs.THEME_EMERALD.equals(theme)) {
+            // Soft Mint Botanical
             return new Palette(
                 R.drawable.widget_bg_emerald,
-                Color.parseColor("#FFFFFF"),
-                Color.parseColor("#D1FAE5"),
-                Color.parseColor("#FDE68A"),
-                R.drawable.widget_pill_dark
+                R.drawable.widget_inner_light,
+                Color.parseColor("#11332A"),
+                Color.parseColor("#3D6B5E"),
+                Color.parseColor("#0B6B53"),
+                R.drawable.widget_pill_light,
+                false
+            );
+        }
+        if (WidgetPrefs.THEME_SAND.equals(theme)) {
+            // Warm Peach & Sand
+            return new Palette(
+                R.drawable.widget_bg_sand,
+                R.drawable.widget_inner_light,
+                Color.parseColor("#382317"),
+                Color.parseColor("#7D5A47"),
+                Color.parseColor("#B85D2F"),
+                R.drawable.widget_pill_light,
+                false
             );
         }
         if (WidgetPrefs.THEME_DARK.equals(theme)) {
+            // Midnight Emerald
             return new Palette(
                 R.drawable.widget_bg_dark,
-                Color.parseColor("#F8FAFC"),
-                Color.parseColor("#94A3B8"),
-                Color.parseColor("#2DD4BF"),
-                R.drawable.widget_pill_dark
+                R.drawable.widget_inner_dark,
+                Color.parseColor("#F4FAF8"),
+                Color.parseColor("#9BC0B5"),
+                Color.parseColor("#F5D07B"),
+                R.drawable.widget_pill_dark,
+                true
             );
         }
         if (WidgetPrefs.THEME_GLASS.equals(theme)) {
+            // Translucent Glass
             return new Palette(
                 R.drawable.widget_bg_glass,
+                R.drawable.widget_inner_dark,
                 Color.parseColor("#FFFFFF"),
-                Color.parseColor("#E2E8F0"),
-                Color.parseColor("#5EEAD4"),
-                R.drawable.widget_pill_dark
+                Color.parseColor("#D8EBE5"),
+                Color.parseColor("#7CF0D2"),
+                R.drawable.widget_pill_dark,
+                true
             );
         }
-        // Default: Alabaster Academic Sanctuary
+        // Default: Warm Cream Alabaster
         return new Palette(
             R.drawable.widget_bg_alabaster,
-            Color.parseColor("#18211E"),
-            Color.parseColor("#5B6B65"),
+            R.drawable.widget_inner_light,
+            Color.parseColor("#1B2622"),
+            Color.parseColor("#63746D"),
             Color.parseColor("#0F6E56"),
-            R.drawable.widget_pill_light
+            R.drawable.widget_pill_light,
+            false
         );
     }
 

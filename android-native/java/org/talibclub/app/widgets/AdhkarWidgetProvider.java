@@ -105,9 +105,15 @@ public class AdhkarWidgetProvider extends AppWidgetProvider {
         RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget_adhkar);
         WidgetThemeHelper.Palette p = WidgetThemeHelper.resolve(ctx);
         WidgetThemeHelper.applyRootBackground(views, R.id.aw_root, p);
+        views.setInt(R.id.aw_body, "setBackgroundResource", p.innerCardRes);
+        views.setInt(R.id.aw_period, "setBackgroundResource", p.pillBgRes);
+        views.setInt(R.id.aw_prev_btn, "setBackgroundResource", p.pillBgRes);
+        views.setInt(R.id.aw_next_btn, "setBackgroundResource", p.pillBgRes);
+        views.setTextColor(R.id.aw_prev_btn, p.accent);
+        views.setTextColor(R.id.aw_next_btn, p.accent);
 
         int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-        String period = (hour >= 4 && hour < 15) ? "☀️ อัซการ์ยามเช้า" : "🌙 อัซการ์ยามเย็น";
+        String period = (hour >= 4 && hour < 15) ? "อัซการ์ยามเช้า" : "อัซการ์ยามเย็น";
 
         int total = ADHKAR_ITEMS.length;
         int idx = Math.floorMod(WidgetPrefs.getAdhkarIndex(ctx), total);

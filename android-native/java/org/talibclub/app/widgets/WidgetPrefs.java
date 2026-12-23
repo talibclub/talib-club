@@ -28,6 +28,7 @@ public final class WidgetPrefs {
     public static final String THEME_ALABASTER = "alabaster";
     public static final String THEME_EMERALD = "emerald";
     public static final String THEME_DARK = "dark";
+    public static final String THEME_SAND = "sand";
     public static final String THEME_GLASS = "glass";
 
     // Default fallback: Bangkok

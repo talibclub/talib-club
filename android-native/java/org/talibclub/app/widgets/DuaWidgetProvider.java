@@ -80,6 +80,8 @@ public class DuaWidgetProvider extends AppWidgetProvider {
         RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget_dua);
         WidgetThemeHelper.Palette p = WidgetThemeHelper.resolve(ctx);
         WidgetThemeHelper.applyRootBackground(views, R.id.dw_root, p);
+        views.setInt(R.id.dw_body, "setBackgroundResource", p.innerCardRes);
+        views.setInt(R.id.dw_cat, "setBackgroundResource", p.pillBgRes);
 
         int total = DUA_ITEMS.length;
         int idx = Math.floorMod(WidgetPrefs.getDuaIndex(ctx), total);
