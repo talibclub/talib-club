@@ -29,7 +29,7 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
     // Bumped channel ID so Android picks up the real Adhan channel cleanly (never plays default alarm sound)
     private static final String CHANNEL_ADHAN_V2 = "talib_prayer_adhan_v2";
     private static final String CHANNEL_ADHAN_SILENT = "talib_prayer_adhan_silent_v2";
-    private static final String CHANNEL_PRE_REMINDER = "talib_prayer_pre_reminder_v1";
+    private static final String CHANNEL_PRE_REMINDER = "talib_prayer_pre_reminder_v2";
     private static final int NOTIF_ID = 7300;
     private static final int PRE_NOTIF_ID = 7301;
 
@@ -178,20 +178,17 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
         NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
 
+        boolean soundOn = WidgetPrefs.isAdhanEnabled(ctx);
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            // Keep channel sound silent so the phone's default chime never overlaps the real Adhan MP3
             NotificationChannel ch = new NotificationChannel(
                 CHANNEL_PRE_REMINDER,
-                "แจ้งเตือนก่อนเวลาละหมาด",
+                "แจ้งเตือนล่วงหน้าก่อนละหมาด (เสียงอะซาน)",
                 NotificationManager.IMPORTANCE_HIGH
             );
-            ch.setSound(
-                RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
-                new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build()
-            );
-            ch.enableVibration(true);
+            ch.setSound(null, null);
+            ch.enableVibration(soundOn);
             nm.createNotificationChannel(ch);
         }
 
@@ -204,6 +201,10 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
         openIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent contentIntent = PendingIntent.getActivity(ctx, 7205, openIntent, piFlags);
 
+        Intent stopIntent = new Intent(ctx, AdhanAlarmReceiver.class);
+        stopIntent.setAction(ACTION_STOP_ADHAN);
+        PendingIntent stopPi = PendingIntent.getBroadcast(ctx, 7206, stopIntent, piFlags);
+
         String title = "อีก " + preMins + " นาที จะเข้าเวลาละหมาด" + prayerName + (timeStr.isEmpty() ? "" : " (" + timeStr + ")");
         String body = WidgetPrefs.getCity(ctx) + " · เตรียมตัวอาบน้ำละหมาดกันครับ";
 
@@ -212,9 +213,18 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
             .setContentTitle(title)
             .setContentText(body)
             .setAutoCancel(true)
+            .setDeleteIntent(stopPi)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(contentIntent);
 
+        if (soundOn) {
+            builder.addAction(0, "หยุดเสียงอะซาน", stopPi);
+        }
+
         nm.notify(PRE_NOTIF_ID, builder.build());
+
+        if (soundOn) {
+            playAdhanAudio(ctx);
+        }
     }
 }
