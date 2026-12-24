@@ -13,6 +13,7 @@ import com.getcapacitor.BridgeActivity;
 import org.talibclub.app.auth.NativeGoogleAuthPlugin;
 import org.talibclub.app.widgets.AdhanScheduler;
 import org.talibclub.app.widgets.AdhkarWidgetProvider;
+import org.talibclub.app.widgets.AppInfoPlugin;
 import org.talibclub.app.widgets.DuaWidgetProvider;
 import org.talibclub.app.widgets.HabitCounterWidgetProvider;
 import org.talibclub.app.widgets.LatestFeedWidgetProvider;
@@ -35,6 +36,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(NativeGoogleAuthPlugin.class);
         registerPlugin(WidgetSyncPlugin.class);
+        registerPlugin(AppInfoPlugin.class);
         super.onCreate(savedInstanceState);
 
         requestEssentialPermissions();

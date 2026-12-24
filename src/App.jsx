@@ -8,6 +8,7 @@ import MobileBottomNav from "./components/MobileBottomNav.jsx"
 import GlobalSearchModal from "./components/GlobalSearchModal.jsx"
 import FeedbackModal from "./components/FeedbackModal.jsx"
 import AppInstallSheet from "./components/AppInstallSheet.jsx"
+import ApkUpdateBanner from "./components/ApkUpdateBanner.jsx"
 import "./styles/install-sheet.css"
 import { useAudio } from "./context/AudioContext.jsx"
 import { getPagePath } from "./utils/url.js"
@@ -514,6 +515,7 @@ export default function App() {
         </div>
       )}
       <PWAInstallBanner />
+      <ApkUpdateBanner />
       <AppInstallSheet />
     </div>
   )

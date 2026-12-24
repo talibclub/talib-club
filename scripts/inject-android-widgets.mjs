@@ -244,7 +244,7 @@ if (!manifest.includes(COMPONENTS_MARKER)) {
 fs.writeFileSync(MANIFEST_PATH, manifest, "utf8")
 console.log("✓ Injected 4 Talib Club Android Native Widgets + AdhanAlarmReceiver into AndroidManifest.xml")
 
-// Add Google Play Services Auth dependency for NativeGoogleAuthPlugin
+// Add Google Play Services Auth dependency & stamp semantic versionName/versionCode
 const APP_GRADLE = path.join(ROOT, "android", "app", "build.gradle")
 if (fs.existsSync(APP_GRADLE)) {
   let gradle = fs.readFileSync(APP_GRADLE, "utf8")
@@ -254,7 +254,17 @@ if (fs.existsSync(APP_GRADLE)) {
       /dependencies\s*\{/,
       `dependencies {\n    ${playAuthDep}`
     )
-    fs.writeFileSync(APP_GRADLE, gradle, "utf8")
     console.log("✓ Added play-services-auth:21.2.0 to android/app/build.gradle")
   }
+
+  const rawVer = String(process.env.APP_VERSION_NAME || "").replace(/^v/i, "").trim()
+  if (/^\d+\.\d+(\.\d+)?$/.test(rawVer)) {
+    const parts = rawVer.split(".").map((n) => parseInt(n, 10) || 0)
+    const versionCode = (parts[0] || 1) * 10000 + (parts[1] || 0) * 100 + (parts[2] || 0)
+    gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${versionCode}`)
+    gradle = gradle.replace(/versionName\s+"[^"]*"/, `versionName "${rawVer}"`)
+    console.log(`✓ Stamped Android versionName=${rawVer} versionCode=${versionCode}`)
+  }
+
+  fs.writeFileSync(APP_GRADLE, gradle, "utf8")
 }

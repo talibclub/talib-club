@@ -59,6 +59,8 @@ jobs:
           npx cap sync android
 
       - name: Inject Talib Club Native Android Widgets & Adhan Scheduler
+        env:
+          APP_VERSION_NAME: ${{ github.ref_type == 'tag' && github.ref_name || github.event.inputs.release_tag }}
         run: |
           node ./scripts/inject-android-widgets.mjs
 

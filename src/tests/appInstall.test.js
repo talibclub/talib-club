@@ -5,6 +5,7 @@ import {
   detectDevicePlatform,
   shouldShowInstallOption,
 } from "../utils/appInstall.js"
+import { isNewerVersion } from "../components/ApkUpdateBanner.jsx"
 
 describe("appInstall platform detection & install options", () => {
   it("detects Android devices accurately", () => {
@@ -70,5 +71,12 @@ describe("appInstall platform detection & install options", () => {
   it("exposes direct same-origin download URL for Android APK", () => {
     expect(ANDROID_APK_URL).toBe("/api/download-apk")
     expect(ANDROID_RELEASES_URL).toContain("github.com/talibclub/talib-club/releases")
+  })
+
+  it("compares Android APK semver strings accurately", () => {
+    expect(isNewerVersion("1.4.1", "1.4.0")).toBe(true)
+    expect(isNewerVersion("v1.5.0", "1.4.9")).toBe(true)
+    expect(isNewerVersion("1.4.1", "1.4.1")).toBe(false)
+    expect(isNewerVersion("1.3.0", "1.4.1")).toBe(false)
   })
 })
