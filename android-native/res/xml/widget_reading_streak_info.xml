@@ -2,6 +2,7 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:configure="org.talibclub.app.widgets.WidgetConfigActivity"
     android:initialLayout="@layout/widget_reading_streak"
+    android:previewLayout="@layout/widget_reading_streak"
     android:minWidth="110dp"
     android:minHeight="110dp"
     android:resizeMode="horizontal|vertical"

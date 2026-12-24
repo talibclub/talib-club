@@ -2,6 +2,7 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:configure="org.talibclub.app.widgets.WidgetConfigActivity"
     android:initialLayout="@layout/widget_quick_dock"
+    android:previewLayout="@layout/widget_quick_dock"
     android:minWidth="250dp"
     android:minHeight="48dp"
     android:resizeMode="horizontal"

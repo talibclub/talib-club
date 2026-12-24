@@ -2,6 +2,7 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:configure="org.talibclub.app.widgets.WidgetConfigActivity"
     android:initialLayout="@layout/widget_prayer_compact"
+    android:previewLayout="@layout/widget_prayer_compact"
     android:minWidth="110dp"
     android:minHeight="110dp"
     android:resizeMode="horizontal|vertical"
