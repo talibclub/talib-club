@@ -161,6 +161,43 @@ if (!manifest.includes(COMPONENTS_MARKER)) {
         </receiver>
 
         <receiver
+            android:name=".widgets.QuickDockWidgetProvider"
+            android:exported="true"
+            android:label="Talib · ทางลัดคลังความรู้ (4×1)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_quick_dock_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.LatestFeedWidgetProvider"
+            android:exported="true"
+            android:label="Talib · บทความ &amp; วารสารล่าสุด (4×2)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="org.talibclub.app.FEED_REFRESH" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_latest_feed_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.ReadingStreakWidgetProvider"
+            android:exported="true"
+            android:label="Talib · สตรีคการอ่าน &amp; อ่านต่อ (2×2)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_reading_streak_info" />
+        </receiver>
+
+        <receiver
             android:name=".widgets.AdhanAlarmReceiver"
             android:exported="true">
             <intent-filter>

@@ -116,6 +116,9 @@ public class WidgetConfigActivity extends Activity {
             PrayerWidgetCompactProvider.updateAll(this);
             AdhkarWidgetProvider.updateAll(this);
             DuaWidgetProvider.updateAll(this);
+            QuickDockWidgetProvider.updateAll(this);
+            LatestFeedWidgetProvider.updateAll(this);
+            ReadingStreakWidgetProvider.updateAll(this);
 
             if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
                 Intent result = new Intent();

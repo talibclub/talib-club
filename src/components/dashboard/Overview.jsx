@@ -124,6 +124,18 @@ export default function Overview({ authState, go, setView, onOpenQuran, onOpenSa
   const bookmarkCount = savedVerses.length
   const activeBooksCount = resolvedShelf.filter(item => item.status !== "finished").length
   const userSavedVersesCount = bookmarkCount
+
+  // Sync live reading streak & current book to Android Native Reading Streak Widget when inside APK
+  useEffect(() => {
+    const syncPlugin = typeof window !== "undefined" ? window.Capacitor?.Plugins?.WidgetSync : null
+    if (!syncPlugin) return
+    const activeBook = resolvedShelf.find((item) => item.status !== "finished") || resolvedShelf[0]
+    syncPlugin.syncReadingStats({
+      streakCount,
+      bookTitle: activeBook?.title || activeBook?.book?.title || "",
+      pageNum: Number(activeBook?.currentPage || activeBook?.lastPage || 0),
+    }).catch(() => {})
+  }, [streakCount, resolvedShelf])
   const [sharedCount, setSharedCount] = useState(() => Number(localStorage.getItem("talib_shared_articles_count") || 0))
 
   useEffect(() => {

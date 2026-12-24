@@ -164,4 +164,34 @@ public final class WidgetPrefs {
     public static void setDuaIndex(Context ctx, int idx) {
         prefs(ctx).edit().putInt("dua_index", idx).apply();
     }
+
+    // --- Reading Streak Widget sync ---
+    public static void setReadingStats(Context ctx, int streakCount, String bookTitle, int pageNum) {
+        prefs(ctx).edit()
+            .putInt("reading_streak", Math.max(0, streakCount))
+            .putString("reading_book_title", bookTitle != null ? bookTitle : "")
+            .putInt("reading_book_page", Math.max(0, pageNum))
+            .apply();
+    }
+
+    public static int getReadingStreak(Context ctx) {
+        return prefs(ctx).getInt("reading_streak", 0);
+    }
+
+    public static String getReadingBookTitle(Context ctx) {
+        return prefs(ctx).getString("reading_book_title", "");
+    }
+
+    public static int getReadingBookPage(Context ctx) {
+        return prefs(ctx).getInt("reading_book_page", 0);
+    }
+
+    // --- Live Feed Widget cache ---
+    public static void setFeedCache(Context ctx, String json) {
+        prefs(ctx).edit().putString("feed_cache_json", json != null ? json : "").apply();
+    }
+
+    public static String getFeedCache(Context ctx) {
+        return prefs(ctx).getString("feed_cache_json", "");
+    }
 }

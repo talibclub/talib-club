@@ -14,9 +14,13 @@ import org.talibclub.app.auth.NativeGoogleAuthPlugin;
 import org.talibclub.app.widgets.AdhanScheduler;
 import org.talibclub.app.widgets.AdhkarWidgetProvider;
 import org.talibclub.app.widgets.DuaWidgetProvider;
+import org.talibclub.app.widgets.LatestFeedWidgetProvider;
 import org.talibclub.app.widgets.PrayerWidgetCompactProvider;
 import org.talibclub.app.widgets.PrayerWidgetWideProvider;
+import org.talibclub.app.widgets.QuickDockWidgetProvider;
+import org.talibclub.app.widgets.ReadingStreakWidgetProvider;
 import org.talibclub.app.widgets.WidgetPrefs;
+import org.talibclub.app.widgets.WidgetSyncPlugin;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,6 +32,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(NativeGoogleAuthPlugin.class);
+        registerPlugin(WidgetSyncPlugin.class);
         super.onCreate(savedInstanceState);
 
         requestEssentialPermissions();
@@ -66,5 +71,8 @@ public class MainActivity extends BridgeActivity {
         PrayerWidgetCompactProvider.updateAll(this);
         AdhkarWidgetProvider.updateAll(this);
         DuaWidgetProvider.updateAll(this);
+        QuickDockWidgetProvider.updateAll(this);
+        LatestFeedWidgetProvider.updateAll(this);
+        ReadingStreakWidgetProvider.updateAll(this);
     }
 }
