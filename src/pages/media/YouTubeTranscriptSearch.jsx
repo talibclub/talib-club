@@ -8,7 +8,6 @@ import {
   fetchVideoMatches,
   fetchVideoTranscript,
   formatSeconds,
-  getMatchBadgeInfo,
   getYouTubeWatchUrl,
   searchTranscripts,
   splitHighlightParts,
@@ -21,42 +20,33 @@ import "./YouTubeTranscriptSearch.css"
 const SEARCH_MODES = [
   {
     id: "exact",
-    label: "ตรงคำ",
-    shortLabel: "ตรงคำ",
-    icon: "ti-target",
-    desc: "ค้นหาคำตรงตัวและคำพ้องไทย-อาหรับ แม่นยำและเร็วที่สุด",
-    placeholder: "พิมพ์คำที่ต้องการค้นหา เช่น ซุนนะฮ์, การอาบน้ำละหมาด, السنة...",
+    label: "จำคำพูดได้",
+    icon: "ti-quote",
+    placeholder: "พิมพ์คำที่ได้ยินในคลิป เช่น ซุนนะฮ์, อาบน้ำละหมาด, السنة...",
+    examples: ["ซุนนะฮ์", "ดุอาอ์", "การอาบน้ำละหมาด", "วันกิยามะฮ์", "อะกีดะฮ์"],
   },
   {
     id: "smart",
-    label: "อัจฉริยะ",
-    shortLabel: "อัจฉริยะ",
+    label: "จำหัวข้อได้",
     icon: "ti-sparkles",
-    desc: "ค้นหาทั้งคำตรงตัวและบริบทความหมายที่ใกล้เคียง (Semantic)",
-    placeholder: "พิมพ์คำหรือหัวข้อ เช่น มารยาทในการแสวงหาความรู้, วิธีขอดุอาอ์ให้ถูกตอบรับ...",
+    placeholder: "พิมพ์หัวข้อหรือเรื่องที่พูด เช่น มารยาทการแสวงหาความรู้, วิธีขอดุอาอ์...",
+    examples: ["มารยาทการแสวงหาความรู้", "วิธีขอดุอาอ์ให้ถูกตอบรับ", "การเลี้ยงลูกตามแนวทางอิสลาม", "ความอดทนต่อบททดสอบ"],
   },
   {
     id: "ai",
-    label: "AI จำเลือนราง",
-    shortLabel: "AI จำเลือนราง",
+    label: "จำได้คร่าวๆ (AI)",
     icon: "ti-brain",
-    desc: "จำได้คร่าวๆ หรือจำแค่ชื่อผู้บรรยายกับเนื้อหาบางส่วน ให้ AI ช่วยแกะรอยหาคลิป",
-    placeholder: "พิมพ์สิ่งที่จำได้ เช่น คลิปที่อาจารย์พูดเรื่องคนที่เป็นหนี้แล้วเสียชีวิต...",
+    placeholder: "เล่าสิ่งที่จำได้ เช่น คลิปที่อาจารย์พูดเรื่องคนเป็นหนี้แล้วเสียชีวิต...",
+    examples: [
+      "คลิปที่อาจารย์พูดเรื่องคนเป็นหนี้แล้วเสียชีวิต",
+      "อาจารย์พูดเรื่องการเลือกคู่ครอง",
+      "เรื่องคนทำความดีแต่ไม่มีความบริสุทธิ์ใจ",
+    ],
   },
 ]
 
-const QUICK_TOPICS = [
-  "ซุนนะฮ์",
-  "ดุอาอ์",
-  "การอาบน้ำละหมาด",
-  "ความศรัทธา",
-  "วันกิยามะฮ์",
-  "อะกีดะฮ์",
-  "การแสวงหาความรู้",
-]
-
 const HISTORY_KEY = "talib_yt_search_history_v1"
-const MAX_HISTORY = 8
+const MAX_HISTORY = 6
 
 function readHistory() {
   try {
@@ -104,7 +94,7 @@ export default function YouTubeTranscriptSearch({ authState, initialQuery = "", 
   const [channelVideosLoading, setChannelVideosLoading] = useState(false)
   const [channelVideosError, setChannelVideosError] = useState(null)
   const [videoFilterQuery, setVideoFilterQuery] = useState("")
-  const [selectedVideoIds, setSelectedVideoIds] = useState([]) // empty = search all videos
+  const [selectedVideoIds, setSelectedVideoIds] = useState([])
 
   // Embedded Player Modal
   const [playerState, setPlayerState] = useState(null)
@@ -130,7 +120,6 @@ export default function YouTubeTranscriptSearch({ authState, initialQuery = "", 
     [mode]
   )
 
-  // Check proxy health & load stats on mount
   useEffect(() => {
     const controller = new AbortController()
     checkYtSearchHealth(controller.signal)
@@ -143,13 +132,10 @@ export default function YouTubeTranscriptSearch({ authState, initialQuery = "", 
             .catch(() => {})
         }
       })
-      .catch(() => {
-        // Non-fatal; user will see error if they actually search
-      })
+      .catch(() => {})
     return () => controller.abort()
   }, [])
 
-  // Load channel video list lazily only when user opens the video filter panel
   useEffect(() => {
     if (!filterOpen || channelVideos.length > 0 || channelVideosLoading || !apiConfigured) return
     const controller = new AbortController()
@@ -208,6 +194,7 @@ export default function YouTubeTranscriptSearch({ authState, initialQuery = "", 
       searchAbortRef.current = controller
 
       setSubView("search")
+      setFilterOpen(false)
       setError(null)
       if (append) {
         setLoadingMore(true)
@@ -266,13 +253,23 @@ export default function YouTubeTranscriptSearch({ authState, initialQuery = "", 
     [query, mode, selectedVideoIds, pushHistory, onSyncUrl]
   )
 
-  // Auto-run search if user navigated directly via /media?tab=search&q=...
   useEffect(() => {
     if (initialQuery && !autoRanInitialRef.current) {
       autoRanInitialRef.current = true
       runSearch({ overrideQuery: initialQuery, overrideMode: validInitialMode })
     }
   }, [initialQuery, validInitialMode, runSearch])
+
+  const handleResetSearch = () => {
+    setQuery("")
+    setHasSearched(false)
+    setResults([])
+    setError(null)
+    setAiHint("")
+    setExpandedQueries([])
+    setLastSearchedQuery("")
+    onSyncUrl?.({ q: "", mode })
+  }
 
   const handleLoadAllClipMatches = async (resultItem) => {
     const vid = resultItem.video_id
@@ -385,76 +382,202 @@ export default function YouTubeTranscriptSearch({ authState, initialQuery = "", 
     [lastSearchedQuery, expandedQueries]
   )
 
+  const isIdle = !hasSearched && !loading && subView === "search"
+
   return (
-    <div className="yts-root">
-      {/* Header strip: stats + subview switcher (Search / Bookmarks) */}
-      <div className="yts-top-strip">
-        <div className="yts-stats-pill">
-          <i className="ti ti-database-search" />
-          {stats?.transcribed_count ? (
-            <span>
-              ค้นหาได้จาก <strong>{Number(stats.transcribed_count).toLocaleString()}</strong> คลิปของช่องสำนักพิมพ์อัซซาบิกูน
-              {stats.total_segments ? ` (${Number(stats.total_segments).toLocaleString()} ช่วงข้อความ)` : ""}
-            </span>
-          ) : (
-            <span>ฐานข้อมูลคำบรรยายจากช่อง YouTube สำนักพิมพ์อัซซาบิกูน</span>
-          )}
-        </div>
-
-        <div className="yts-subview-pills">
-          <button
-            type="button"
-            className={`yts-subpill ${subView === "search" ? "active" : ""}`}
-            onClick={() => setSubView("search")}
+    <div className={`yts-root ${isIdle ? "is-idle" : ""}`}>
+      {/* Clean, serene header */}
+      <header className="yts-header">
+        <h1>ค้นคำพูดในคลิปอัซซาบิกูน</h1>
+        <p>
+          ค้นหาเนื้อหาการบรรยายลึกถึงระดับวินาทีจาก
+          {stats?.transcribed_count ? ` ${Number(stats.transcribed_count).toLocaleString()} คลิปของ ` : "ช่อง "}
+          <a
+            href="https://www.youtube.com/@AssabiqoonPublisher"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="yts-channel-link"
           >
-            <i className="ti ti-search" /> ค้นหา
-          </button>
-          <button
-            type="button"
-            className={`yts-subpill ${subView === "bookmarks" ? "active" : ""}`}
-            onClick={() => setSubView("bookmarks")}
-          >
-            <i className="ti ti-bookmark" /> บุ๊กมาร์ก
-            {bookmarks.length > 0 && <span className="yts-count-badge">{bookmarks.length}</span>}
-          </button>
-        </div>
-      </div>
+            สำนักพิมพ์อัซซาบิกูน <i className="ti ti-arrow-up-right" />
+          </a>
+        </p>
+      </header>
 
-      {/* Config notice if YT_SEARCH_API_URL is not yet configured */}
       {!apiConfigured && (
         <div className="yts-notice-banner">
           <i className="ti ti-plug-connected-x" />
           <div>
             <strong>ยังไม่ได้เชื่อมต่อปลายทาง API ค้นหาคำบรรยาย</strong>
             <p>
-              กรุณาตั้งค่า Environment Variable <code>YT_SEARCH_API_URL</code> ชี้ไปยัง URL ของ Backend <code>youtube-search</code> (ใน <code>.env</code> หรือ Vercel Settings) เพื่อเปิดใช้งานการค้นหา
+              กรุณาตั้งค่า <code>YT_SEARCH_API_URL</code> ใน <code>.env</code> หรือ Vercel Settings
             </p>
           </div>
         </div>
       )}
 
-      {subView === "bookmarks" ? (
-        <div className="yts-bookmarks-section">
-          <div className="yts-bookmarks-head">
-            <div>
-              <h3>ช่วงเวลาที่บันทึกไว้ ({bookmarks.length})</h3>
-              <p>
-                {isCloudSynced
-                  ? "ซิงก์กับบัญชีสมาชิกตอลิบแล้ว — เปิดดูข้ามเครื่องได้"
-                  : "บันทึกไว้ในเบราว์เซอร์เครื่องนี้ (เข้าสู่ระบบตอลิบเพื่อซิงก์ข้ามเครื่อง)"}
-              </p>
+      {/* Mode Selector ABOVE the Search Bar so users pick intent before typing */}
+      <div className="yts-nav-strip">
+        <div className="yts-mode-group">
+          <span className="yts-mode-prompt">จำได้แบบไหน:</span>
+          <div className="yts-mode-tabs" role="tablist" aria-label="เลือกวิธีค้นหา">
+            {SEARCH_MODES.map((m) => {
+              const active = subView === "search" && mode === m.id
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  className={`yts-mode-tab ${active ? "active" : ""}`}
+                  onClick={() => {
+                    setSubView("search")
+                    setMode(m.id)
+                    if (hasSearched && (lastSearchedQuery || query.trim())) {
+                      runSearch({ overrideQuery: query.trim() || lastSearchedQuery, overrideMode: m.id })
+                    }
+                  }}
+                >
+                  <i className={`ti ${m.icon}`} />
+                  <span>{m.label}</span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        <button
+          type="button"
+          className={`yts-bookmark-link ${subView === "bookmarks" ? "active" : ""}`}
+          onClick={() => setSubView((v) => (v === "bookmarks" ? "search" : "bookmarks"))}
+        >
+          <i className={`ti ${subView === "bookmarks" ? "ti-bookmark-filled" : "ti-bookmark"}`} />
+          <span>บุ๊กมาร์ก{bookmarks.length > 0 ? ` (${bookmarks.length})` : ""}</span>
+        </button>
+      </div>
+
+      {/* Single Clean Search Bar */}
+      {subView === "search" && (
+        <form
+          className="yts-search-bar"
+          onSubmit={(e) => {
+            e.preventDefault()
+            runSearch()
+          }}
+        >
+          <i className={`ti ${activeModeObj.icon} yts-bar-icon`} />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={activeModeObj.placeholder}
+            className="yts-bar-input"
+            aria-label="คำค้นหาในคำบรรยายวิดีโอ"
+          />
+          {query && (
+            <button
+              type="button"
+              className="yts-bar-clear"
+              onClick={handleResetSearch}
+              aria-label="ล้างคำค้นหา"
+            >
+              <i className="ti ti-x" />
+            </button>
+          )}
+          <button
+            type="button"
+            className={`yts-bar-filter ${filterOpen || selectedVideoIds.length > 0 ? "active" : ""}`}
+            onClick={() => setFilterOpen((v) => !v)}
+            title="กรองเลือกเฉพาะบางคลิป"
+            aria-label="กรองคลิป"
+          >
+            <i className="ti ti-adjustments-horizontal" />
+            {selectedVideoIds.length > 0 && (
+              <span className="yts-filter-dot">{selectedVideoIds.length}</span>
+            )}
+          </button>
+          <button type="submit" className="yts-bar-submit" disabled={loading}>
+            {loading ? <i className="ti ti-loader-2 spin" /> : "ค้นหา"}
+          </button>
+        </form>
+      )}
+
+      {/* Expandable Video Filter Panel */}
+      {filterOpen && subView === "search" && (
+        <div className="yts-filter-panel">
+          <div className="yts-filter-panel-head">
+            <span>
+              <strong>กรองเฉพาะคลิปที่ต้องการ</strong>
+              {selectedVideoIds.length > 0 && ` · เลือกไว้ ${selectedVideoIds.length} คลิป`}
+            </span>
+            {selectedVideoIds.length > 0 && (
+              <button
+                type="button"
+                className="yts-quiet-btn"
+                onClick={() => setSelectedVideoIds([])}
+              >
+                ล้างที่เลือก
+              </button>
+            )}
+          </div>
+
+          <div className="yts-inline-search">
+            <i className="ti ti-search" />
+            <input
+              value={videoFilterQuery}
+              onChange={(e) => setVideoFilterQuery(e.target.value)}
+              placeholder="พิมพ์ชื่อคลิปเพื่อกรอง..."
+            />
+          </div>
+
+          {channelVideosLoading ? (
+            <div className="yts-center-state compact">
+              <i className="ti ti-loader-2 spin" /> กำลังโหลดรายการคลิป...
             </div>
+          ) : channelVideosError ? (
+            <div className="yts-center-state compact error">{channelVideosError}</div>
+          ) : (
+            <div className="yts-video-checklist">
+              {filteredChannelVideos.map((v) => {
+                const checked = selectedSet.has(v.id)
+                return (
+                  <label key={v.id} className={`yts-video-check-item ${checked ? "checked" : ""}`}>
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleVideoFilterId(v.id)}
+                    />
+                    <span>{v.title}</span>
+                  </label>
+                )
+              })}
+              {filteredChannelVideos.length === 0 && (
+                <div className="yts-center-state compact">ไม่พบชื่อคลิปที่ตรงกัน</div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Bookmarks Sub-view */}
+      {subView === "bookmarks" ? (
+        <section className="yts-bookmarks-section">
+          <div className="yts-bookmarks-head">
+            <span className="yts-bookmarks-meta">
+              {isCloudSynced
+                ? "ซิงก์กับบัญชีสมาชิกตอลิบแล้ว"
+                : "บันทึกไว้ในเครื่องนี้ (เข้าสู่ระบบเพื่อซิงก์ข้ามเครื่อง)"}
+            </span>
           </div>
 
           {bookmarks.length === 0 ? (
-            <div className="empty yts-empty">
-              <i className="ti ti-bookmark-off" style={{ fontSize: 32, opacity: 0.45, marginBottom: 8, display: "block" }} />
-              ยังไม่มีช่วงเวลาที่บันทึกไว้ กดไอคอนบุ๊กมาร์กที่ผลการค้นหาเพื่อเก็บไว้อ่านหรือฟังย้อนหลังได้เลย
+            <div className="yts-center-state">
+              <i className="ti ti-bookmark-off" style={{ fontSize: 28, opacity: 0.35 }} />
+              <span>ยังไม่มีช่วงเวลาที่บันทึกไว้</span>
             </div>
           ) : (
             <div className="yts-bookmark-grid">
               {bookmarks.map((bm) => (
-                <div key={`${bm.video_id}:${bm.start}`} className="card yts-bookmark-card">
+                <div key={`${bm.video_id}:${bm.start}`} className="yts-bookmark-card">
                   <div className="yts-bookmark-top">
                     <button
                       type="button"
@@ -471,7 +594,7 @@ export default function YouTubeTranscriptSearch({ authState, initialQuery = "", 
                     >
                       <i className="ti ti-player-play" /> {bm.timestamp || formatSeconds(bm.start)}
                     </button>
-                    <div className="yts-line-actions">
+                    <div className="yts-line-actions always-visible">
                       <button
                         type="button"
                         className="yts-mini-icon-btn"
@@ -502,201 +625,52 @@ export default function YouTubeTranscriptSearch({ authState, initialQuery = "", 
               ))}
             </div>
           )}
-        </div>
+        </section>
       ) : (
         <>
-          {/* 3-Mode Selector */}
-          <div className="yts-mode-grid" role="tablist" aria-label="เลือกโหมดการค้นหา">
-            {SEARCH_MODES.map((m) => {
-              const active = mode === m.id
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  className={`yts-mode-card ${active ? "active" : ""} mode-${m.id}`}
-                  onClick={() => {
-                    setMode(m.id)
-                    if (lastSearchedQuery) {
-                      onSyncUrl?.({ q: lastSearchedQuery, mode: m.id })
-                    }
-                  }}
-                >
-                  <div className="yts-mode-card-head">
-                    <span className="yts-mode-icon">
-                      <i className={`ti ${m.icon}`} />
-                    </span>
-                    <span className="yts-mode-name">{m.label}</span>
-                  </div>
-                  <p className="yts-mode-desc">{m.desc}</p>
-                </button>
-              )
-            })}
-          </div>
-
-          {/* Search Input Form */}
-          <form
-            className="yts-search-form"
-            onSubmit={(e) => {
-              e.preventDefault()
-              runSearch()
-            }}
-          >
-            <div className="yts-search-input-wrap">
-              <i className={`ti ${activeModeObj.icon} yts-search-leading-icon`} />
-              <input
-                type="text"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={activeModeObj.placeholder}
-                className="yts-search-input"
-                aria-label="คำค้นหาในคำบรรยายวิดีโอ"
-              />
-              {query && (
-                <button
-                  type="button"
-                  className="yts-clear-btn"
-                  onClick={() => setQuery("")}
-                  aria-label="ล้างคำค้นหา"
-                >
-                  <i className="ti ti-x" />
-                </button>
-              )}
-            </div>
-
-            <div className="yts-search-actions">
-              <button
-                type="button"
-                className={`yts-filter-toggle ${filterOpen || selectedVideoIds.length > 0 ? "active" : ""}`}
-                onClick={() => setFilterOpen((v) => !v)}
-                title="กรองเลือกเฉพาะบางคลิป"
-              >
-                <i className="ti ti-filter" />
-                <span className="yts-filter-toggle-label">กรองคลิป</span>
-                {selectedVideoIds.length > 0 && (
-                  <span className="yts-count-badge">{selectedVideoIds.length}</span>
-                )}
-              </button>
-
-              <button type="submit" className="btn btn-primary yts-submit-btn" disabled={loading}>
-                {loading ? (
-                  <>
-                    <i className="ti ti-loader-2 spin" /> กำลังค้นหา...
-                  </>
-                ) : (
-                  <>
-                    <i className="ti ti-search" /> ค้นหา
-                  </>
-                )}
-              </button>
-            </div>
-          </form>
-
-          {/* Expandable Video Filter Panel */}
-          {filterOpen && (
-            <div className="yts-filter-panel">
-              <div className="yts-filter-panel-head">
-                <div>
-                  <strong>จำกัดการค้นหาเฉพาะคลิปที่เลือก</strong>
-                  <span className="yts-filter-hint">
-                    {selectedVideoIds.length === 0
-                      ? "ไม่ได้เลือก = ค้นหาทุกคลิปในช่องอัตโนมัติ"
-                      : `เลือกไว้ ${selectedVideoIds.length} คลิป`}
-                  </span>
-                </div>
-                {selectedVideoIds.length > 0 && (
+          {/* Discovery chips ONLY when idle — examples adapt to the selected mode so users learn by example */}
+          {isIdle && (
+            <div className="yts-discovery">
+              <div className="yts-chip-row">
+                {(activeModeObj.examples || []).map((topic) => (
                   <button
+                    key={topic}
                     type="button"
-                    className="btn btn-outline yts-mini-btn"
-                    onClick={() => setSelectedVideoIds([])}
+                    className="yts-topic-chip"
+                    onClick={() => {
+                      setQuery(topic)
+                      runSearch({ overrideQuery: topic })
+                    }}
                   >
-                    ล้างที่เลือก (ค้นทุกคลิป)
+                    {topic}
                   </button>
-                )}
+                ))}
               </div>
 
-              <div className="yts-inline-search" style={{ marginBottom: 10 }}>
-                <i className="ti ti-search" />
-                <input
-                  value={videoFilterQuery}
-                  onChange={(e) => setVideoFilterQuery(e.target.value)}
-                  placeholder="พิมพ์ชื่อคลิปเพื่อกรองรายการ..."
-                />
-              </div>
-
-              {channelVideosLoading ? (
-                <div className="yts-center-state compact">
-                  <i className="ti ti-loader-2 spin" /> กำลังโหลดรายการคลิป...
-                </div>
-              ) : channelVideosError ? (
-                <div className="yts-center-state compact error">{channelVideosError}</div>
-              ) : (
-                <div className="yts-video-checklist">
-                  {filteredChannelVideos.map((v) => {
-                    const checked = selectedSet.has(v.id)
-                    return (
-                      <label key={v.id} className={`yts-video-check-item ${checked ? "checked" : ""}`}>
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleVideoFilterId(v.id)}
-                        />
-                        <span>{v.title}</span>
-                      </label>
-                    )
-                  })}
-                  {filteredChannelVideos.length === 0 && (
-                    <div className="yts-center-state compact">ไม่พบชื่อคลิปที่ตรงกัน</div>
-                  )}
+              {history.length > 0 && (
+                <div className="yts-history-row">
+                  <span className="yts-history-label">ล่าสุด:</span>
+                  {history.map((item) => (
+                    <button
+                      key={item}
+                      type="button"
+                      className="yts-history-link"
+                      onClick={() => {
+                        setQuery(item)
+                        runSearch({ overrideQuery: item })
+                      }}
+                    >
+                      {item}
+                    </button>
+                  ))}
+                  <button type="button" className="yts-quiet-btn" onClick={clearHistory}>
+                    ล้าง
+                  </button>
                 </div>
               )}
             </div>
           )}
 
-          {/* Quick Topics & Recent Search History */}
-          <div className="yts-chips-area">
-            <div className="yts-chip-row">
-              <span className="yts-chip-label">หัวข้อแนะนำ:</span>
-              {QUICK_TOPICS.map((topic) => (
-                <button
-                  key={topic}
-                  type="button"
-                  className="yts-topic-chip"
-                  onClick={() => {
-                    setQuery(topic)
-                    runSearch({ overrideQuery: topic })
-                  }}
-                >
-                  {topic}
-                </button>
-              ))}
-            </div>
-
-            {history.length > 0 && (
-              <div className="yts-chip-row">
-                <span className="yts-chip-label">ค้นหาล่าสุด:</span>
-                {history.map((item) => (
-                  <button
-                    key={item}
-                    type="button"
-                    className="yts-history-chip"
-                    onClick={() => {
-                      setQuery(item)
-                      runSearch({ overrideQuery: item })
-                    }}
-                  >
-                    <i className="ti ti-history" /> {item}
-                  </button>
-                ))}
-                <button type="button" className="yts-clear-history" onClick={clearHistory}>
-                  ล้างประวัติ
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Error Banner */}
           {error && (
             <div className="yts-error-banner" role="alert">
               <i className="ti ti-alert-triangle" />
@@ -704,30 +678,21 @@ export default function YouTubeTranscriptSearch({ authState, initialQuery = "", 
             </div>
           )}
 
-          {/* Loading State */}
           {loading && (
             <div className="yts-loading-state">
-              <div className="yts-loading-banner">
-                <i className="ti ti-loader-2 spin" />
-                <div>
-                  <strong>
-                    {mode === "ai"
-                      ? "AI กำลังวิเคราะห์ความจำและคัดกรองคลิปที่ตรงที่สุด..."
-                      : mode === "smart"
-                        ? "กำลังค้นหาทั้งคำตรงตัวและความหมายที่ใกล้เคียง..."
-                        : "กำลังค้นหาคำบรรยายจากทุกคลิป..."}
-                  </strong>
-                  {mode === "ai" && <span>โหมด AI อาจใช้เวลาประมาณ 5–15 วินาทีเพื่อให้ได้ผลที่แม่นยำที่สุด</span>}
+              {mode === "ai" && (
+                <div className="yts-loading-note">
+                  <i className="ti ti-loader-2 spin" /> AI กำลังวิเคราะห์และคัดกรองคลิปที่ตรงที่สุด (ประมาณ 5–15 วินาที)...
                 </div>
-              </div>
+              )}
               <div className="yts-skeleton-list">
                 {[1, 2, 3].map((i) => (
-                  <div key={i} className="card yts-skeleton-card">
+                  <div key={i} className="yts-skeleton-item">
                     <div className="skeleton-shimmer yts-sk-thumb" />
                     <div className="yts-sk-body">
-                      <div className="skeleton-shimmer" style={{ height: 18, width: "75%", borderRadius: 6 }} />
-                      <div className="skeleton-shimmer" style={{ height: 14, width: "45%", borderRadius: 6 }} />
-                      <div className="skeleton-shimmer" style={{ height: 52, width: "100%", borderRadius: 10 }} />
+                      <div className="skeleton-shimmer" style={{ height: 16, width: "70%", borderRadius: 6 }} />
+                      <div className="skeleton-shimmer" style={{ height: 12, width: "35%", borderRadius: 6 }} />
+                      <div className="skeleton-shimmer" style={{ height: 40, width: "100%", borderRadius: 8 }} />
                     </div>
                   </div>
                 ))}
@@ -735,66 +700,61 @@ export default function YouTubeTranscriptSearch({ authState, initialQuery = "", 
             </div>
           )}
 
-          {/* Results Area */}
           {!loading && hasSearched && !error && (
             <div className="yts-results-section">
-              {/* Summary Bar */}
-              <div className="yts-results-summary">
+              <div className="yts-results-meta">
                 <span>
-                  พบทั้งหมด <strong>{totalVideos.toLocaleString()}</strong> คลิป สำหรับ “{lastSearchedQuery}” (โหมด{" "}
-                  {SEARCH_MODES.find((m) => m.id === lastSearchedMode)?.label || lastSearchedMode})
+                  พบ <strong>{totalVideos.toLocaleString()}</strong> คลิป สำหรับ “{lastSearchedQuery}”
                 </span>
+                {lastSearchedMode !== "ai" && (
+                  <button
+                    type="button"
+                    className="yts-inline-link"
+                    onClick={() => {
+                      const nextMode = lastSearchedMode === "exact" ? "smart" : "ai"
+                      setMode(nextMode)
+                      runSearch({ overrideQuery: lastSearchedQuery, overrideMode: nextMode })
+                    }}
+                  >
+                    {lastSearchedMode === "exact"
+                      ? "ยังไม่เจอ? ลองแบบ “จำหัวข้อได้” →"
+                      : "ยังไม่เจอ? ลองให้ AI ช่วยหา →"}
+                  </button>
+                )}
               </div>
 
-              {/* AI Hint & Expanded Terms */}
               {aiHint && (
                 <div className="yts-ai-hint">
-                  <i className="ti ti-bulb" />
-                  <div>
-                    <strong>บทวิเคราะห์จาก AI:</strong> {aiHint}
-                  </div>
-                </div>
-              )}
-
-              {expandedQueries.length > 1 && (
-                <div className="yts-expanded-terms">
-                  <span>คำที่ระบบใช้ค้นหาร่วมด้วย:</span>
-                  {expandedQueries.slice(0, 8).map((term) => (
-                    <span key={term} className="yts-term-tag">
-                      {term}
-                    </span>
-                  ))}
+                  <i className="ti ti-sparkles" />
+                  <span>{aiHint}</span>
                 </div>
               )}
 
               {results.length === 0 ? (
-                <div className="empty yts-empty">
-                  <i className="ti ti-mood-empty" style={{ fontSize: 34, opacity: 0.45, marginBottom: 8, display: "block" }} />
-                  <div>ไม่พบช่วงเวลาที่ตรงกับ “{lastSearchedQuery}” ในโหมดนี้</div>
+                <div className="yts-center-state">
+                  <span>ไม่พบช่วงเวลาที่ตรงกับ “{lastSearchedQuery}” ในโหมดนี้</span>
                   {lastSearchedMode === "exact" && (
                     <button
                       type="button"
-                      className="btn btn-outline"
-                      style={{ marginTop: 12 }}
+                      className="yts-fallback-btn"
                       onClick={() => {
                         setMode("smart")
                         runSearch({ overrideQuery: lastSearchedQuery, overrideMode: "smart" })
                       }}
                     >
-                      <i className="ti ti-sparkles" /> ลองค้นด้วยโหมดอัจฉริยะแทน
+                      <i className="ti ti-sparkles" /> ลองค้นแบบ “จำหัวข้อได้” แทน
                     </button>
                   )}
                   {lastSearchedMode === "smart" && (
                     <button
                       type="button"
-                      className="btn btn-outline"
-                      style={{ marginTop: 12 }}
+                      className="yts-fallback-btn"
                       onClick={() => {
                         setMode("ai")
                         runSearch({ overrideQuery: lastSearchedQuery, overrideMode: "ai" })
                       }}
                     >
-                      <i className="ti ti-brain" /> ลองให้ AI จำเลือนรางช่วยค้นหา
+                      <i className="ti ti-brain" /> ลองค้นแบบ “จำได้คร่าวๆ (AI)”
                     </button>
                   )}
                 </div>
@@ -809,7 +769,7 @@ export default function YouTubeTranscriptSearch({ authState, initialQuery = "", 
                     const canExpandMore = totalClipMatches > matches.length && !expandedClipsMap[item.video_id]
 
                     return (
-                      <article key={item.video_id} className="card yts-result-card">
+                      <article key={item.video_id} className="yts-result-item">
                         <div className="yts-result-head">
                           <button
                             type="button"
@@ -832,7 +792,7 @@ export default function YouTubeTranscriptSearch({ authState, initialQuery = "", 
                             </span>
                           </button>
 
-                          <div className="yts-result-meta">
+                          <div className="yts-result-info">
                             <h3
                               className="yts-result-title"
                               onClick={() =>
@@ -849,28 +809,12 @@ export default function YouTubeTranscriptSearch({ authState, initialQuery = "", 
                               {item.title || `วิดีโอ (${item.video_id})`}
                             </h3>
 
-                            <div className="yts-meta-badges">
-                              <span className="yts-badge neutral">
-                                <i className="ti ti-clock" /> เจอ {totalClipMatches} ช่วงเวลา
-                              </span>
-                              {item.title_matched && (
-                                <span className="yts-badge accent">
-                                  <i className="ti ti-heading" /> ตรงกับชื่อคลิป
-                                </span>
-                              )}
-                            </div>
-
-                            {item.ai_reason && (
-                              <div className="yts-ai-reason">
-                                <i className="ti ti-sparkles" />
-                                <span>{item.ai_reason}</span>
-                              </div>
-                            )}
-
-                            <div className="yts-result-toolbar">
+                            <div className="yts-inline-meta">
+                              <span>{totalClipMatches} ช่วงเวลา</span>
+                              <span className="yts-dot">·</span>
                               <button
                                 type="button"
-                                className="yts-text-btn"
+                                className="yts-inline-link"
                                 onClick={() =>
                                   handleOpenTranscript({
                                     videoId: item.video_id,
@@ -879,26 +823,29 @@ export default function YouTubeTranscriptSearch({ authState, initialQuery = "", 
                                   })
                                 }
                               >
-                                <i className="ti ti-file-text" /> อ่านสคริปต์เต็ม
+                                สคริปต์เต็ม
                               </button>
+                              <span className="yts-dot">·</span>
                               <a
                                 href={getYouTubeWatchUrl(item.video_id, firstMatch?.start || 0)}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="yts-text-btn"
+                                className="yts-inline-link"
                               >
-                                <i className="ti ti-brand-youtube" /> เปิดใน YouTube
+                                YouTube
                               </a>
                             </div>
+
+                            {item.ai_reason && (
+                              <p className="yts-ai-reason">{item.ai_reason}</p>
+                            )}
                           </div>
                         </div>
 
-                        {/* Matched Timestamps */}
                         <div className="yts-matches-list">
                           {matches.map((m, idx) => {
                             const startSec = Math.max(0, Math.floor(Number(m.start) || 0))
                             const ts = m.timestamp || formatSeconds(startSec)
-                            const badge = getMatchBadgeInfo(m.match_type)
                             const saved = isBookmarked(item.video_id, startSec)
                             const parts = splitHighlightParts(m.text, highlightTerms)
 
@@ -917,7 +864,7 @@ export default function YouTubeTranscriptSearch({ authState, initialQuery = "", 
                                       matches,
                                     })
                                   }
-                                  title="กดเพื่อเล่นคลิปตรงวินาทีนี้ในแอพ"
+                                  title="กดเพื่อเล่นคลิปตรงวินาทีนี้"
                                 >
                                   <i className="ti ti-player-play" /> {ts}
                                 </button>
@@ -944,7 +891,6 @@ export default function YouTubeTranscriptSearch({ authState, initialQuery = "", 
                                       <span key={i}>{p.text}</span>
                                     )
                                   )}
-                                  <span className={`yts-match-type tone-${badge.tone}`}>{badge.label}</span>
                                 </div>
 
                                 <div className="yts-line-actions">
@@ -983,17 +929,17 @@ export default function YouTubeTranscriptSearch({ authState, initialQuery = "", 
                         {canExpandMore && (
                           <button
                             type="button"
-                            className="yts-expand-matches-btn"
+                            className="yts-expand-link"
                             disabled={loadingMatchesMap[item.video_id]}
                             onClick={() => handleLoadAllClipMatches(item)}
                           >
                             {loadingMatchesMap[item.video_id] ? (
                               <>
-                                <i className="ti ti-loader-2 spin" /> กำลังโหลดช่วงเวลาทั้งหมด...
+                                <i className="ti ti-loader-2 spin" /> กำลังโหลด...
                               </>
                             ) : (
                               <>
-                                <i className="ti ti-chevrons-down" /> ดูช่วงเวลาทั้งหมดในคลิปนี้ ({totalClipMatches} จุด)
+                                ดูอีก {totalClipMatches - matches.length} ช่วงเวลา <i className="ti ti-chevron-down" />
                               </>
                             )}
                           </button>
@@ -1008,7 +954,7 @@ export default function YouTubeTranscriptSearch({ authState, initialQuery = "", 
                 <div className="yts-loadmore-wrap">
                   <button
                     type="button"
-                    className="btn btn-outline yts-loadmore-btn"
+                    className="yts-fallback-btn"
                     disabled={loadingMore}
                     onClick={() =>
                       runSearch({
@@ -1024,34 +970,16 @@ export default function YouTubeTranscriptSearch({ authState, initialQuery = "", 
                         <i className="ti ti-loader-2 spin" /> กำลังโหลดเพิ่ม...
                       </>
                     ) : (
-                      <>
-                        <i className="ti ti-plus" /> โหลดผลลัพธ์เพิ่มเติม
-                      </>
+                      "โหลดผลลัพธ์เพิ่มเติม"
                     )}
                   </button>
                 </div>
               )}
             </div>
           )}
-
-          {/* Initial Empty Welcome State */}
-          {!loading && !hasSearched && !error && (
-            <div className="yts-welcome-card">
-              <div className="yts-welcome-icon">
-                <i className="ti ti-brand-youtube" />
-              </div>
-              <h3>ค้นหาคำพูดในคลิปการบรรยายได้ลึกถึงระดับวินาที</h3>
-              <p>
-                ค้นหาความรู้จากคลังวิดีโอของ<strong>ช่องสำนักพิมพ์อัซซาบิกูน</strong> ได้ 3 โหมด: <strong>ตรงคำ</strong> เพื่อค้นหาเป๊ะๆ,{" "}
-                <strong>อัจฉริยะ</strong> เพื่อค้นหาตามความหมาย หรือ <strong>AI จำเลือนราง</strong> เมื่อจำเนื้อหาได้แค่คร่าวๆ
-                แล้วกดฟังตรงวินาทีนั้นได้ทันที
-              </p>
-            </div>
-          )}
         </>
       )}
 
-      {/* Embedded YouTube Player Modal */}
       <YtPlayerModal
         video={playerState}
         onClose={() => setPlayerState(null)}
@@ -1072,7 +1000,6 @@ export default function YouTubeTranscriptSearch({ authState, initialQuery = "", 
         onToggleBookmark={toggleBookmark}
       />
 
-      {/* Full Transcript Modal */}
       <YtTranscriptModal
         open={transcriptModal.open}
         videoId={transcriptModal.videoId}
