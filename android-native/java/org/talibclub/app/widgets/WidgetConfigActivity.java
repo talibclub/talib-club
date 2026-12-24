@@ -9,6 +9,7 @@ import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
+import android.widget.EditText;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -38,6 +39,8 @@ public class WidgetConfigActivity extends Activity {
     private TextView prevSub;
     private TextView prevBadge;
     private Switch adhanSwitch;
+    private EditText habitTitleInput;
+    private EditText habitTargetInput;
 
     private View cardAlabaster, cardEmerald, cardSand, cardDark, cardGlass;
 
@@ -95,6 +98,10 @@ public class WidgetConfigActivity extends Activity {
 
         hijriPreview = findViewById(R.id.cfg_hijri_preview);
         locStatus = findViewById(R.id.cfg_loc_status);
+        habitTitleInput = findViewById(R.id.cfg_habit_title);
+        habitTargetInput = findViewById(R.id.cfg_habit_target);
+        habitTitleInput.setText(WidgetPrefs.getHabitTitle(this));
+        habitTargetInput.setText(String.valueOf(WidgetPrefs.getHabitTarget(this)));
 
         findViewById(R.id.cfg_hijri_minus).setOnClickListener(v -> {
             WidgetPrefs.setHijriOffset(this, WidgetPrefs.getHijriOffset(this) - 1);
@@ -109,6 +116,12 @@ public class WidgetConfigActivity extends Activity {
         findViewById(R.id.cfg_save_btn).setOnClickListener(v -> {
             WidgetPrefs.setTheme(this, selectedTheme);
             WidgetPrefs.setAdhanEnabled(this, adhanSwitch.isChecked());
+            int parsedTarget = 0;
+            try {
+                String tStr = habitTargetInput.getText().toString().trim();
+                if (!tStr.isEmpty()) parsedTarget = Integer.parseInt(tStr);
+            } catch (Exception ignored) {}
+            WidgetPrefs.setHabitConfig(this, habitTitleInput.getText().toString(), parsedTarget);
             WidgetPrefs.refreshFromLastKnownLocation(this);
             AdhanScheduler.scheduleNextPrayer(this);
 
@@ -119,6 +132,8 @@ public class WidgetConfigActivity extends Activity {
             QuickDockWidgetProvider.updateAll(this);
             LatestFeedWidgetProvider.updateAll(this);
             ReadingStreakWidgetProvider.updateAll(this);
+            TasbihWidgetProvider.updateAll(this);
+            HabitCounterWidgetProvider.updateAll(this);
 
             if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
                 Intent result = new Intent();

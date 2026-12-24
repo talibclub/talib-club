@@ -501,6 +501,70 @@
             </LinearLayout>
         </LinearLayout>
 
+        <!-- SECTION 3: CUSTOM HABIT / FASTING COUNTER -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/cfg_card"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="เป้าหมายนับอิบาดะฮ์ (วิดเจ็ต 2×2)"
+                android:textColor="#1B2622"
+                android:textSize="13.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="เช่น ถือศีลอดชด, ศีลอดจันทร์–พฤหัส, ละหมาดฎุฮา"
+                android:textColor="#63746D"
+                android:textSize="11.5sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal">
+
+                <EditText
+                    android:id="@+id/cfg_habit_title"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/cfg_btn_outline"
+                    android:hint="ชื่อเป้าหมาย เช่น ถือศีลอดชด"
+                    android:inputType="text"
+                    android:paddingLeft="12dp"
+                    android:paddingTop="8dp"
+                    android:paddingRight="12dp"
+                    android:paddingBottom="8dp"
+                    android:textColor="#1B2622"
+                    android:textSize="13sp" />
+
+                <EditText
+                    android:id="@+id/cfg_habit_target"
+                    android:layout_width="76dp"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/cfg_btn_outline"
+                    android:gravity="center"
+                    android:hint="เป้า"
+                    android:inputType="number"
+                    android:paddingLeft="8dp"
+                    android:paddingTop="8dp"
+                    android:paddingRight="8dp"
+                    android:paddingBottom="8dp"
+                    android:textColor="#1B2622"
+                    android:textSize="13sp" />
+            </LinearLayout>
+        </LinearLayout>
+
         <!-- Primary Save Pill -->
         <TextView
             android:id="@+id/cfg_save_btn"

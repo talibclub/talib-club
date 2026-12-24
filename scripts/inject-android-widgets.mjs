@@ -198,6 +198,35 @@ if (!manifest.includes(COMPONENTS_MARKER)) {
         </receiver>
 
         <receiver
+            android:name=".widgets.TasbihWidgetProvider"
+            android:exported="true"
+            android:label="Talib · ซิกรุลลอฮ์ / ตัสบีฮ์ (2×2)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="org.talibclub.app.TASBIH_TAP" />
+                <action android:name="org.talibclub.app.TASBIH_RESET" />
+                <action android:name="org.talibclub.app.TASBIH_CYCLE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_tasbih_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.HabitCounterWidgetProvider"
+            android:exported="true"
+            android:label="Talib · นับอิบาดะฮ์ / ถือศีลอดชด (2×2)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="org.talibclub.app.HABIT_INC" />
+                <action android:name="org.talibclub.app.HABIT_DEC" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_habit_counter_info" />
+        </receiver>
+
+        <receiver
             android:name=".widgets.AdhanAlarmReceiver"
             android:exported="true">
             <intent-filter>

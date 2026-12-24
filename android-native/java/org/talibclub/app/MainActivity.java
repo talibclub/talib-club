@@ -14,11 +14,13 @@ import org.talibclub.app.auth.NativeGoogleAuthPlugin;
 import org.talibclub.app.widgets.AdhanScheduler;
 import org.talibclub.app.widgets.AdhkarWidgetProvider;
 import org.talibclub.app.widgets.DuaWidgetProvider;
+import org.talibclub.app.widgets.HabitCounterWidgetProvider;
 import org.talibclub.app.widgets.LatestFeedWidgetProvider;
 import org.talibclub.app.widgets.PrayerWidgetCompactProvider;
 import org.talibclub.app.widgets.PrayerWidgetWideProvider;
 import org.talibclub.app.widgets.QuickDockWidgetProvider;
 import org.talibclub.app.widgets.ReadingStreakWidgetProvider;
+import org.talibclub.app.widgets.TasbihWidgetProvider;
 import org.talibclub.app.widgets.WidgetPrefs;
 import org.talibclub.app.widgets.WidgetSyncPlugin;
 
@@ -74,5 +76,7 @@ public class MainActivity extends BridgeActivity {
         QuickDockWidgetProvider.updateAll(this);
         LatestFeedWidgetProvider.updateAll(this);
         ReadingStreakWidgetProvider.updateAll(this);
+        TasbihWidgetProvider.updateAll(this);
+        HabitCounterWidgetProvider.updateAll(this);
     }
 }

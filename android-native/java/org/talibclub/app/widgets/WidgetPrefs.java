@@ -194,4 +194,54 @@ public final class WidgetPrefs {
     public static String getFeedCache(Context ctx) {
         return prefs(ctx).getString("feed_cache_json", "");
     }
+
+    // --- Tasbih (Dhikr Counter) Widget ---
+    public static int getTasbihPhraseIndex(Context ctx) {
+        return prefs(ctx).getInt("tasbih_phrase_idx", 0);
+    }
+
+    public static void setTasbihPhraseIndex(Context ctx, int idx) {
+        prefs(ctx).edit().putInt("tasbih_phrase_idx", idx).putInt("tasbih_count", 0).apply();
+    }
+
+    public static int getTasbihCount(Context ctx) {
+        return prefs(ctx).getInt("tasbih_count", 0);
+    }
+
+    public static void setTasbihCount(Context ctx, int count) {
+        prefs(ctx).edit().putInt("tasbih_count", Math.max(0, count)).apply();
+    }
+
+    public static int getTasbihRounds(Context ctx) {
+        return prefs(ctx).getInt("tasbih_rounds", 0);
+    }
+
+    public static void setTasbihRounds(Context ctx, int rounds) {
+        prefs(ctx).edit().putInt("tasbih_rounds", Math.max(0, rounds)).apply();
+    }
+
+    // --- Custom Worship / Qada Fasting Habit Counter Widget ---
+    public static String getHabitTitle(Context ctx) {
+        return prefs(ctx).getString("habit_title", "ถือศีลอดชด");
+    }
+
+    public static int getHabitCount(Context ctx) {
+        return prefs(ctx).getInt("habit_count", 0);
+    }
+
+    public static int getHabitTarget(Context ctx) {
+        return prefs(ctx).getInt("habit_target", 6);
+    }
+
+    public static void setHabitConfig(Context ctx, String title, int target) {
+        String clean = (title != null && !title.trim().isEmpty()) ? title.trim() : "ถือศีลอดชด";
+        prefs(ctx).edit()
+            .putString("habit_title", clean)
+            .putInt("habit_target", Math.max(0, target))
+            .apply();
+    }
+
+    public static void setHabitCount(Context ctx, int count) {
+        prefs(ctx).edit().putInt("habit_count", Math.max(0, count)).apply();
+    }
 }
