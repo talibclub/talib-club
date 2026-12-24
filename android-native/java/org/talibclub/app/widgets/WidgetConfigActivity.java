@@ -31,6 +31,8 @@ public class WidgetConfigActivity extends Activity {
 
     private TextView locStatus;
     private TextView hijriPreview;
+    private TextView alarmStatus;
+    private TextView pre0, pre5, pre10, pre15, pre30;
     private View previewBox;
     private View previewInner;
     private TextView prevHijri;
@@ -98,6 +100,17 @@ public class WidgetConfigActivity extends Activity {
 
         hijriPreview = findViewById(R.id.cfg_hijri_preview);
         locStatus = findViewById(R.id.cfg_loc_status);
+        alarmStatus = findViewById(R.id.cfg_alarm_status);
+        pre0 = findViewById(R.id.cfg_pre_0);
+        pre5 = findViewById(R.id.cfg_pre_5);
+        pre10 = findViewById(R.id.cfg_pre_10);
+        pre15 = findViewById(R.id.cfg_pre_15);
+        pre30 = findViewById(R.id.cfg_pre_30);
+        pre0.setOnClickListener(v -> selectPreMinutes(0));
+        pre5.setOnClickListener(v -> selectPreMinutes(5));
+        pre10.setOnClickListener(v -> selectPreMinutes(10));
+        pre15.setOnClickListener(v -> selectPreMinutes(15));
+        pre30.setOnClickListener(v -> selectPreMinutes(30));
         habitTitleInput = findViewById(R.id.cfg_habit_title);
         habitTargetInput = findViewById(R.id.cfg_habit_target);
         habitTitleInput.setText(WidgetPrefs.getHabitTitle(this));
@@ -145,6 +158,25 @@ public class WidgetConfigActivity extends Activity {
         });
 
         selectTheme(selectedTheme);
+        updatePrePillStyles();
+    }
+
+    private void selectPreMinutes(int mins) {
+        WidgetPrefs.setPreAlertMinutes(this, mins);
+        AdhanScheduler.scheduleNextPrayer(this);
+        updatePrePillStyles();
+        refreshPreviews();
+    }
+
+    private void updatePrePillStyles() {
+        int cur = WidgetPrefs.getPreAlertMinutes(this);
+        int[] vals = { 0, 5, 10, 15, 30 };
+        TextView[] views = { pre0, pre5, pre10, pre15, pre30 };
+        for (int i = 0; i < vals.length; i++) {
+            boolean active = (vals[i] == cur);
+            views[i].setBackgroundResource(active ? R.drawable.widget_btn_primary : R.drawable.cfg_btn_outline);
+            views[i].setTextColor(active ? Color.WHITE : Color.parseColor("#1B2622"));
+        }
     }
 
     private void selectTheme(String theme) {
@@ -174,6 +206,9 @@ public class WidgetConfigActivity extends Activity {
         PrayerTimeCalculator.DayTimes dt = PrayerTimeCalculator.calculateForToday(lat, lng);
 
         locStatus.setText(city);
+        if (alarmStatus != null) {
+            alarmStatus.setText(AdhanScheduler.getScheduledStatusTh(this));
+        }
 
         prevHijri.setText(hijri);
         prevHijri.setTextColor(p.accent);

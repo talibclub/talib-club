@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.media.AudioAttributes;
 import android.media.MediaPlayer;
+import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
 
@@ -22,12 +23,15 @@ import org.talibclub.app.R;
 public class AdhanAlarmReceiver extends BroadcastReceiver {
 
     public static final String ACTION_PRAYER_ALERT = "org.talibclub.app.ACTION_PRAYER_ALERT";
+    public static final String ACTION_PRE_PRAYER_ALERT = "org.talibclub.app.ACTION_PRE_PRAYER_ALERT";
     public static final String ACTION_STOP_ADHAN = "org.talibclub.app.ACTION_STOP_ADHAN";
 
     // Bumped channel ID so Android picks up the real Adhan channel cleanly (never plays default alarm sound)
     private static final String CHANNEL_ADHAN_V2 = "talib_prayer_adhan_v2";
     private static final String CHANNEL_ADHAN_SILENT = "talib_prayer_adhan_silent_v2";
+    private static final String CHANNEL_PRE_REMINDER = "talib_prayer_pre_reminder_v1";
     private static final int NOTIF_ID = 7300;
+    private static final int PRE_NOTIF_ID = 7301;
 
     private static MediaPlayer activePlayer;
 
@@ -48,6 +52,17 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
             AdhanScheduler.scheduleNextPrayer(context);
             PrayerWidgetWideProvider.updateAll(context);
             PrayerWidgetCompactProvider.updateAll(context);
+            return;
+        }
+
+        if (ACTION_PRE_PRAYER_ALERT.equals(action)) {
+            int idx = intent.getIntExtra("prayer_index", 0);
+            String timeStr = intent.getStringExtra("prayer_time");
+            int preMins = intent.getIntExtra("pre_minutes", 10);
+            String prayerName = (idx >= 0 && idx < PrayerTimeCalculator.PRAYER_NAMES_TH.length)
+                ? PrayerTimeCalculator.PRAYER_NAMES_TH[idx]
+                : "ละหมาด";
+            showPrePrayerNotification(context, prayerName, timeStr != null ? timeStr : "", preMins);
             return;
         }
 
@@ -157,5 +172,49 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
         if (soundOn) {
             playAdhanAudio(ctx);
         }
+    }
+
+    private void showPrePrayerNotification(Context ctx, String prayerName, String timeStr, int preMins) {
+        NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel ch = new NotificationChannel(
+                CHANNEL_PRE_REMINDER,
+                "แจ้งเตือนก่อนเวลาละหมาด",
+                NotificationManager.IMPORTANCE_HIGH
+            );
+            ch.setSound(
+                RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
+                new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            );
+            ch.enableVibration(true);
+            nm.createNotificationChannel(ch);
+        }
+
+        int piFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            piFlags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+        Intent openIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://talibclub.org/prayer"));
+        openIntent.setPackage(ctx.getPackageName());
+        openIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent contentIntent = PendingIntent.getActivity(ctx, 7205, openIntent, piFlags);
+
+        String title = "อีก " + preMins + " นาที จะเข้าเวลาละหมาด" + prayerName + (timeStr.isEmpty() ? "" : " (" + timeStr + ")");
+        String body = WidgetPrefs.getCity(ctx) + " · เตรียมตัวอาบน้ำละหมาดกันครับ";
+
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(ctx, CHANNEL_PRE_REMINDER)
+            .setSmallIcon(ctx.getApplicationInfo().icon)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentIntent(contentIntent);
+
+        nm.notify(PRE_NOTIF_ID, builder.build());
     }
 }

@@ -58,6 +58,14 @@ public final class WidgetPrefs {
         prefs(ctx).edit().putBoolean("adhan_enabled", enabled).apply();
     }
 
+    public static int getPreAlertMinutes(Context ctx) {
+        return prefs(ctx).getInt("pre_alert_minutes", 10);
+    }
+
+    public static void setPreAlertMinutes(Context ctx, int minutes) {
+        prefs(ctx).edit().putInt("pre_alert_minutes", Math.max(0, Math.min(60, minutes))).apply();
+    }
+
     public static int getHijriOffset(Context ctx) {
         return prefs(ctx).getInt("hijri_offset", 0);
     }

@@ -231,6 +231,7 @@ if (!manifest.includes(COMPONENTS_MARKER)) {
             android:exported="true">
             <intent-filter>
                 <action android:name="org.talibclub.app.ACTION_PRAYER_ALERT" />
+                <action android:name="org.talibclub.app.ACTION_PRE_PRAYER_ALERT" />
                 <action android:name="org.talibclub.app.ACTION_STOP_ADHAN" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.TIME_SET" />
