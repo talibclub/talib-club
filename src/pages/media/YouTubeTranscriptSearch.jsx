@@ -17,7 +17,7 @@ import {
   searchTranscripts,
   splitHighlightParts,
 } from "./ytSearchApi.js"
-import { useYtBookmarks } from "./useYtBookmarks.js"
+import { getBookmarkKey, useYtBookmarks } from "./useYtBookmarks.js"
 import YtPlayerModal from "./YtPlayerModal.jsx"
 import YtTranscriptModal from "./YtTranscriptModal.jsx"
 import "./YouTubeTranscriptSearch.css"
@@ -123,6 +123,12 @@ export default function YouTubeTranscriptSearch({
   const [videoFilterQuery, setVideoFilterQuery] = useState("")
   const [selectedVideoIds, setSelectedVideoIds] = useState([])
 
+  // Bookmarks UI controls (search, pagination, bulk select/delete)
+  const [bmSearch, setBmSearch] = useState("")
+  const [bmVisibleCount, setBmVisibleCount] = useState(8)
+  const [bmSelectMode, setBmSelectMode] = useState(false)
+  const [bmSelectedKeys, setBmSelectedKeys] = useState([])
+
   // Embedded Player Modal
   const [playerState, setPlayerState] = useState(null)
 
@@ -140,7 +146,62 @@ export default function YouTubeTranscriptSearch({
   const searchAbortRef = useRef(null)
   const autoRanInitialRef = useRef(false)
 
-  const { bookmarks, isBookmarked, toggleBookmark, removeBookmark, isCloudSynced } = useYtBookmarks(authState)
+  const {
+    bookmarks,
+    isBookmarked,
+    toggleBookmark,
+    removeBookmark,
+    removeManyBookmarks,
+    clearAllBookmarks,
+    importGuestBookmarks,
+    guestBookmarkCount,
+    isCloudSynced,
+    accountLabel,
+  } = useYtBookmarks(authState)
+
+  const filteredBookmarks = useMemo(() => {
+    const q = bmSearch.trim().toLowerCase()
+    if (!q) return bookmarks
+    return bookmarks.filter(
+      (b) =>
+        String(b.video_title || "").toLowerCase().includes(q) ||
+        String(b.text || "").toLowerCase().includes(q)
+    )
+  }, [bookmarks, bmSearch])
+
+  const visibleBookmarks = useMemo(
+    () => filteredBookmarks.slice(0, bmVisibleCount),
+    [filteredBookmarks, bmVisibleCount]
+  )
+
+  const toggleBmKey = (key) => {
+    setBmSelectedKeys((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+    )
+  }
+
+  const toggleSelectAllBm = () => {
+    const allKeys = filteredBookmarks.map((b) => getBookmarkKey(b.video_id, b.start))
+    if (bmSelectedKeys.length === allKeys.length && allKeys.length > 0) {
+      setBmSelectedKeys([])
+    } else {
+      setBmSelectedKeys(allKeys)
+    }
+  }
+
+  const handleBulkDeleteBm = () => {
+    if (bmSelectedKeys.length === 0) return
+    removeManyBookmarks(bmSelectedKeys)
+    setBmSelectedKeys([])
+    setBmSelectMode(false)
+  }
+
+  const handleClearAllBm = () => {
+    if (!window.confirm(`ต้องการลบบุ๊กมาร์กทั้งหมด ${bookmarks.length} รายการใช่หรือไม่?`)) return
+    clearAllBookmarks()
+    setBmSelectedKeys([])
+    setBmSelectMode(false)
+  }
 
   const activeModeObj = useMemo(
     () => SEARCH_MODES.find((m) => m.id === mode) || SEARCH_MODES[0],
@@ -721,70 +782,56 @@ export default function YouTubeTranscriptSearch({
 
   return (
     <div className={`yts-root ${isIdle ? "is-idle" : ""}`}>
-      {/* Clean, serene multi-channel header */}
+      {/* Compact Header: Title + Bookmarks on 1 clean row; subtitle shown only when idle */}
       <header className="yts-header">
-        <h1>ค้นคำพูดในคลิปบรรยาย</h1>
-        <p>
-          {activeChannelObj ? (
-            <>
-              ค้นหาเนื้อหาการบรรยายลึกถึงระดับวินาทีจากช่อง{" "}
-              <a
-                href={`https://www.youtube.com/${activeChannelObj.handle}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="yts-channel-link"
-              >
-                {activeChannelObj.name} <i className="ti ti-arrow-up-right" />
-              </a>
-            </>
-          ) : (
-            <>
-              ค้นหาเนื้อหาการบรรยายลึกถึงระดับวินาทีจาก
-              {stats?.transcribed_count ? ` ${Number(stats.transcribed_count).toLocaleString()} คลิป ` : " "}
-              รวม {channels.length} ช่อง (
-              {channels.map((ch, idx) => (
-                <span key={ch.handle}>
-                  {idx > 0 && " · "}
-                  <a
-                    href={`https://www.youtube.com/${ch.handle}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="yts-channel-link"
-                  >
-                    {ch.name}
-                  </a>
-                </span>
-              ))}
-              )
-            </>
-          )}
-        </p>
+        <div className="yts-header-row">
+          <h1>ค้นคำพูดในคลิปบรรยาย</h1>
+          <button
+            type="button"
+            className={`yts-bookmark-link ${subView === "bookmarks" ? "active" : ""}`}
+            onClick={() => setSubView((v) => (v === "bookmarks" ? "search" : "bookmarks"))}
+          >
+            <i className={`ti ${subView === "bookmarks" ? "ti-bookmark-filled" : "ti-bookmark"}`} />
+            <span>บุ๊กมาร์ก{bookmarks.length > 0 ? ` (${bookmarks.length})` : ""}</span>
+          </button>
+        </div>
 
-        {/* Channel Filter Selector */}
-        {channels.length > 1 && (
-          <div className="yts-channel-bar" role="radiogroup" aria-label="เลือกช่อง YouTube">
-            <button
-              type="button"
-              role="radio"
-              aria-checked={selectedChannel === "all"}
-              className={`yts-channel-pill ${selectedChannel === "all" ? "active" : ""}`}
-              onClick={() => handleSelectChannel("all")}
-            >
-              ทุกช่อง
-            </button>
-            {channels.map((ch) => (
-              <button
-                key={ch.handle}
-                type="button"
-                role="radio"
-                aria-checked={selectedChannel === ch.handle}
-                className={`yts-channel-pill ${selectedChannel === ch.handle ? "active" : ""}`}
-                onClick={() => handleSelectChannel(ch.handle)}
-              >
-                {ch.name}
-              </button>
-            ))}
-          </div>
+        {isIdle && (
+          <p className="yts-header-sub">
+            {activeChannelObj ? (
+              <>
+                ค้นหาลึกถึงระดับวินาทีจากช่อง{" "}
+                <a
+                  href={`https://www.youtube.com/${activeChannelObj.handle}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="yts-channel-link"
+                >
+                  {activeChannelObj.name} <i className="ti ti-arrow-up-right" />
+                </a>
+              </>
+            ) : (
+              <>
+                ค้นหาลึกถึงระดับวินาทีจาก
+                {stats?.transcribed_count ? ` ${Number(stats.transcribed_count).toLocaleString()} คลิป` : ""}{" "}
+                (
+                {channels.map((ch, idx) => (
+                  <span key={ch.handle}>
+                    {idx > 0 && " · "}
+                    <a
+                      href={`https://www.youtube.com/${ch.handle}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="yts-channel-link"
+                    >
+                      {ch.name}
+                    </a>
+                  </span>
+                ))}
+                )
+              </>
+            )}
+          </p>
         )}
       </header>
 
@@ -800,45 +847,32 @@ export default function YouTubeTranscriptSearch({
         </div>
       )}
 
-      {/* Mode Selector ABOVE the Search Bar so users pick intent before typing */}
-      <div className="yts-nav-strip">
-        <div className="yts-mode-group">
-          <span className="yts-mode-prompt">จำได้แบบไหน:</span>
-          <div className="yts-mode-tabs" role="tablist" aria-label="เลือกวิธีค้นหา">
-            {SEARCH_MODES.map((m) => {
-              const active = subView === "search" && mode === m.id
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  className={`yts-mode-tab ${active ? "active" : ""}`}
-                  onClick={() => {
-                    setSubView("search")
-                    setMode(m.id)
-                    if (hasSearched && (lastSearchedQuery || query.trim())) {
-                      runSearch({ overrideQuery: query.trim() || lastSearchedQuery, overrideMode: m.id })
-                    }
-                  }}
-                >
-                  <i className={`ti ${m.icon}`} />
-                  <span>{m.label}</span>
-                </button>
-              )
-            })}
-          </div>
+      {/* Clean 3-Mode Segmented Bar ABOVE Search Bar */}
+      {subView === "search" && (
+        <div className="yts-mode-segment" role="tablist" aria-label="เลือกวิธีค้นหา">
+          {SEARCH_MODES.map((m) => {
+            const active = mode === m.id
+            return (
+              <button
+                key={m.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                className={`yts-seg-btn ${active ? "active" : ""}`}
+                onClick={() => {
+                  setMode(m.id)
+                  if (hasSearched && (lastSearchedQuery || query.trim())) {
+                    runSearch({ overrideQuery: query.trim() || lastSearchedQuery, overrideMode: m.id })
+                  }
+                }}
+              >
+                <i className={`ti ${m.icon}`} />
+                <span>{m.label}</span>
+              </button>
+            )
+          })}
         </div>
-
-        <button
-          type="button"
-          className={`yts-bookmark-link ${subView === "bookmarks" ? "active" : ""}`}
-          onClick={() => setSubView((v) => (v === "bookmarks" ? "search" : "bookmarks"))}
-        >
-          <i className={`ti ${subView === "bookmarks" ? "ti-bookmark-filled" : "ti-bookmark"}`} />
-          <span>บุ๊กมาร์ก{bookmarks.length > 0 ? ` (${bookmarks.length})` : ""}</span>
-        </button>
-      </div>
+      )}
 
       {/* Single Clean Search Bar */}
       {subView === "search" && (
@@ -948,24 +982,100 @@ export default function YouTubeTranscriptSearch({
         <section className="yts-bookmarks-section">
           <div className="yts-bookmarks-head">
             <div>
-              <h2 className="yts-bookmarks-title">
-                ช่วงเวลาที่บันทึกไว้ <span>({bookmarks.length})</span>
-              </h2>
+              <div className="yts-bookmarks-title-row">
+                <h2 className="yts-bookmarks-title">
+                  บุ๊กมาร์ก <span>({bookmarks.length})</span>
+                </h2>
+                <span className={`yts-storage-badge ${isCloudSynced ? "cloud" : "local"}`}>
+                  <i className={`ti ${isCloudSynced ? "ti-cloud-check" : "ti-device-laptop"}`} />
+                  {isCloudSynced ? "ในบัญชี" : "ในเครื่องนี้"}
+                </span>
+              </div>
               <span className="yts-bookmarks-meta">
-                <i className={`ti ${isCloudSynced ? "ti-cloud-check" : "ti-device-laptop"}`} />
                 {isCloudSynced
-                  ? "ซิงก์กับบัญชีสมาชิกตอลิบแล้ว — เปิดดูข้ามเครื่องได้"
-                  : "บันทึกไว้ในเครื่องนี้ (เข้าสู่ระบบเพื่อซิงก์ข้ามเครื่อง)"}
+                  ? `ซิงก์กับบัญชี${accountLabel ? ` (${accountLabel})` : "ตอลิบ"} — เปิดดูข้ามเครื่องได้`
+                  : "เก็บไว้เฉพาะเบราว์เซอร์เครื่องนี้ (เข้าสู่ระบบเพื่อเก็บในบัญชี)"}
               </span>
             </div>
-            <button
-              type="button"
-              className="yts-inline-link"
-              onClick={() => setSubView("search")}
-            >
-              <i className="ti ti-arrow-left" /> กลับไปค้นหา
-            </button>
+
+            <div className="yts-bm-head-actions">
+              {bookmarks.length > 0 && (
+                <button
+                  type="button"
+                  className={`yts-bm-manage-btn ${bmSelectMode ? "active" : ""}`}
+                  onClick={() => {
+                    setBmSelectMode((v) => !v)
+                    setBmSelectedKeys([])
+                  }}
+                >
+                  <i className={`ti ${bmSelectMode ? "ti-check" : "ti-checks"}`} />
+                  {bmSelectMode ? "เสร็จสิ้น" : "จัดการ"}
+                </button>
+              )}
+              <button
+                type="button"
+                className="yts-inline-link"
+                onClick={() => {
+                  setBmSelectMode(false)
+                  setBmSelectedKeys([])
+                  setSubView("search")
+                }}
+              >
+                <i className="ti ti-arrow-left" /> กลับค้นหา
+              </button>
+            </div>
           </div>
+
+          {/* Prompt to import guest local bookmarks into the signed-in account */}
+          {isCloudSynced && guestBookmarkCount > 0 && (
+            <div className="yts-import-banner">
+              <span>
+                <i className="ti ti-device-laptop" /> พบ <strong>{guestBookmarkCount}</strong> รายการที่เคยบันทึกไว้ในเครื่องนี้ก่อนเข้าสู่ระบบ
+              </span>
+              <button type="button" className="yts-import-btn" onClick={importGuestBookmarks}>
+                ย้ายเข้าบัญชีนี้
+              </button>
+            </div>
+          )}
+
+          {/* Bulk Action Bar (shown in Select Mode) */}
+          {bmSelectMode && bookmarks.length > 0 && (
+            <div className="yts-bm-bulk-bar">
+              <button type="button" className="yts-inline-link" onClick={toggleSelectAllBm}>
+                {bmSelectedKeys.length === filteredBookmarks.length && filteredBookmarks.length > 0
+                  ? "ยกเลิกเลือกทั้งหมด"
+                  : `เลือกทั้งหมด (${filteredBookmarks.length})`}
+              </button>
+              <div className="yts-bm-bulk-right">
+                <button
+                  type="button"
+                  className="yts-bulk-del-btn"
+                  disabled={bmSelectedKeys.length === 0}
+                  onClick={handleBulkDeleteBm}
+                >
+                  <i className="ti ti-trash" /> ลบที่เลือก ({bmSelectedKeys.length})
+                </button>
+                <button type="button" className="yts-inline-link danger" onClick={handleClearAllBm}>
+                  ลบทั้งหมด
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Search within bookmarks when there are more than 4 items */}
+          {bookmarks.length > 4 && (
+            <div className="yts-inline-search">
+              <i className="ti ti-search" />
+              <input
+                value={bmSearch}
+                onChange={(e) => {
+                  setBmSearch(e.target.value)
+                  setBmVisibleCount(8)
+                }}
+                placeholder="ค้นหาในบุ๊กมาร์กที่บันทึกไว้..."
+              />
+            </div>
+          )}
 
           {bookmarks.length === 0 ? (
             <div className="yts-center-state yts-bookmarks-empty">
@@ -973,111 +1083,165 @@ export default function YouTubeTranscriptSearch({
               <span>ยังไม่มีช่วงเวลาที่บันทึกไว้</span>
               <p>กดไอคอนบุ๊กมาร์กที่ผลการค้นหาหรือในหน้าต่างเล่นคลิป เพื่อเก็บช่วงเวลาสำคัญไว้ฟังย้อนหลัง</p>
             </div>
+          ) : filteredBookmarks.length === 0 ? (
+            <div className="yts-center-state">
+              <span>ไม่พบบุ๊กมาร์กที่ตรงกับ “{bmSearch}”</span>
+            </div>
           ) : (
-            <div className="yts-bookmark-list">
-              {bookmarks.map((bm) => {
-                const startSec = Math.max(0, Math.floor(Number(bm.start) || 0))
-                const ts = bm.timestamp || formatSeconds(startSec)
-                const thumb = `https://img.youtube.com/vi/${bm.video_id}/mqdefault.jpg`
-                const playPayload = {
-                  videoId: bm.video_id,
-                  title: bm.video_title,
-                  start: startSec,
-                  timestamp: ts,
-                  text: bm.text,
-                }
+            <>
+              <div className="yts-bookmark-list">
+                {visibleBookmarks.map((bm) => {
+                  const startSec = Math.max(0, Math.floor(Number(bm.start) || 0))
+                  const ts = bm.timestamp || formatSeconds(startSec)
+                  const bKey = getBookmarkKey(bm.video_id, startSec)
+                  const checked = bmSelectedKeys.includes(bKey)
+                  const thumb = `https://img.youtube.com/vi/${bm.video_id}/mqdefault.jpg`
+                  const playPayload = {
+                    videoId: bm.video_id,
+                    title: bm.video_title,
+                    start: startSec,
+                    timestamp: ts,
+                    text: bm.text,
+                  }
 
-                return (
-                  <article key={`${bm.video_id}:${startSec}`} className="yts-bookmark-item">
-                    <button
-                      type="button"
-                      className="yts-thumb-btn yts-bm-thumb"
-                      onClick={() => handleOpenPlayer(playPayload)}
-                      aria-label={`เล่น ${bm.video_title} ที่ ${ts}`}
+                  return (
+                    <article
+                      key={bKey}
+                      className={`yts-bookmark-item ${bmSelectMode && checked ? "selected" : ""}`}
                     >
-                      <img src={thumb} alt={bm.video_title || "ภาพปกคลิป"} loading="lazy" />
-                      <span className="yts-thumb-play">
-                        <i className="ti ti-player-play-filled" />
-                      </span>
-                      <span className="yts-thumb-ts">{ts}</span>
-                    </button>
-
-                    <div className="yts-bm-body">
-                      <h3 className="yts-result-title" onClick={() => handleOpenPlayer(playPayload)}>
-                        {bm.video_title || `วิดีโอ (${bm.video_id})`}
-                      </h3>
-
-                      {bm.text && (
-                        <blockquote className="yts-bm-quote" onClick={() => handleOpenPlayer(playPayload)}>
-                          “{bm.text}”
-                        </blockquote>
+                      {bmSelectMode && (
+                        <label className="yts-bm-checkbox">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleBmKey(bKey)}
+                            aria-label={`เลือก ${bm.video_title}`}
+                          />
+                        </label>
                       )}
 
-                      <div className="yts-bm-actions">
-                        <button
-                          type="button"
-                          className="yts-time-pill clickable"
-                          onClick={() => handleOpenPlayer(playPayload)}
+                      <button
+                        type="button"
+                        className="yts-thumb-btn yts-bm-thumb"
+                        onClick={() => (bmSelectMode ? toggleBmKey(bKey) : handleOpenPlayer(playPayload))}
+                        aria-label={`เล่น ${bm.video_title} ที่ ${ts}`}
+                      >
+                        <img src={thumb} alt={bm.video_title || "ภาพปกคลิป"} loading="lazy" />
+                        <span className="yts-thumb-play">
+                          <i className="ti ti-player-play-filled" />
+                        </span>
+                        <span className="yts-thumb-ts">{ts}</span>
+                      </button>
+
+                      <div className="yts-bm-body">
+                        <h3
+                          className="yts-result-title"
+                          onClick={() => (bmSelectMode ? toggleBmKey(bKey) : handleOpenPlayer(playPayload))}
                         >
-                          <i className="ti ti-player-play" /> เล่น {ts}
-                        </button>
-                        <button
-                          type="button"
-                          className="yts-inline-link"
-                          onClick={() =>
-                            handleOpenTranscript({
-                              videoId: bm.video_id,
-                              title: bm.video_title,
-                              start: startSec,
-                            })
-                          }
-                        >
-                          สคริปต์เต็ม
-                        </button>
-                        <span className="yts-dot">·</span>
-                        <button
-                          type="button"
-                          className="yts-inline-link"
-                          onClick={() =>
-                            copyMatchLink(bm.video_id, bm.video_title, {
-                              start: startSec,
-                              timestamp: ts,
-                              text: bm.text || bm.video_title,
-                            })
-                          }
-                        >
-                          คัดลอก
-                        </button>
-                        <span className="yts-dot">·</span>
-                        <a
-                          href={getYouTubeWatchUrl(bm.video_id, startSec)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="yts-inline-link"
-                        >
-                          YouTube
-                        </a>
-                        <span className="yts-dot">·</span>
-                        <button
-                          type="button"
-                          className="yts-inline-link danger"
-                          onClick={() => removeBookmark(bm.video_id, bm.start)}
-                        >
-                          ลบ
-                        </button>
+                          {bm.video_title || `วิดีโอ (${bm.video_id})`}
+                        </h3>
+
+                        {bm.text && (
+                          <blockquote
+                            className="yts-bm-quote"
+                            onClick={() => (bmSelectMode ? toggleBmKey(bKey) : handleOpenPlayer(playPayload))}
+                          >
+                            “{bm.text}”
+                          </blockquote>
+                        )}
+
+                        {!bmSelectMode && (
+                          <div className="yts-bm-actions">
+                            <button
+                              type="button"
+                              className="yts-inline-link"
+                              onClick={() =>
+                                handleOpenTranscript({
+                                  videoId: bm.video_id,
+                                  title: bm.video_title,
+                                  start: startSec,
+                                })
+                              }
+                            >
+                              สคริปต์เต็ม
+                            </button>
+                            <span className="yts-dot">·</span>
+                            <button
+                              type="button"
+                              className="yts-inline-link"
+                              onClick={() =>
+                                copyMatchLink(bm.video_id, bm.video_title, {
+                                  start: startSec,
+                                  timestamp: ts,
+                                  text: bm.text || bm.video_title,
+                                })
+                              }
+                            >
+                              คัดลอก
+                            </button>
+                            <span className="yts-dot">·</span>
+                            <a
+                              href={getYouTubeWatchUrl(bm.video_id, startSec)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="yts-inline-link"
+                            >
+                              YouTube
+                            </a>
+                            <span className="yts-dot">·</span>
+                            <button
+                              type="button"
+                              className="yts-inline-link danger"
+                              onClick={() => removeBookmark(bm.video_id, bm.start)}
+                            >
+                              ลบ
+                            </button>
+                          </div>
+                        )}
                       </div>
-                    </div>
-                  </article>
-                )
-              })}
-            </div>
+                    </article>
+                  )
+                })}
+              </div>
+
+              {filteredBookmarks.length > bmVisibleCount && (
+                <div className="yts-loadmore-wrap">
+                  <button
+                    type="button"
+                    className="yts-fallback-btn"
+                    onClick={() => setBmVisibleCount((c) => c + 10)}
+                  >
+                    แสดงเพิ่ม (เหลืออีก {filteredBookmarks.length - bmVisibleCount} รายการ)
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </section>
       ) : (
         <>
-          {/* Discovery chips ONLY when idle — examples adapt to the selected mode so users learn by example */}
+          {/* Discovery chips + subtle channel picker ONLY when idle */}
           {isIdle && (
             <div className="yts-discovery">
+              {channels.length > 1 && (
+                <div className="yts-idle-channel-row">
+                  <span className="yts-history-label">ช่อง:</span>
+                  <select
+                    className="yts-channel-select"
+                    value={selectedChannel}
+                    onChange={(e) => handleSelectChannel(e.target.value)}
+                    aria-label="เลือกช่อง YouTube"
+                  >
+                    <option value="all">ทุกช่อง ({channels.length} ช่อง)</option>
+                    {channels.map((ch) => (
+                      <option key={ch.handle} value={ch.handle}>
+                        {ch.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               <div className="yts-chip-row">
                 {(activeModeObj.examples || []).map((topic) => (
                   <button
@@ -1149,28 +1313,26 @@ export default function YouTubeTranscriptSearch({
 
           {!loading && hasSearched && !error && (
             <div className="yts-results-section">
-              <div className="yts-results-meta">
-                <span>
-                  พบ <strong>{totalVideos.toLocaleString()}</strong> คลิป สำหรับ “{lastSearchedQuery}”
-                </span>
-                {suggestedModeObj && (
-                  <button
-                    type="button"
-                    className="yts-inline-link"
-                    title={resolvedSuggestion.reason || undefined}
-                    onClick={() => {
-                      setMode(suggestedModeObj.id)
-                      runSearch({ overrideQuery: lastSearchedQuery, overrideMode: suggestedModeObj.id })
-                    }}
+              {/* Single Compact Filter Strip: Channel Dropdown + Result Type Filters */}
+              <div className="yts-result-filters" role="tablist" aria-label="กรองช่องและประเภทผลลัพธ์">
+                {channels.length > 1 && (
+                  <select
+                    className="yts-channel-select"
+                    value={selectedChannel}
+                    onChange={(e) => handleSelectChannel(e.target.value)}
+                    aria-label="เลือกช่อง YouTube"
                   >
-                    ยังไม่เจอ? ลองแบบ “{suggestedModeObj.label}” →
-                  </button>
+                    <option value="all">ทุกช่อง</option>
+                    {channels.map((ch) => (
+                      <option key={ch.handle} value={ch.handle}>
+                        {ch.name}
+                      </option>
+                    ))}
+                  </select>
                 )}
-              </div>
 
-              {results.length > 0 && (
-                <div className="yts-result-filters" role="tablist" aria-label="กรองประเภทผลลัพธ์">
-                  {[
+                {results.length > 0 &&
+                  [
                     { id: "all", label: "ทั้งหมด", count: effectiveCounts.all },
                     { id: "title", label: "ตรงชื่อคลิป", count: effectiveCounts.title },
                     { id: "transcript", label: "พบในคำพูด", count: effectiveCounts.transcript },
@@ -1187,8 +1349,26 @@ export default function YouTubeTranscriptSearch({
                       <span className="yts-filter-count">{tab.count.toLocaleString()}</span>
                     </button>
                   ))}
-                </div>
-              )}
+              </div>
+
+              <div className="yts-results-meta">
+                <span>
+                  พบ <strong>{totalVideos.toLocaleString()}</strong> คลิป
+                </span>
+                {suggestedModeObj && (
+                  <button
+                    type="button"
+                    className="yts-inline-link"
+                    title={resolvedSuggestion.reason || undefined}
+                    onClick={() => {
+                      setMode(suggestedModeObj.id)
+                      runSearch({ overrideQuery: lastSearchedQuery, overrideMode: suggestedModeObj.id })
+                    }}
+                  >
+                    ลองแบบ “{suggestedModeObj.label}” →
+                  </button>
+                )}
+              </div>
 
               {aiHint && (
                 <div className="yts-ai-hint">

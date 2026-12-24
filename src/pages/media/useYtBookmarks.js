@@ -10,7 +10,7 @@ function getStorageKey(uid) {
   return `${STORAGE_PREFIX}${uid || "guest"}`
 }
 
-function bookmarkKey(videoId, start) {
+export function getBookmarkKey(videoId, start) {
   return `${videoId}:${Math.floor(Number(start) || 0)}`
 }
 
@@ -35,11 +35,14 @@ function writeLocalBookmarks(uid, items) {
 export function useYtBookmarks(authState) {
   const uid = authState?.user?.uid || null
   const [bookmarks, setBookmarks] = useState(() => readLocalBookmarks(uid))
+  const [guestCount, setGuestCount] = useState(() => (uid ? readLocalBookmarks(null).length : 0))
   const [syncing, setSyncing] = useState(false)
 
   // Switch & hydrate strictly scoped to the active uid (never bleed across accounts on the same browser)
   useEffect(() => {
     setBookmarks(readLocalBookmarks(uid))
+    setGuestCount(uid ? readLocalBookmarks(null).length : 0)
+
     if (!uid) {
       setSyncing(false)
       return
@@ -84,18 +87,18 @@ export function useYtBookmarks(authState) {
 
   const isBookmarked = useCallback(
     (videoId, start) => {
-      const key = bookmarkKey(videoId, start)
-      return bookmarks.some((b) => bookmarkKey(b.video_id, b.start) === key)
+      const key = getBookmarkKey(videoId, start)
+      return bookmarks.some((b) => getBookmarkKey(b.video_id, b.start) === key)
     },
     [bookmarks]
   )
 
   const toggleBookmark = useCallback(
     ({ videoId, videoTitle, text, start, timestamp }) => {
-      const key = bookmarkKey(videoId, start)
-      const exists = bookmarks.some((b) => bookmarkKey(b.video_id, b.start) === key)
+      const key = getBookmarkKey(videoId, start)
+      const exists = bookmarks.some((b) => getBookmarkKey(b.video_id, b.start) === key)
       if (exists) {
-        persist(bookmarks.filter((b) => bookmarkKey(b.video_id, b.start) !== key))
+        persist(bookmarks.filter((b) => getBookmarkKey(b.video_id, b.start) !== key))
         toast.success("ลบออกจากบุ๊กมาร์กแล้ว")
         return false
       }
@@ -119,12 +122,61 @@ export function useYtBookmarks(authState) {
 
   const removeBookmark = useCallback(
     (videoId, start) => {
-      const key = bookmarkKey(videoId, start)
-      persist(bookmarks.filter((b) => bookmarkKey(b.video_id, b.start) !== key))
+      const key = getBookmarkKey(videoId, start)
+      persist(bookmarks.filter((b) => getBookmarkKey(b.video_id, b.start) !== key))
       toast.success("ลบออกจากบุ๊กมาร์กแล้ว")
     },
     [bookmarks, persist]
   )
 
-  return { bookmarks, isBookmarked, toggleBookmark, removeBookmark, syncing, isCloudSynced: Boolean(uid) }
+  const removeManyBookmarks = useCallback(
+    (keys = []) => {
+      const keySet = new Set(keys)
+      if (keySet.size === 0) return
+      persist(bookmarks.filter((b) => !keySet.has(getBookmarkKey(b.video_id, b.start))))
+      toast.success(`ลบ ${keySet.size} รายการแล้ว`)
+    },
+    [bookmarks, persist]
+  )
+
+  const clearAllBookmarks = useCallback(() => {
+    persist([])
+    toast.success("ล้างบุ๊กมาร์กทั้งหมดแล้ว")
+  }, [persist])
+
+  const importGuestBookmarks = useCallback(() => {
+    if (!uid) return
+    const guestItems = readLocalBookmarks(null)
+    if (guestItems.length === 0) {
+      setGuestCount(0)
+      return
+    }
+    const map = new Map()
+    for (const item of [...bookmarks, ...guestItems]) {
+      if (!item?.video_id) continue
+      const k = getBookmarkKey(item.video_id, item.start)
+      if (!map.has(k)) map.set(k, item)
+    }
+    const merged = Array.from(map.values()).sort(
+      (a, b) => (b.bookmarked_at || 0) - (a.bookmarked_at || 0)
+    )
+    persist(merged)
+    writeLocalBookmarks(null, [])
+    setGuestCount(0)
+    toast.success(`ย้าย ${guestItems.length} รายการจากเครื่องนี้เข้าบัญชีแล้ว`)
+  }, [uid, bookmarks, persist])
+
+  return {
+    bookmarks,
+    isBookmarked,
+    toggleBookmark,
+    removeBookmark,
+    removeManyBookmarks,
+    clearAllBookmarks,
+    importGuestBookmarks,
+    guestBookmarkCount: guestCount,
+    syncing,
+    isCloudSynced: Boolean(uid),
+    accountLabel: authState?.user?.displayName || authState?.user?.email || null,
+  }
 }
