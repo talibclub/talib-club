@@ -33,7 +33,11 @@ export default function ApkUpdateBanner() {
 
   useEffect(() => {
     const cap = typeof window !== "undefined" ? window.Capacitor : null
-    if (!cap?.isNativePlatform?.()) return
+    const isAndroidWebView =
+      typeof navigator !== "undefined" &&
+      /; wv\)/i.test(navigator.userAgent) &&
+      /android/i.test(navigator.userAgent)
+    if (!cap?.isNativePlatform?.() && !isAndroidWebView) return
 
     let cancelled = false
     const checkUpdate = async () => {

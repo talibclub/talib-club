@@ -5,6 +5,18 @@
       "destination": "/api/files?mode=legacy"
     },
     {
+      "source": "/api/app-version",
+      "destination": "/api/files?mode=app-version"
+    },
+    {
+      "source": "/api/widget-feed",
+      "destination": "/api/files?mode=widget-feed"
+    },
+    {
+      "source": "/api/download-apk",
+      "destination": "/api/files?mode=download-apk"
+    },
+    {
       "source": "/__/auth/:path*",
       "destination": "https://talib-club-web.firebaseapp.com/__/auth/:path*"
     },
