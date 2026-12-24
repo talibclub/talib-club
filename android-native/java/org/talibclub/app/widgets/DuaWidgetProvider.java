@@ -49,7 +49,7 @@ public class DuaWidgetProvider extends AppWidgetProvider {
 
     private static void updateWidget(Context ctx, AppWidgetManager mgr, int widgetId) {
         RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget_dua);
-        WidgetThemeHelper.Palette p = WidgetThemeHelper.resolve(ctx);
+        WidgetThemeHelper.Palette p = WidgetThemeHelper.resolve(ctx, widgetId);
         WidgetThemeHelper.applyRootBackground(views, R.id.dw_root, p);
         views.setInt(R.id.dw_body, "setBackgroundResource", p.innerCardRes);
         views.setInt(R.id.dw_cat, "setBackgroundResource", p.pillBgRes);
@@ -75,6 +75,7 @@ public class DuaWidgetProvider extends AppWidgetProvider {
         views.setTextColor(R.id.dw_th, p.textSecondary);
 
         views.setOnClickPendingIntent(R.id.dw_body, WidgetThemeHelper.openAppIntent(ctx, "/duas", 7430));
+        views.setOnClickPendingIntent(R.id.dw_source, WidgetThemeHelper.openConfigIntent(ctx, widgetId, 7432));
         views.setOnClickPendingIntent(R.id.dw_next_btn, WidgetThemeHelper.broadcastIntent(ctx, DuaWidgetProvider.class, ACTION_NEXT_DUA, 7431));
 
         mgr.updateAppWidget(widgetId, views);

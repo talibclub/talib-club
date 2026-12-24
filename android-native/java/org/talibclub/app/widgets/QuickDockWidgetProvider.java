@@ -32,8 +32,9 @@ public class QuickDockWidgetProvider extends AppWidgetProvider {
 
     private static void updateWidget(Context ctx, AppWidgetManager mgr, int widgetId) {
         RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget_quick_dock);
-        WidgetThemeHelper.Palette p = WidgetThemeHelper.resolve(ctx);
+        WidgetThemeHelper.Palette p = WidgetThemeHelper.resolve(ctx, widgetId);
         WidgetThemeHelper.applyRootBackground(views, R.id.qd_root, p);
+        views.setOnClickPendingIntent(R.id.qd_root, WidgetThemeHelper.openConfigIntent(ctx, widgetId, 7449));
 
         int[] tileIds = { R.id.qd_articles, R.id.qd_library, R.id.qd_quran, R.id.qd_reader };
         int[] iconIds = { R.id.qd_ico_articles, R.id.qd_ico_library, R.id.qd_ico_quran, R.id.qd_ico_reader };

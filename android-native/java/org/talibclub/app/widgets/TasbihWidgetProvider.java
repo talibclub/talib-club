@@ -74,7 +74,7 @@ public class TasbihWidgetProvider extends AppWidgetProvider {
 
     private static void updateWidget(Context ctx, AppWidgetManager mgr, int widgetId) {
         RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget_tasbih);
-        WidgetThemeHelper.Palette p = WidgetThemeHelper.resolve(ctx);
+        WidgetThemeHelper.Palette p = WidgetThemeHelper.resolve(ctx, widgetId);
         WidgetThemeHelper.applyRootBackground(views, R.id.tb_root, p);
         views.setInt(R.id.tb_phrase_pill, "setBackgroundResource", p.pillBgRes);
         views.setTextColor(R.id.tb_phrase_pill, p.accent);
@@ -100,6 +100,7 @@ public class TasbihWidgetProvider extends AppWidgetProvider {
         views.setOnClickPendingIntent(R.id.tb_center_card, WidgetThemeHelper.broadcastIntent(ctx, TasbihWidgetProvider.class, ACTION_TASBIH_TAP, 7471));
         views.setOnClickPendingIntent(R.id.tb_plus_btn, WidgetThemeHelper.broadcastIntent(ctx, TasbihWidgetProvider.class, ACTION_TASBIH_TAP, 7472));
         views.setOnClickPendingIntent(R.id.tb_reset_btn, WidgetThemeHelper.broadcastIntent(ctx, TasbihWidgetProvider.class, ACTION_TASBIH_RESET, 7473));
+        views.setOnClickPendingIntent(R.id.tb_rounds, WidgetThemeHelper.openConfigIntent(ctx, widgetId, 7474));
 
         mgr.updateAppWidget(widgetId, views);
     }

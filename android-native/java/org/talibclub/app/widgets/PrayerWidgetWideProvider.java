@@ -60,7 +60,7 @@ public class PrayerWidgetWideProvider extends AppWidgetProvider {
 
     private static void updateWidget(Context ctx, AppWidgetManager mgr, int widgetId) {
         RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget_prayer_wide);
-        WidgetThemeHelper.Palette p = WidgetThemeHelper.resolve(ctx);
+        WidgetThemeHelper.Palette p = WidgetThemeHelper.resolve(ctx, widgetId);
         WidgetThemeHelper.applyRootBackground(views, R.id.pw_root, p);
         views.setInt(R.id.pw_hero_card, "setBackgroundResource", p.innerCardRes);
         views.setInt(R.id.pw_theme_btn, "setBackgroundResource", p.pillBgRes);
@@ -116,7 +116,7 @@ public class PrayerWidgetWideProvider extends AppWidgetProvider {
         views.setOnClickPendingIntent(R.id.pw_root, WidgetThemeHelper.openQiblaIntent(ctx, 7401));
         views.setOnClickPendingIntent(R.id.pw_qibla_btn, WidgetThemeHelper.openQiblaIntent(ctx, 7402));
         views.setOnClickPendingIntent(R.id.pw_adhan_btn, WidgetThemeHelper.broadcastIntent(ctx, PrayerWidgetWideProvider.class, ACTION_TOGGLE_ADHAN, 7403));
-        views.setOnClickPendingIntent(R.id.pw_theme_btn, WidgetThemeHelper.openConfigIntent(ctx, 7404));
+        views.setOnClickPendingIntent(R.id.pw_theme_btn, WidgetThemeHelper.openConfigIntent(ctx, widgetId, 7404));
 
         mgr.updateAppWidget(widgetId, views);
     }

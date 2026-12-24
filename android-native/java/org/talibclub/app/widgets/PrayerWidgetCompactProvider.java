@@ -35,7 +35,7 @@ public class PrayerWidgetCompactProvider extends AppWidgetProvider {
 
     private static void updateWidget(Context ctx, AppWidgetManager mgr, int widgetId) {
         RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget_prayer_compact);
-        WidgetThemeHelper.Palette p = WidgetThemeHelper.resolve(ctx);
+        WidgetThemeHelper.Palette p = WidgetThemeHelper.resolve(ctx, widgetId);
         WidgetThemeHelper.applyRootBackground(views, R.id.pc_root, p);
         views.setInt(R.id.pc_hijri, "setBackgroundResource", p.pillBgRes);
 
@@ -66,6 +66,7 @@ public class PrayerWidgetCompactProvider extends AppWidgetProvider {
         views.setTextColor(R.id.pc_city, p.textSecondary);
 
         views.setOnClickPendingIntent(R.id.pc_root, WidgetThemeHelper.openQiblaIntent(ctx, 7410));
+        views.setOnClickPendingIntent(R.id.pc_hijri, WidgetThemeHelper.openConfigIntent(ctx, widgetId, 7411));
         mgr.updateAppWidget(widgetId, views);
     }
 }

@@ -83,7 +83,7 @@ public class LatestFeedWidgetProvider extends AppWidgetProvider {
 
     private static void renderFromCache(Context ctx, AppWidgetManager mgr, int widgetId) {
         RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget_latest_feed);
-        WidgetThemeHelper.Palette p = WidgetThemeHelper.resolve(ctx);
+        WidgetThemeHelper.Palette p = WidgetThemeHelper.resolve(ctx, widgetId);
         WidgetThemeHelper.applyRootBackground(views, R.id.lf_root, p);
         views.setInt(R.id.lf_header_pill, "setBackgroundResource", p.pillBgRes);
         views.setTextColor(R.id.lf_header_pill, p.accent);
@@ -146,6 +146,7 @@ public class LatestFeedWidgetProvider extends AppWidgetProvider {
         views.setOnClickPendingIntent(R.id.lf_row1, WidgetThemeHelper.openAppIntent(ctx, path1, 7450));
         views.setOnClickPendingIntent(R.id.lf_row2, WidgetThemeHelper.openAppIntent(ctx, path2, 7451));
         views.setOnClickPendingIntent(R.id.lf_refresh_btn, WidgetThemeHelper.broadcastIntent(ctx, LatestFeedWidgetProvider.class, ACTION_REFRESH_FEED, 7452));
+        views.setOnClickPendingIntent(R.id.lf_header_pill, WidgetThemeHelper.openConfigIntent(ctx, widgetId, 7453));
 
         mgr.updateAppWidget(widgetId, views);
     }

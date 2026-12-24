@@ -82,7 +82,7 @@ public class AdhkarWidgetProvider extends AppWidgetProvider {
 
     private static void updateWidget(Context ctx, AppWidgetManager mgr, int widgetId) {
         RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget_adhkar);
-        WidgetThemeHelper.Palette p = WidgetThemeHelper.resolve(ctx);
+        WidgetThemeHelper.Palette p = WidgetThemeHelper.resolve(ctx, widgetId);
         WidgetThemeHelper.applyRootBackground(views, R.id.aw_root, p);
         views.setInt(R.id.aw_body, "setBackgroundResource", p.innerCardRes);
         views.setInt(R.id.aw_period, "setBackgroundResource", p.pillBgRes);
@@ -119,6 +119,7 @@ public class AdhkarWidgetProvider extends AppWidgetProvider {
         views.setTextViewText(R.id.aw_tap_btn, "แตะนับ " + count + " / " + item.count);
 
         views.setOnClickPendingIntent(R.id.aw_period, WidgetThemeHelper.broadcastIntent(ctx, AdhkarWidgetProvider.class, ACTION_CYCLE_EDITION, 7424));
+        views.setOnClickPendingIntent(R.id.aw_index, WidgetThemeHelper.openConfigIntent(ctx, widgetId, 7425));
         views.setOnClickPendingIntent(R.id.aw_body, WidgetThemeHelper.openAppIntent(ctx, "/duas", 7420));
         views.setOnClickPendingIntent(R.id.aw_prev_btn, WidgetThemeHelper.broadcastIntent(ctx, AdhkarWidgetProvider.class, ACTION_PREV, 7421));
         views.setOnClickPendingIntent(R.id.aw_next_btn, WidgetThemeHelper.broadcastIntent(ctx, AdhkarWidgetProvider.class, ACTION_NEXT, 7422));

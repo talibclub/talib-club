@@ -50,6 +50,33 @@ public final class WidgetPrefs {
         prefs(ctx).edit().putString("widget_theme", theme).apply();
     }
 
+    public static String getThemeForWidget(Context ctx, int appWidgetId) {
+        if (appWidgetId > 0) {
+            String per = prefs(ctx).getString("widget_theme_" + appWidgetId, null);
+            if (per != null && !per.isEmpty()) return per;
+        }
+        return getTheme(ctx);
+    }
+
+    public static void setThemeForWidget(Context ctx, int appWidgetId, String theme) {
+        if (appWidgetId > 0) {
+            prefs(ctx).edit().putString("widget_theme_" + appWidgetId, theme).apply();
+        } else {
+            setTheme(ctx, theme);
+        }
+    }
+
+    public static void setThemeForAllWidgets(Context ctx, String theme) {
+        SharedPreferences sp = prefs(ctx);
+        SharedPreferences.Editor ed = sp.edit();
+        for (String key : sp.getAll().keySet()) {
+            if (key != null && key.startsWith("widget_theme_")) {
+                ed.remove(key);
+            }
+        }
+        ed.putString("widget_theme", theme).apply();
+    }
+
     public static boolean isAdhanEnabled(Context ctx) {
         return prefs(ctx).getBoolean("adhan_enabled", true);
     }

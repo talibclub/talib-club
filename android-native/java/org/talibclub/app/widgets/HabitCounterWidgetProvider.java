@@ -50,7 +50,7 @@ public class HabitCounterWidgetProvider extends AppWidgetProvider {
 
     private static void updateWidget(Context ctx, AppWidgetManager mgr, int widgetId) {
         RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget_habit_counter);
-        WidgetThemeHelper.Palette p = WidgetThemeHelper.resolve(ctx);
+        WidgetThemeHelper.Palette p = WidgetThemeHelper.resolve(ctx, widgetId);
         WidgetThemeHelper.applyRootBackground(views, R.id.hb_root, p);
         views.setInt(R.id.hb_edit_pill, "setBackgroundResource", p.pillBgRes);
         views.setTextColor(R.id.hb_edit_pill, p.accent);
@@ -76,7 +76,7 @@ public class HabitCounterWidgetProvider extends AppWidgetProvider {
         views.setTextColor(R.id.hb_value, p.accent);
         views.setTextColor(R.id.hb_status, p.textSecondary);
 
-        views.setOnClickPendingIntent(R.id.hb_edit_pill, WidgetThemeHelper.openConfigIntent(ctx, 7480));
+        views.setOnClickPendingIntent(R.id.hb_edit_pill, WidgetThemeHelper.openConfigIntent(ctx, widgetId, 7480));
         views.setOnClickPendingIntent(R.id.hb_minus_btn, WidgetThemeHelper.broadcastIntent(ctx, HabitCounterWidgetProvider.class, ACTION_HABIT_DEC, 7481));
         views.setOnClickPendingIntent(R.id.hb_plus_btn, WidgetThemeHelper.broadcastIntent(ctx, HabitCounterWidgetProvider.class, ACTION_HABIT_INC, 7482));
 

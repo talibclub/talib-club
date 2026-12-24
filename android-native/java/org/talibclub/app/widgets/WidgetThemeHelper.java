@@ -41,6 +41,10 @@ public final class WidgetThemeHelper {
         return resolveForTheme(WidgetPrefs.getTheme(ctx));
     }
 
+    public static Palette resolve(Context ctx, int widgetId) {
+        return resolveForTheme(WidgetPrefs.getThemeForWidget(ctx, widgetId));
+    }
+
     public static Palette resolveForTheme(String theme) {
         if (WidgetPrefs.THEME_EMERALD.equals(theme)) {
             // Soft Mint Botanical
@@ -138,12 +142,20 @@ public final class WidgetThemeHelper {
     }
 
     public static PendingIntent openConfigIntent(Context ctx, int requestCode) {
+        return openConfigIntent(ctx, android.appwidget.AppWidgetManager.INVALID_APPWIDGET_ID, requestCode);
+    }
+
+    public static PendingIntent openConfigIntent(Context ctx, int widgetId, int requestCode) {
         Intent intent = new Intent(ctx, WidgetConfigActivity.class);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        if (widgetId > 0) {
+            intent.putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId);
+        }
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         int flags = PendingIntent.FLAG_UPDATE_CURRENT;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             flags |= PendingIntent.FLAG_IMMUTABLE;
         }
-        return PendingIntent.getActivity(ctx, requestCode, intent, flags);
+        int uniqueCode = widgetId > 0 ? (requestCode * 31 + (widgetId & 0x3FFF)) : requestCode;
+        return PendingIntent.getActivity(ctx, uniqueCode, intent, flags);
     }
 }

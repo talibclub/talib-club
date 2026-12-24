@@ -32,7 +32,7 @@ public class ReadingStreakWidgetProvider extends AppWidgetProvider {
 
     private static void updateWidget(Context ctx, AppWidgetManager mgr, int widgetId) {
         RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget_reading_streak);
-        WidgetThemeHelper.Palette p = WidgetThemeHelper.resolve(ctx);
+        WidgetThemeHelper.Palette p = WidgetThemeHelper.resolve(ctx, widgetId);
         WidgetThemeHelper.applyRootBackground(views, R.id.rs_root, p);
         views.setInt(R.id.rs_streak_badge, "setBackgroundResource", p.pillBgRes);
         views.setInt(R.id.rs_flame_ico, "setColorFilter", p.accent);
@@ -57,6 +57,7 @@ public class ReadingStreakWidgetProvider extends AppWidgetProvider {
         views.setTextColor(R.id.rs_book_sub, p.textSecondary);
 
         views.setOnClickPendingIntent(R.id.rs_root, WidgetThemeHelper.openAppIntent(ctx, "/reader", 7460));
+        views.setOnClickPendingIntent(R.id.rs_streak_badge, WidgetThemeHelper.openConfigIntent(ctx, widgetId, 7461));
         mgr.updateAppWidget(widgetId, views);
     }
 }

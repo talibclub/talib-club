@@ -58,7 +58,7 @@ public class WidgetConfigActivity extends Activity {
             appWidgetId = extras.getInt(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID);
         }
 
-        selectedTheme = WidgetPrefs.getTheme(this);
+        selectedTheme = WidgetPrefs.getThemeForWidget(this, appWidgetId);
 
         previewBox = findViewById(R.id.cfg_preview_box);
         previewInner = findViewById(R.id.cfg_prev_inner);
@@ -126,39 +126,56 @@ public class WidgetConfigActivity extends Activity {
         });
         findViewById(R.id.cfg_gps_btn).setOnClickListener(v -> requestLocationAndRefresh());
 
-        findViewById(R.id.cfg_save_btn).setOnClickListener(v -> {
-            WidgetPrefs.setTheme(this, selectedTheme);
-            WidgetPrefs.setAdhanEnabled(this, adhanSwitch.isChecked());
-            int parsedTarget = 0;
-            try {
-                String tStr = habitTargetInput.getText().toString().trim();
-                if (!tStr.isEmpty()) parsedTarget = Integer.parseInt(tStr);
-            } catch (Exception ignored) {}
-            WidgetPrefs.setHabitConfig(this, habitTitleInput.getText().toString(), parsedTarget);
-            WidgetPrefs.refreshFromLastKnownLocation(this);
-            AdhanScheduler.scheduleNextPrayer(this);
+        TextView saveBtn = findViewById(R.id.cfg_save_btn);
+        TextView saveAllBtn = findViewById(R.id.cfg_save_all_btn);
+        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+            saveBtn.setText("บันทึกธีมให้ทุกวิดเจ็ต");
+            saveAllBtn.setVisibility(View.GONE);
+        }
 
-            PrayerWidgetWideProvider.updateAll(this);
-            PrayerWidgetCompactProvider.updateAll(this);
-            AdhkarWidgetProvider.updateAll(this);
-            DuaWidgetProvider.updateAll(this);
-            QuickDockWidgetProvider.updateAll(this);
-            LatestFeedWidgetProvider.updateAll(this);
-            ReadingStreakWidgetProvider.updateAll(this);
-            TasbihWidgetProvider.updateAll(this);
-            HabitCounterWidgetProvider.updateAll(this);
-
-            if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-                Intent result = new Intent();
-                result.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId);
-                setResult(RESULT_OK, result);
-            }
-            Toast.makeText(this, "บันทึกสไตล์วิดเจ็ต Talib Club แล้ว", Toast.LENGTH_SHORT).show();
-            finish();
-        });
+        saveBtn.setOnClickListener(v -> saveAndFinish(false));
+        saveAllBtn.setOnClickListener(v -> saveAndFinish(true));
 
         selectTheme(selectedTheme);
         updatePrePillStyles();
+    }
+
+    private void saveAndFinish(boolean applyAll) {
+        if (applyAll || appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+            WidgetPrefs.setThemeForAllWidgets(this, selectedTheme);
+        } else {
+            WidgetPrefs.setThemeForWidget(this, appWidgetId, selectedTheme);
+        }
+        WidgetPrefs.setAdhanEnabled(this, adhanSwitch.isChecked());
+        int parsedTarget = 0;
+        try {
+            String tStr = habitTargetInput.getText().toString().trim();
+            if (!tStr.isEmpty()) parsedTarget = Integer.parseInt(tStr);
+        } catch (Exception ignored) {}
+        WidgetPrefs.setHabitConfig(this, habitTitleInput.getText().toString(), parsedTarget);
+        WidgetPrefs.refreshFromLastKnownLocation(this);
+        AdhanScheduler.scheduleNextPrayer(this);
+
+        PrayerWidgetWideProvider.updateAll(this);
+        PrayerWidgetCompactProvider.updateAll(this);
+        AdhkarWidgetProvider.updateAll(this);
+        DuaWidgetProvider.updateAll(this);
+        QuickDockWidgetProvider.updateAll(this);
+        LatestFeedWidgetProvider.updateAll(this);
+        ReadingStreakWidgetProvider.updateAll(this);
+        TasbihWidgetProvider.updateAll(this);
+        HabitCounterWidgetProvider.updateAll(this);
+
+        if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+            Intent result = new Intent();
+            result.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId);
+            setResult(RESULT_OK, result);
+        }
+        String msg = (applyAll || appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID)
+            ? "ใช้ธีมนี้กับทุกวิดเจ็ตแล้ว"
+            : "บันทึกธีมเฉพาะวิดเจ็ตนี้แล้ว";
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+        finish();
     }
 
     private void selectPreMinutes(int mins) {
