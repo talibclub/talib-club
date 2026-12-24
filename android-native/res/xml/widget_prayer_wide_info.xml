@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:configure="org.talibclub.app.widgets.WidgetConfigActivity"
     android:initialLayout="@layout/widget_prayer_wide"
     android:previewLayout="@layout/widget_prayer_wide"
     android:minWidth="250dp"

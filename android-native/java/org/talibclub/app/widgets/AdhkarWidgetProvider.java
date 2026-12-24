@@ -109,6 +109,9 @@ public class AdhkarWidgetProvider extends AppWidgetProvider {
 
         views.setTextViewText(R.id.aw_ar, item.ar);
         views.setTextColor(R.id.aw_ar, p.textPrimary);
+        // Auto-scale Arabic font so long adhkar (Ayat al-Kursi / 3 Qul) display completely!
+        float arSizeSp = item.ar.length() > 260 ? 13.5f : (item.ar.length() > 140 ? 15.5f : 18.0f);
+        views.setTextViewTextSize(R.id.aw_ar, android.util.TypedValue.COMPLEX_UNIT_SP, arSizeSp);
 
         views.setTextViewText(R.id.aw_th, item.th);
         views.setTextColor(R.id.aw_th, p.textSecondary);

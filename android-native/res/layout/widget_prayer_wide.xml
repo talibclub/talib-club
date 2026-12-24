@@ -4,10 +4,14 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg_alabaster"
+    android:gravity="center_vertical"
     android:orientation="vertical"
-    android:padding="14dp">
+    android:paddingLeft="14dp"
+    android:paddingTop="12dp"
+    android:paddingRight="14dp"
+    android:paddingBottom="12dp">
 
-    <!-- Top Header: Hijri Date Pill + City + Tidy Theme Pill -->
+    <!-- Top Header -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -23,7 +27,7 @@
             android:maxLines="1"
             android:text="13 เราะญับ 1448 ฮ.ศ."
             android:textColor="#0F6E56"
-            android:textSize="11.5sp"
+            android:textSize="12sp"
             android:textStyle="bold" />
 
         <TextView
@@ -35,36 +39,37 @@
             android:maxLines="1"
             android:text="กรุงเทพฯ"
             android:textColor="#63746D"
-            android:textSize="10.5sp" />
+            android:textSize="11sp" />
 
         <TextView
             android:id="@+id/pw_theme_btn"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/widget_pill_light"
-            android:paddingLeft="9dp"
+            android:paddingLeft="10dp"
             android:paddingTop="3dp"
-            android:paddingRight="9dp"
+            android:paddingRight="10dp"
             android:paddingBottom="3dp"
-            android:text="ธีม"
+            android:text="ตั้งค่า"
             android:textColor="#0F6E56"
-            android:textSize="10sp"
+            android:textSize="10.5sp"
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Soft Layered Hero Card -->
+    <!-- Balanced Hero Card (fills middle evenly, zero dead bottom space!) -->
     <LinearLayout
         android:id="@+id/pw_hero_card"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:layout_marginBottom="8dp"
+        android:layout_height="0dp"
+        android:layout_marginTop="10dp"
+        android:layout_marginBottom="10dp"
+        android:layout_weight="1"
         android:background="@drawable/widget_inner_light"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingLeft="12dp"
+        android:paddingLeft="14dp"
         android:paddingTop="8dp"
-        android:paddingRight="10dp"
+        android:paddingRight="12dp"
         android:paddingBottom="8dp">
 
         <LinearLayout
@@ -77,19 +82,19 @@
                 android:id="@+id/pw_next_title"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="อัศริ · 15:39"
+                android:text="อัศริ · 15:33"
                 android:textColor="#1B2622"
-                android:textSize="16.5sp"
+                android:textSize="18sp"
                 android:textStyle="bold" />
 
             <Chronometer
                 android:id="@+id/pw_countdown"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
+                android:layout_marginTop="2dp"
                 android:countDown="true"
                 android:textColor="#0F6E56"
-                android:textSize="11.5sp"
+                android:textSize="12sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -98,46 +103,46 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/widget_btn_primary"
-            android:paddingLeft="12dp"
-            android:paddingTop="6dp"
-            android:paddingRight="12dp"
-            android:paddingBottom="6dp"
+            android:paddingLeft="14dp"
+            android:paddingTop="7dp"
+            android:paddingRight="14dp"
+            android:paddingBottom="7dp"
             android:text="เสียง: เปิด"
             android:textColor="#FFFFFF"
-            android:textSize="11sp"
+            android:textSize="11.5sp"
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Bottom 5 Prayer Mini-Pills -->
+    <!-- Bottom 5 Prayer Mini-Cards (cozy & evenly spaced) -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:weightSum="5">
 
-        <LinearLayout android:id="@+id/pw_slot0" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="3dp" android:layout_weight="1" android:gravity="center" android:orientation="vertical" android:paddingTop="5dp" android:paddingBottom="5dp">
-            <TextView android:id="@+id/pw_l0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="ฟัจญ์ริ" android:textSize="9.5sp" />
-            <TextView android:id="@+id/pw_t0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="04:41" android:textSize="11.5sp" android:textStyle="bold" />
+        <LinearLayout android:id="@+id/pw_slot0" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="4dp" android:layout_weight="1" android:gravity="center" android:orientation="vertical" android:paddingTop="7dp" android:paddingBottom="7dp">
+            <TextView android:id="@+id/pw_l0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="ฟัจญ์ริ" android:textSize="10sp" />
+            <TextView android:id="@+id/pw_t0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="1dp" android:text="05:14" android:textSize="12sp" android:textStyle="bold" />
         </LinearLayout>
 
-        <LinearLayout android:id="@+id/pw_slot1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="3dp" android:layout_weight="1" android:gravity="center" android:orientation="vertical" android:paddingTop="5dp" android:paddingBottom="5dp">
-            <TextView android:id="@+id/pw_l1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="ซุฮ์ริ" android:textSize="9.5sp" />
-            <TextView android:id="@+id/pw_t1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="12:18" android:textSize="11.5sp" android:textStyle="bold" />
+        <LinearLayout android:id="@+id/pw_slot1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="4dp" android:layout_weight="1" android:gravity="center" android:orientation="vertical" android:paddingTop="7dp" android:paddingBottom="7dp">
+            <TextView android:id="@+id/pw_l1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="ซุฮ์ริ" android:textSize="10sp" />
+            <TextView android:id="@+id/pw_t1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="1dp" android:text="12:19" android:textSize="12sp" android:textStyle="bold" />
         </LinearLayout>
 
-        <LinearLayout android:id="@+id/pw_slot2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="3dp" android:layout_weight="1" android:gravity="center" android:orientation="vertical" android:paddingTop="5dp" android:paddingBottom="5dp">
-            <TextView android:id="@+id/pw_l2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="อัศริ" android:textSize="9.5sp" />
-            <TextView android:id="@+id/pw_t2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="15:39" android:textSize="11.5sp" android:textStyle="bold" />
+        <LinearLayout android:id="@+id/pw_slot2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="4dp" android:layout_weight="1" android:gravity="center" android:orientation="vertical" android:paddingTop="7dp" android:paddingBottom="7dp">
+            <TextView android:id="@+id/pw_l2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="อัศริ" android:textSize="10sp" />
+            <TextView android:id="@+id/pw_t2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="1dp" android:text="15:33" android:textSize="12sp" android:textStyle="bold" />
         </LinearLayout>
 
-        <LinearLayout android:id="@+id/pw_slot3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="3dp" android:layout_weight="1" android:gravity="center" android:orientation="vertical" android:paddingTop="5dp" android:paddingBottom="5dp">
-            <TextView android:id="@+id/pw_l3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="มัฆริบ" android:textSize="9.5sp" />
-            <TextView android:id="@+id/pw_t3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="18:43" android:textSize="11.5sp" android:textStyle="bold" />
+        <LinearLayout android:id="@+id/pw_slot3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="4dp" android:layout_weight="1" android:gravity="center" android:orientation="vertical" android:paddingTop="7dp" android:paddingBottom="7dp">
+            <TextView android:id="@+id/pw_l3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="มัฆริบ" android:textSize="10sp" />
+            <TextView android:id="@+id/pw_t3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="1dp" android:text="17:58" android:textSize="12sp" android:textStyle="bold" />
         </LinearLayout>
 
-        <LinearLayout android:id="@+id/pw_slot4" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical" android:paddingTop="5dp" android:paddingBottom="5dp">
-            <TextView android:id="@+id/pw_l4" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="อิชาอ์" android:textSize="9.5sp" />
-            <TextView android:id="@+id/pw_t4" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="19:57" android:textSize="11.5sp" android:textStyle="bold" />
+        <LinearLayout android:id="@+id/pw_slot4" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical" android:paddingTop="7dp" android:paddingBottom="7dp">
+            <TextView android:id="@+id/pw_l4" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="อิชาอ์" android:textSize="10sp" />
+            <TextView android:id="@+id/pw_t4" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="1dp" android:text="19:14" android:textSize="12sp" android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

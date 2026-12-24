@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.util.TypedValue;
 import android.widget.RemoteViews;
 
 import org.talibclub.app.R;
@@ -66,6 +67,9 @@ public class DuaWidgetProvider extends AppWidgetProvider {
 
         views.setTextViewText(R.id.dw_ar, item.ar);
         views.setTextColor(R.id.dw_ar, p.textPrimary);
+        int arLen = item.ar != null ? item.ar.length() : 0;
+        float arSizeSp = arLen > 240 ? 13.5f : (arLen > 130 ? 15.5f : 18.0f);
+        views.setTextViewTextSize(R.id.dw_ar, TypedValue.COMPLEX_UNIT_SP, arSizeSp);
 
         views.setTextViewText(R.id.dw_th, item.th);
         views.setTextColor(R.id.dw_th, p.textSecondary);
