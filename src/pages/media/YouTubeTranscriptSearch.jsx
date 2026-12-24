@@ -50,12 +50,16 @@ const SEARCH_MODES = [
   },
 ]
 
-const HISTORY_KEY = "talib_yt_search_history_v1"
+const HISTORY_PREFIX = "talib_yt_search_history_v2:"
 const MAX_HISTORY = 6
 
-function readHistory() {
+function getHistoryKey(uid) {
+  return `${HISTORY_PREFIX}${uid || "guest"}`
+}
+
+function readHistory(uid) {
   try {
-    const raw = window.localStorage.getItem(HISTORY_KEY)
+    const raw = window.localStorage.getItem(getHistoryKey(uid))
     const parsed = raw ? JSON.parse(raw) : []
     return Array.isArray(parsed) ? parsed.slice(0, MAX_HISTORY) : []
   } catch {
@@ -102,8 +106,14 @@ export default function YouTubeTranscriptSearch({
   const [loadingMatchesMap, setLoadingMatchesMap] = useState({})
   const [expandedClipsMap, setExpandedClipsMap] = useState({})
 
-  // History
-  const [history, setHistory] = useState(() => readHistory())
+  const uid = authState?.user?.uid || null
+
+  // History (strictly scoped per user uid or guest)
+  const [history, setHistory] = useState(() => readHistory(uid))
+
+  useEffect(() => {
+    setHistory(readHistory(uid))
+  }, [uid])
 
   // Video filter within default channel
   const [filterOpen, setFilterOpen] = useState(false)
@@ -190,18 +200,18 @@ export default function YouTubeTranscriptSearch({
     setHistory((prev) => {
       const next = [cleaned, ...prev.filter((h) => h.toLowerCase() !== cleaned.toLowerCase())].slice(0, MAX_HISTORY)
       try {
-        window.localStorage.setItem(HISTORY_KEY, JSON.stringify(next))
+        window.localStorage.setItem(getHistoryKey(uid), JSON.stringify(next))
       } catch {
         // ignore
       }
       return next
     })
-  }, [])
+  }, [uid])
 
   const clearHistory = () => {
     setHistory([])
     try {
-      window.localStorage.removeItem(HISTORY_KEY)
+      window.localStorage.removeItem(getHistoryKey(uid))
     } catch {
       // ignore
     }
@@ -937,67 +947,129 @@ export default function YouTubeTranscriptSearch({
       {subView === "bookmarks" ? (
         <section className="yts-bookmarks-section">
           <div className="yts-bookmarks-head">
-            <span className="yts-bookmarks-meta">
-              {isCloudSynced
-                ? "ซิงก์กับบัญชีสมาชิกตอลิบแล้ว"
-                : "บันทึกไว้ในเครื่องนี้ (เข้าสู่ระบบเพื่อซิงก์ข้ามเครื่อง)"}
-            </span>
+            <div>
+              <h2 className="yts-bookmarks-title">
+                ช่วงเวลาที่บันทึกไว้ <span>({bookmarks.length})</span>
+              </h2>
+              <span className="yts-bookmarks-meta">
+                <i className={`ti ${isCloudSynced ? "ti-cloud-check" : "ti-device-laptop"}`} />
+                {isCloudSynced
+                  ? "ซิงก์กับบัญชีสมาชิกตอลิบแล้ว — เปิดดูข้ามเครื่องได้"
+                  : "บันทึกไว้ในเครื่องนี้ (เข้าสู่ระบบเพื่อซิงก์ข้ามเครื่อง)"}
+              </span>
+            </div>
+            <button
+              type="button"
+              className="yts-inline-link"
+              onClick={() => setSubView("search")}
+            >
+              <i className="ti ti-arrow-left" /> กลับไปค้นหา
+            </button>
           </div>
 
           {bookmarks.length === 0 ? (
-            <div className="yts-center-state">
-              <i className="ti ti-bookmark-off" style={{ fontSize: 28, opacity: 0.35 }} />
+            <div className="yts-center-state yts-bookmarks-empty">
+              <i className="ti ti-bookmark-off" style={{ fontSize: 30, opacity: 0.35 }} />
               <span>ยังไม่มีช่วงเวลาที่บันทึกไว้</span>
+              <p>กดไอคอนบุ๊กมาร์กที่ผลการค้นหาหรือในหน้าต่างเล่นคลิป เพื่อเก็บช่วงเวลาสำคัญไว้ฟังย้อนหลัง</p>
             </div>
           ) : (
-            <div className="yts-bookmark-grid">
-              {bookmarks.map((bm) => (
-                <div key={`${bm.video_id}:${bm.start}`} className="yts-bookmark-card">
-                  <div className="yts-bookmark-top">
+            <div className="yts-bookmark-list">
+              {bookmarks.map((bm) => {
+                const startSec = Math.max(0, Math.floor(Number(bm.start) || 0))
+                const ts = bm.timestamp || formatSeconds(startSec)
+                const thumb = `https://img.youtube.com/vi/${bm.video_id}/mqdefault.jpg`
+                const playPayload = {
+                  videoId: bm.video_id,
+                  title: bm.video_title,
+                  start: startSec,
+                  timestamp: ts,
+                  text: bm.text,
+                }
+
+                return (
+                  <article key={`${bm.video_id}:${startSec}`} className="yts-bookmark-item">
                     <button
                       type="button"
-                      className="yts-time-pill clickable"
-                      onClick={() =>
-                        handleOpenPlayer({
-                          videoId: bm.video_id,
-                          title: bm.video_title,
-                          start: bm.start,
-                          timestamp: bm.timestamp,
-                          text: bm.text,
-                        })
-                      }
+                      className="yts-thumb-btn yts-bm-thumb"
+                      onClick={() => handleOpenPlayer(playPayload)}
+                      aria-label={`เล่น ${bm.video_title} ที่ ${ts}`}
                     >
-                      <i className="ti ti-player-play" /> {bm.timestamp || formatSeconds(bm.start)}
+                      <img src={thumb} alt={bm.video_title || "ภาพปกคลิป"} loading="lazy" />
+                      <span className="yts-thumb-play">
+                        <i className="ti ti-player-play-filled" />
+                      </span>
+                      <span className="yts-thumb-ts">{ts}</span>
                     </button>
-                    <div className="yts-line-actions always-visible">
-                      <button
-                        type="button"
-                        className="yts-mini-icon-btn"
-                        title="อ่านสคริปต์เต็ม"
-                        onClick={() =>
-                          handleOpenTranscript({
-                            videoId: bm.video_id,
-                            title: bm.video_title,
-                            start: bm.start,
-                          })
-                        }
-                      >
-                        <i className="ti ti-file-text" />
-                      </button>
-                      <button
-                        type="button"
-                        className="yts-mini-icon-btn danger"
-                        title="ลบบุ๊กมาร์ก"
-                        onClick={() => removeBookmark(bm.video_id, bm.start)}
-                      >
-                        <i className="ti ti-trash" />
-                      </button>
+
+                    <div className="yts-bm-body">
+                      <h3 className="yts-result-title" onClick={() => handleOpenPlayer(playPayload)}>
+                        {bm.video_title || `วิดีโอ (${bm.video_id})`}
+                      </h3>
+
+                      {bm.text && (
+                        <blockquote className="yts-bm-quote" onClick={() => handleOpenPlayer(playPayload)}>
+                          “{bm.text}”
+                        </blockquote>
+                      )}
+
+                      <div className="yts-bm-actions">
+                        <button
+                          type="button"
+                          className="yts-time-pill clickable"
+                          onClick={() => handleOpenPlayer(playPayload)}
+                        >
+                          <i className="ti ti-player-play" /> เล่น {ts}
+                        </button>
+                        <button
+                          type="button"
+                          className="yts-inline-link"
+                          onClick={() =>
+                            handleOpenTranscript({
+                              videoId: bm.video_id,
+                              title: bm.video_title,
+                              start: startSec,
+                            })
+                          }
+                        >
+                          สคริปต์เต็ม
+                        </button>
+                        <span className="yts-dot">·</span>
+                        <button
+                          type="button"
+                          className="yts-inline-link"
+                          onClick={() =>
+                            copyMatchLink(bm.video_id, bm.video_title, {
+                              start: startSec,
+                              timestamp: ts,
+                              text: bm.text || bm.video_title,
+                            })
+                          }
+                        >
+                          คัดลอก
+                        </button>
+                        <span className="yts-dot">·</span>
+                        <a
+                          href={getYouTubeWatchUrl(bm.video_id, startSec)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="yts-inline-link"
+                        >
+                          YouTube
+                        </a>
+                        <span className="yts-dot">·</span>
+                        <button
+                          type="button"
+                          className="yts-inline-link danger"
+                          onClick={() => removeBookmark(bm.video_id, bm.start)}
+                        >
+                          ลบ
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                  <div className="yts-bookmark-title">{bm.video_title}</div>
-                  {bm.text && <p className="yts-bookmark-quote">“{bm.text}”</p>}
-                </div>
-              ))}
+                  </article>
+                )
+              })}
             </div>
           )}
         </section>

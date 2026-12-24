@@ -986,52 +986,119 @@ body.dark .yts-time-pill.active {
   color: var(--teal);
 }
 
-/* Bookmarks view */
+/* Bookmarks view — Clean Editorial List matching search results */
 .yts-bookmarks-section {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  padding-top: 6px;
+}
+
+.yts-bookmarks-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--br2);
+}
+
+.yts-bookmarks-title {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.yts-bookmarks-title span {
+  font-weight: 500;
+  color: var(--t3);
 }
 
 .yts-bookmarks-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: 12.5px;
   color: var(--t3);
 }
 
-.yts-bookmark-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 12px;
+.yts-bookmarks-meta i {
+  color: var(--teal);
+  font-size: 14px;
 }
 
-.yts-bookmark-card {
-  padding: 14px;
-  border-radius: 12px;
-  background: var(--card);
-  border: 1px solid var(--br);
+.yts-bookmarks-empty p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--t3);
+  max-width: 400px;
+  line-height: 1.55;
+}
+
+.yts-bookmark-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.yts-bookmark-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--br2);
+}
+
+.yts-bookmark-item:last-child {
+  border-bottom: none;
+}
+
+.yts-bm-thumb {
+  width: 164px;
+}
+
+.yts-thumb-ts {
+  position: absolute;
+  bottom: 6px;
+  right: 6px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.78);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.yts-bm-body {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.yts-bookmark-top {
+.yts-bm-quote {
+  margin: 0;
+  padding: 2px 0 2px 11px;
+  border-left: 2px solid var(--teal);
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--t2);
+  cursor: pointer;
+}
+
+.yts-bm-actions {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
 }
 
-.yts-bookmark-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text);
-  line-height: 1.4;
-}
-
-.yts-bookmark-quote {
-  font-size: 13px;
-  color: var(--t2);
-  line-height: 1.55;
-  margin: 0;
+.yts-inline-link.danger:hover {
+  color: var(--red, #ef4444);
 }
 
 /* Modals (Player + Full Transcript) */
@@ -1332,6 +1399,10 @@ body.dark .yts-jump-chip:hover {
   .yts-thumb-btn {
     width: 108px;
     border-radius: 8px;
+  }
+
+  .yts-bookmark-item {
+    gap: 12px;
   }
 
   .yts-thumb-play {
