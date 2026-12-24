@@ -42,6 +42,7 @@ const Library = lazyWithRetry(() => import("./pages/Library.jsx"))
 const LibraryDetail = lazyWithRetry(() => import("./pages/LibraryDetail.jsx"))
 const Media = lazyWithRetry(() => import("./pages/Media.jsx"))
 const MediaDetail = lazyWithRetry(() => import("./pages/MediaDetail.jsx"))
+const VideoSearch = lazyWithRetry(() => import("./pages/VideoSearch.jsx"))
 const Scholars = lazyWithRetry(() => import("./pages/Scholars.jsx"))
 const Tracking = lazyWithRetry(() => import("./pages/Tracking.jsx"))
 const NotFound = lazyWithRetry(() => import("./pages/NotFound.jsx"))
@@ -86,6 +87,7 @@ const urlToPage = {
   "library-detail": "library-detail",
   "media": "media",
   "media-detail": "media-detail",
+  "video-search": "video-search",
   "scholars": "scholars",
   "quran": "quran",
   "tracking-system": "tracking",
@@ -389,6 +391,7 @@ export default function App() {
                 </RequireLogin>
               } />
               <Route path="/media" element={<Media go={go} ctx={ctx} />} />
+              <Route path="/video-search" element={<VideoSearch go={go} ctx={ctx} authState={authState} />} />
               <Route path="/media-detail" element={<MediaDetail item={ctx} go={go} authState={authState} />} />
               <Route path="/media-detail/:id" element={<MediaDetail item={ctx} go={go} authState={authState} />} />
               <Route path="/media-detail/:id/:slug" element={<MediaDetail item={ctx} go={go} authState={authState} />} />

@@ -181,10 +181,30 @@ export default function Media({ go, ctx }) {
         description="รวมคลิปวิดีโอ พอดแคสต์ และสื่อการเรียนรู้อิสลามวิชาการ จาก YouTube, Spotify และอื่นๆ"
         canonical={`${BASE_URL}/media`}
       />
-      <div style={{ marginBottom: 28 }}>
-        <h1 style={{ marginBottom: 8 }}>มีเดีย</h1>
-        <p>วิดีโอ YouTube และพอดแคสต์ Spotify จาก Talib Club</p>
-        <ContentStatusBanner loading={loading} error={error} isUsingFallback={isUsingFallback} />
+      <div style={{ marginBottom: 28, display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
+        <div>
+          <h1 style={{ marginBottom: 8 }}>มีเดีย</h1>
+          <p>วิดีโอ YouTube และพอดแคสต์ Spotify จาก Talib Club</p>
+          <ContentStatusBanner loading={loading} error={error} isUsingFallback={isUsingFallback} />
+        </div>
+        <button
+          type="button"
+          className="btn btn-outline"
+          onClick={() => go?.("video-search")}
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 7,
+            fontSize: 13,
+            padding: "9px 15px",
+            borderRadius: 12,
+            borderColor: "rgba(69, 214, 182, 0.4)",
+            color: "var(--teal)",
+            background: "var(--teal-bg)",
+          }}
+        >
+          <i className="ti ti-search" /> ค้นคำพูดในคลิปอัซซาบิกูน (3 โหมด)
+        </button>
       </div>
 
       {!selectedPlaylist ? (

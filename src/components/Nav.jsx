@@ -82,6 +82,7 @@ const NAV_LINKS = [
   { id: "articles", label: "บทความ", icon: "ti-file-text" },
   { id: "library", label: "ห้องสมุด", icon: "ti-books" },
   { id: "media", label: "มีเดีย", icon: "ti-player-play" },
+  { id: "video-search", label: "ค้นคลิปอัซซาบิกูน", icon: "ti-search" },
   { id: "scholars", label: "ทำเนียบบุคคล", icon: "ti-users" },
   { id: "openhouse", label: "แหล่งเรียนรู้", icon: "ti-map" },
 ]

@@ -17,6 +17,10 @@
       "destination": "/api/files?mode=download-apk"
     },
     {
+      "source": "/api/yt-search",
+      "destination": "/api/files?mode=yt-search"
+    },
+    {
       "source": "/__/auth/:path*",
       "destination": "https://talib-club-web.firebaseapp.com/__/auth/:path*"
     },
