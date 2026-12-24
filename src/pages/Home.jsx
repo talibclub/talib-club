@@ -57,6 +57,8 @@ function getCreatedMs(item) {
   return Number.isNaN(parsed) ? 0 : parsed
 }
 
+const EXTERNAL_LIBRARY_SOURCES = new Set(["อัลมักตะบะฮ์ อัษรียะฮ์"])
+
 export default function Home({ go, authState, readingSessions = [], onOpenSearch }) {
   const articleQueryOptions = useMemo(() => ({ live: false, limit: 8, orderByField: "date", orderDirection: "desc" }), [])
   const bookQueryOptions = useMemo(() => ({ live: false }), [])
@@ -67,9 +69,17 @@ export default function Home({ go, authState, readingSessions = [], onOpenSearch
   const { items: media, loading: loadingMedia } = useContentCollection("media", MEDIA, null, mediaQueryOptions)
   const { count: scholarCount } = useCollectionCount("scholars")
   const { count: articleCount } = useCollectionCount("articles")
-  const { count: bookCount } = useCollectionCount("books")
   const { count: mediaCount } = useCollectionCount("media")
   const { site } = useSiteSettings(SITE)
+
+  // Count only Talib Club's own published books/journals (exclude bulk-imported external catalog)
+  const talibBookCount = useMemo(() => {
+    return (books || []).filter(b => {
+      if (b.deleted) return false
+      const src = String(b.source || "").trim()
+      return !EXTERNAL_LIBRARY_SOURCES.has(src)
+    }).length
+  }, [books])
 
   const recentArticles = useMemo(() => (articles || []).filter(a => !a.deleted).slice(0, 4), [articles])
   const featuredArticle = recentArticles[0] || null
@@ -245,7 +255,7 @@ export default function Home({ go, authState, readingSessions = [], onOpenSearch
       <section className="home-stats-grid" aria-label="สถิติคลังความรู้">
         {[
           { n: articleCount, l: "บทความวิชาการ", icon: "ti-file-text", target: "articles" },
-          { n: bookCount, l: "หนังสือ & วารสาร", icon: "ti-books", target: "library" },
+          { n: loadingBooks && talibBookCount === 0 ? "…" : talibBookCount, l: "หนังสือ & วารสาร", icon: "ti-books", target: "library" },
           { n: mediaCount, l: "คลังมีเดีย", icon: "ti-player-play", target: "media" },
           { n: scholarCount, l: "ทำเนียบบุคคล", icon: "ti-users", target: "scholars" },
         ].map((s, i) => (
