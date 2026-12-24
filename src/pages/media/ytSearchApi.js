@@ -171,3 +171,52 @@ export function splitHighlightParts(text, terms = []) {
       match: lowerSet.has(part.toLowerCase()),
     }))
 }
+
+const VALID_RESULT_TYPES = new Set(["title", "transcript", "both"])
+const VALID_SEARCH_MODES = new Set(["exact", "smart", "ai"])
+
+export function getItemResultType(item) {
+  const raw = String(item?.result_type || "").toLowerCase()
+  if (VALID_RESULT_TYPES.has(raw)) return raw
+  const hasMatches = Array.isArray(item?.matches) && item.matches.length > 0
+  if (item?.title_matched && hasMatches) return "both"
+  if (item?.title_matched && !hasMatches) return "title"
+  return "transcript"
+}
+
+export function computeResultCounts(items = [], apiCounts = null) {
+  if (
+    apiCounts &&
+    typeof apiCounts === "object" &&
+    typeof apiCounts.all === "number" &&
+    typeof apiCounts.title === "number" &&
+    typeof apiCounts.transcript === "number"
+  ) {
+    return {
+      all: apiCounts.all,
+      title: apiCounts.title,
+      transcript: apiCounts.transcript,
+    }
+  }
+  let title = 0
+  let transcript = 0
+  for (const item of items) {
+    const t = getItemResultType(item)
+    if (t === "title" || t === "both") title += 1
+    if (t === "transcript" || t === "both") transcript += 1
+  }
+  return { all: items.length, title, transcript }
+}
+
+export function resolveSuggestedMode({ currentMode, suggestedMode, suggestedReason }) {
+  const normalized = String(suggestedMode || "").toLowerCase()
+  if (VALID_SEARCH_MODES.has(normalized) && normalized !== currentMode) {
+    return {
+      mode: normalized,
+      reason: typeof suggestedReason === "string" && suggestedReason.trim() ? suggestedReason.trim() : null,
+    }
+  }
+  if (currentMode === "exact") return { mode: "smart", reason: null }
+  if (currentMode === "smart") return { mode: "ai", reason: null }
+  return { mode: null, reason: null }
+}

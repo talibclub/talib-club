@@ -1,10 +1,13 @@
 import { describe, it, expect } from "vitest"
 import { buildUpstreamPayload, checkRateLimit } from "../../api/_yt-search.js"
 import {
+  computeResultCounts,
   formatSeconds,
+  getItemResultType,
   getYouTubeWatchUrl,
   getYouTubeEmbedUrl,
   getMatchBadgeInfo,
+  resolveSuggestedMode,
   splitHighlightParts,
 } from "../pages/media/ytSearchApi.js"
 
@@ -71,5 +74,46 @@ describe("YouTube transcript search client helpers", () => {
     expect(getMatchBadgeInfo("exact").label).toBe("ตรงคำ")
     expect(getMatchBadgeInfo("semantic").label).toBe("ความหมาย")
     expect(getMatchBadgeInfo("new_future_type").label).toBe("ตรงบริบท")
+  })
+
+  it("classifies result_type and computes counts from API or fallback", () => {
+    const items = [
+      { video_id: "a", result_type: "title", matches: [] },
+      { video_id: "b", result_type: "both", matches: [{ start: 10 }] },
+      { video_id: "c", result_type: "transcript", matches: [{ start: 20 }] },
+      { video_id: "d", title_matched: true, matches: [] },
+    ]
+    expect(getItemResultType(items[0])).toBe("title")
+    expect(getItemResultType(items[1])).toBe("both")
+    expect(getItemResultType(items[3])).toBe("title")
+    expect(computeResultCounts(items)).toEqual({ all: 4, title: 3, transcript: 2 })
+    expect(computeResultCounts(items, { all: 50, title: 10, transcript: 45 })).toEqual({
+      all: 50,
+      title: 10,
+      transcript: 45,
+    })
+  })
+
+  it("uses API suggested_mode and suggested_reason before falling back", () => {
+    expect(
+      resolveSuggestedMode({
+        currentMode: "exact",
+        suggestedMode: "ai",
+        suggestedReason: "คำค้นนี้มีลักษณะเล่าเหตุการณ์ ลองใช้โหมด AI จะแม่นยำกว่า",
+      })
+    ).toEqual({
+      mode: "ai",
+      reason: "คำค้นนี้มีลักษณะเล่าเหตุการณ์ ลองใช้โหมด AI จะแม่นยำกว่า",
+    })
+
+    // Falls back gracefully when API returns null
+    expect(resolveSuggestedMode({ currentMode: "exact", suggestedMode: null, suggestedReason: null })).toEqual({
+      mode: "smart",
+      reason: null,
+    })
+    expect(resolveSuggestedMode({ currentMode: "ai", suggestedMode: null, suggestedReason: null })).toEqual({
+      mode: null,
+      reason: null,
+    })
   })
 })

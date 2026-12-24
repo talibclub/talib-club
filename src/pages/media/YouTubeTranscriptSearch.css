@@ -536,6 +536,94 @@ body.dark .yts-bar-submit {
   color: var(--text);
 }
 
+/* Result type filter pills ("ทั้งหมด" / "ตรงชื่อคลิป" / "พบในคำพูด") */
+.yts-result-filters {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.yts-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--br);
+  background: transparent;
+  color: var(--t2);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.yts-filter-pill:hover {
+  border-color: var(--teal);
+  color: var(--text);
+}
+
+.yts-filter-pill.active {
+  background: var(--teal-bg);
+  border-color: var(--teal);
+  color: var(--teal);
+  font-weight: 600;
+}
+
+.yts-filter-count {
+  font-size: 11.5px;
+  opacity: 0.78;
+}
+
+.yts-grouped-results {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.yts-result-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.yts-group-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--t2);
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--br2);
+}
+
+.yts-group-heading i {
+  color: var(--teal);
+  font-size: 14px;
+}
+
+.yts-title-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--teal-bg);
+  color: var(--teal);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.yts-suggest-reason {
+  margin: 0;
+  max-width: 480px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--t3);
+}
+
 .yts-ai-hint {
   display: flex;
   align-items: flex-start;
