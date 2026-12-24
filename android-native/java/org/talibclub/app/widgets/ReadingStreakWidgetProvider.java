@@ -34,7 +34,8 @@ public class ReadingStreakWidgetProvider extends AppWidgetProvider {
         RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget_reading_streak);
         WidgetThemeHelper.Palette p = WidgetThemeHelper.resolve(ctx);
         WidgetThemeHelper.applyRootBackground(views, R.id.rs_root, p);
-        views.setInt(R.id.rs_streak_pill, "setBackgroundResource", p.pillBgRes);
+        views.setInt(R.id.rs_streak_badge, "setBackgroundResource", p.pillBgRes);
+        views.setInt(R.id.rs_flame_ico, "setColorFilter", p.accent);
         views.setTextColor(R.id.rs_streak_pill, p.accent);
         views.setInt(R.id.rs_book_card, "setBackgroundResource", p.innerCardRes);
 
@@ -42,7 +43,7 @@ public class ReadingStreakWidgetProvider extends AppWidgetProvider {
         String bookTitle = WidgetPrefs.getReadingBookTitle(ctx);
         int pageNum = WidgetPrefs.getReadingBookPage(ctx);
 
-        views.setTextViewText(R.id.rs_streak_pill, streak > 0 ? ("🔥 " + streak + " วันติด") : "ห้องอ่าน");
+        views.setTextViewText(R.id.rs_streak_pill, streak > 0 ? (streak + " วันติด") : "ห้องอ่าน");
         views.setTextColor(R.id.rs_label, p.textSecondary);
 
         if (bookTitle != null && !bookTitle.isEmpty()) {

@@ -20,17 +20,18 @@
         android:orientation="vertical"
         android:padding="6dp">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="📖"
-            android:textSize="16sp" />
+        <ImageView
+            android:id="@+id/qd_ico_articles"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:contentDescription="บทความ"
+            android:src="@drawable/ic_widget_article" />
 
         <TextView
             android:id="@+id/qd_lbl_articles"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="4dp"
             android:text="บทความ"
             android:textColor="#1B2622"
             android:textSize="10.5sp"
@@ -48,17 +49,18 @@
         android:orientation="vertical"
         android:padding="6dp">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="📚"
-            android:textSize="16sp" />
+        <ImageView
+            android:id="@+id/qd_ico_library"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:contentDescription="ห้องสมุด"
+            android:src="@drawable/ic_widget_library" />
 
         <TextView
             android:id="@+id/qd_lbl_library"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="4dp"
             android:text="ห้องสมุด"
             android:textColor="#1B2622"
             android:textSize="10.5sp"
@@ -76,17 +78,18 @@
         android:orientation="vertical"
         android:padding="6dp">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="🕌"
-            android:textSize="16sp" />
+        <ImageView
+            android:id="@+id/qd_ico_quran"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:contentDescription="อัลกุรอาน"
+            android:src="@drawable/ic_widget_quran" />
 
         <TextView
             android:id="@+id/qd_lbl_quran"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="4dp"
             android:text="อัลกุรอาน"
             android:textColor="#1B2622"
             android:textSize="10.5sp"
@@ -103,17 +106,18 @@
         android:orientation="vertical"
         android:padding="6dp">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="✍️"
-            android:textSize="16sp" />
+        <ImageView
+            android:id="@+id/qd_ico_reader"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:contentDescription="ห้องอ่าน"
+            android:src="@drawable/ic_widget_reader" />
 
         <TextView
             android:id="@+id/qd_lbl_reader"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="4dp"
             android:text="ห้องอ่าน"
             android:textColor="#1B2622"
             android:textSize="10.5sp"

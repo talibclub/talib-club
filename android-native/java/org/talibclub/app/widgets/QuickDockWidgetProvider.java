@@ -36,11 +36,13 @@ public class QuickDockWidgetProvider extends AppWidgetProvider {
         WidgetThemeHelper.applyRootBackground(views, R.id.qd_root, p);
 
         int[] tileIds = { R.id.qd_articles, R.id.qd_library, R.id.qd_quran, R.id.qd_reader };
+        int[] iconIds = { R.id.qd_ico_articles, R.id.qd_ico_library, R.id.qd_ico_quran, R.id.qd_ico_reader };
         int[] labelIds = { R.id.qd_lbl_articles, R.id.qd_lbl_library, R.id.qd_lbl_quran, R.id.qd_lbl_reader };
         String[] paths = { "/articles", "/library", "/quran", "/reader" };
 
         for (int i = 0; i < 4; i++) {
             views.setInt(tileIds[i], "setBackgroundResource", p.innerCardRes);
+            views.setInt(iconIds[i], "setColorFilter", p.accent);
             views.setTextColor(labelIds[i], p.textPrimary);
             views.setOnClickPendingIntent(tileIds[i], WidgetThemeHelper.openAppIntent(ctx, paths[i], 7440 + i));
         }
