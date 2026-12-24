@@ -107,8 +107,18 @@ public final class WidgetThemeHelper {
     }
 
     public static PendingIntent openAppIntent(Context ctx, String path, int requestCode) {
-        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://talibclub.org" + path));
-        intent.setPackage(ctx.getPackageName());
+        Intent intent = new Intent(ctx, org.talibclub.app.MainActivity.class);
+        intent.putExtra("talib_target_path", path);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            flags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+        return PendingIntent.getActivity(ctx, requestCode, intent, flags);
+    }
+
+    public static PendingIntent openQiblaIntent(Context ctx, int requestCode) {
+        Intent intent = new Intent(ctx, QiblaCompassActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         int flags = PendingIntent.FLAG_UPDATE_CURRENT;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {

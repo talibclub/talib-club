@@ -95,6 +95,11 @@ public class PrayerWidgetWideProvider extends AppWidgetProvider {
         views.setInt(R.id.pw_adhan_btn, "setBackgroundResource", adhanOn ? R.drawable.widget_btn_primary : p.pillBgRes);
         views.setTextColor(R.id.pw_adhan_btn, adhanOn ? android.graphics.Color.WHITE : p.textSecondary);
 
+        int qiblaDeg = PrayerTimeCalculator.calculateQiblaBearing(lat, lng);
+        views.setTextViewText(R.id.pw_qibla_btn, "กิบลัต " + qiblaDeg + "°");
+        views.setInt(R.id.pw_qibla_btn, "setBackgroundResource", p.pillBgRes);
+        views.setTextColor(R.id.pw_qibla_btn, p.accent);
+
         int[] slotIds = { R.id.pw_slot0, R.id.pw_slot1, R.id.pw_slot2, R.id.pw_slot3, R.id.pw_slot4 };
         int[] timeIds = { R.id.pw_t0, R.id.pw_t1, R.id.pw_t2, R.id.pw_t3, R.id.pw_t4 };
         int[] labelIds = { R.id.pw_l0, R.id.pw_l1, R.id.pw_l2, R.id.pw_l3, R.id.pw_l4 };
@@ -107,8 +112,9 @@ public class PrayerWidgetWideProvider extends AppWidgetProvider {
             views.setTextColor(timeIds[i], isNext ? android.graphics.Color.WHITE : p.textPrimary);
         }
 
-        // Click handlers
-        views.setOnClickPendingIntent(R.id.pw_root, WidgetThemeHelper.openAppIntent(ctx, "/prayer", 7401));
+        // Click handlers — tapping card or Qibla pill opens live native Qibla Compass!
+        views.setOnClickPendingIntent(R.id.pw_root, WidgetThemeHelper.openQiblaIntent(ctx, 7401));
+        views.setOnClickPendingIntent(R.id.pw_qibla_btn, WidgetThemeHelper.openQiblaIntent(ctx, 7402));
         views.setOnClickPendingIntent(R.id.pw_adhan_btn, WidgetThemeHelper.broadcastIntent(ctx, PrayerWidgetWideProvider.class, ACTION_TOGGLE_ADHAN, 7403));
         views.setOnClickPendingIntent(R.id.pw_theme_btn, WidgetThemeHelper.openConfigIntent(ctx, 7404));
 

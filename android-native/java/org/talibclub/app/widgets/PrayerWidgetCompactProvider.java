@@ -61,10 +61,11 @@ public class PrayerWidgetCompactProvider extends AppWidgetProvider {
         views.setChronometer(R.id.pc_countdown, SystemClock.elapsedRealtime() + millisUntilNext, "อีก %s", true);
         views.setTextColor(R.id.pc_countdown, p.accent);
 
-        views.setTextViewText(R.id.pc_city, city);
+        int qiblaDeg = PrayerTimeCalculator.calculateQiblaBearing(lat, lng);
+        views.setTextViewText(R.id.pc_city, city + " · กิบลัต " + qiblaDeg + "°");
         views.setTextColor(R.id.pc_city, p.textSecondary);
 
-        views.setOnClickPendingIntent(R.id.pc_root, WidgetThemeHelper.openAppIntent(ctx, "/prayer", 7410));
+        views.setOnClickPendingIntent(R.id.pc_root, WidgetThemeHelper.openQiblaIntent(ctx, 7410));
         mgr.updateAppWidget(widgetId, views);
     }
 }

@@ -41,6 +41,23 @@ public class MainActivity extends BridgeActivity {
 
         requestEssentialPermissions();
         syncWidgetsAndAlarms();
+        navigateIfTargetPath(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(android.content.Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        navigateIfTargetPath(intent);
+    }
+
+    private void navigateIfTargetPath(android.content.Intent intent) {
+        if (intent == null) return;
+        String targetPath = intent.getStringExtra("talib_target_path");
+        if (targetPath != null && !targetPath.isEmpty() && this.bridge != null && this.bridge.getWebView() != null) {
+            final String url = "https://talibclub.org" + (targetPath.startsWith("/") ? targetPath : "/" + targetPath);
+            this.bridge.getWebView().post(() -> this.bridge.getWebView().loadUrl(url));
+        }
     }
 
     private void requestEssentialPermissions() {

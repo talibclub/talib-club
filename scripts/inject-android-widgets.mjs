@@ -105,6 +105,13 @@ if (!manifest.includes(COMPONENTS_MARKER)) {
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".widgets.QiblaCompassActivity"
+            android:exported="true"
+            android:label="เข็มทิศกิบลัต Talib Club"
+            android:screenOrientation="portrait"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+
         <receiver
             android:name=".widgets.PrayerWidgetWideProvider"
             android:exported="true"
