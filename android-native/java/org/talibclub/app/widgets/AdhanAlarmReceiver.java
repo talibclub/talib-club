@@ -8,9 +8,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.media.AudioAttributes;
 import android.media.MediaPlayer;
-import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 
 import androidx.core.app.NotificationCompat;
 
@@ -34,6 +35,9 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
     private static final int PRE_NOTIF_ID = 7301;
 
     private static MediaPlayer activePlayer;
+    private static Runnable stopRunnable;
+    private static final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private static final long ADHAN_OPENING_MS = 14_000L; // Opening "Allahu Akbar" takbir only
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -86,6 +90,10 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
     }
 
     public static synchronized void stopAdhanAudio() {
+        if (stopRunnable != null) {
+            mainHandler.removeCallbacks(stopRunnable);
+            stopRunnable = null;
+        }
         if (activePlayer != null) {
             try {
                 if (activePlayer.isPlaying()) activePlayer.stop();
@@ -111,6 +119,8 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
             mp.setOnCompletionListener(player -> stopAdhanAudio());
             mp.start();
             activePlayer = mp;
+            stopRunnable = AdhanAlarmReceiver::stopAdhanAudio;
+            mainHandler.postDelayed(stopRunnable, ADHAN_OPENING_MS);
         } catch (Exception ignored) {}
     }
 
