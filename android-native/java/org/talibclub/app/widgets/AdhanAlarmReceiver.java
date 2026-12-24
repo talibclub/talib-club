@@ -8,18 +8,26 @@ import android.content.Context;
 import android.content.Intent;
 import android.media.AudioAttributes;
 import android.media.MediaPlayer;
+import android.media.Ringtone;
+import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 
 import androidx.core.app.NotificationCompat;
 
 import org.talibclub.app.R;
 
 /**
- * Fires exact prayer time notifications with REAL bundled Adhan MP3 (res/raw/adhan.mp3),
- * provides a 1-tap "หยุดเสียงอะซาน" action button, and re-schedules the next prayer alarm.
+ * Fires exact prayer & pre-prayer notifications with user-selectable alert modes:
+ * - adhan_soft: Sheikh Mansoor Az-Zahrani (warm, gentle) — complete "Allahu Akbar, Allahu Akbar" (11.3s + smooth fade)
+ * - adhan_mishary: Sheikh Mishary Alafasy — complete "Allahu Akbar, Allahu Akbar" (17.0s + smooth fade)
+ * - notification: Default Android notification chime
+ * - vibrate: Gentle vibration only
+ * - silent: Banner notification only
  */
 public class AdhanAlarmReceiver extends BroadcastReceiver {
 
@@ -27,17 +35,21 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
     public static final String ACTION_PRE_PRAYER_ALERT = "org.talibclub.app.ACTION_PRE_PRAYER_ALERT";
     public static final String ACTION_STOP_ADHAN = "org.talibclub.app.ACTION_STOP_ADHAN";
 
-    // Bumped channel ID so Android picks up the real Adhan channel cleanly (never plays default alarm sound)
     private static final String CHANNEL_ADHAN_V2 = "talib_prayer_adhan_v2";
     private static final String CHANNEL_ADHAN_SILENT = "talib_prayer_adhan_silent_v2";
     private static final String CHANNEL_PRE_REMINDER = "talib_prayer_pre_reminder_v2";
     private static final int NOTIF_ID = 7300;
     private static final int PRE_NOTIF_ID = 7301;
 
+    // Exact phrase-end timestamps measured right inside the silent breath pause after "Allahu Akbar, Allahu Akbar"
+    private static final long SOFT_FADE_START_MS = 10_600L;
+    private static final long MISHARY_FADE_START_MS = 16_300L;
+    private static final long FADE_DURATION_MS = 900L;
+    private static final int FADE_STEPS = 9;
+
     private static MediaPlayer activePlayer;
-    private static Runnable stopRunnable;
+    private static Ringtone activeRingtone;
     private static final Handler mainHandler = new Handler(Looper.getMainLooper());
-    private static final long ADHAN_OPENING_MS = 14_000L; // Opening "Allahu Akbar" takbir only
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -86,14 +98,11 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
 
     public static void triggerTestAlert(Context ctx) {
         AdhanAlarmReceiver r = new AdhanAlarmReceiver();
-        r.showPrayerNotification(ctx, "มัฆริบ (ทดสอบอะซาน)", "ตอนนี้");
+        r.showPrayerNotification(ctx, "มัฆริบ (ทดสอบเสียง)", "ตอนนี้");
     }
 
     public static synchronized void stopAdhanAudio() {
-        if (stopRunnable != null) {
-            mainHandler.removeCallbacks(stopRunnable);
-            stopRunnable = null;
-        }
+        mainHandler.removeCallbacksAndMessages(null);
         if (activePlayer != null) {
             try {
                 if (activePlayer.isPlaying()) activePlayer.stop();
@@ -101,12 +110,48 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
             } catch (Exception ignored) {}
             activePlayer = null;
         }
+        if (activeRingtone != null) {
+            try {
+                if (activeRingtone.isPlaying()) activeRingtone.stop();
+            } catch (Exception ignored) {}
+            activeRingtone = null;
+        }
     }
 
-    private static synchronized void playAdhanAudio(Context ctx) {
+    private static synchronized void playConfiguredAlert(Context ctx) {
         stopAdhanAudio();
+        String mode = WidgetPrefs.getAlertSoundMode(ctx);
+        if (WidgetPrefs.SOUND_SILENT.equals(mode)) return;
+
+        if (WidgetPrefs.SOUND_VIBRATE.equals(mode)) {
+            triggerGentleVibration(ctx);
+            return;
+        }
+
+        if (WidgetPrefs.SOUND_NOTIFICATION.equals(mode)) {
+            try {
+                Uri notifUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+                if (notifUri != null) {
+                    Ringtone rt = RingtoneManager.getRingtone(ctx.getApplicationContext(), notifUri);
+                    if (rt != null) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                            rt.setLooping(false);
+                        }
+                        rt.play();
+                        activeRingtone = rt;
+                    }
+                }
+            } catch (Exception ignored) {}
+            return;
+        }
+
+        // Adhan modes: soft (Mansoor Az-Zahrani) or Mishary Alafasy with exact phrase-end fade-out
+        boolean isMishary = WidgetPrefs.SOUND_ADHAN_MISHARY.equals(mode);
+        int rawRes = isMishary ? R.raw.adhan : R.raw.adhan_soft;
+        long fadeStartMs = isMishary ? MISHARY_FADE_START_MS : SOFT_FADE_START_MS;
+
         try {
-            MediaPlayer mp = MediaPlayer.create(ctx.getApplicationContext(), R.raw.adhan);
+            MediaPlayer mp = MediaPlayer.create(ctx.getApplicationContext(), rawRes);
             if (mp == null) return;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                 mp.setAudioAttributes(
@@ -116,11 +161,43 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
                         .build()
                 );
             }
+            mp.setVolume(1.0f, 1.0f);
             mp.setOnCompletionListener(player -> stopAdhanAudio());
             mp.start();
             activePlayer = mp;
-            stopRunnable = AdhanAlarmReceiver::stopAdhanAudio;
-            mainHandler.postDelayed(stopRunnable, ADHAN_OPENING_MS);
+
+            // Smooth studio fade-out right in the natural breath pause after "Allahu Akbar, Allahu Akbar"
+            mainHandler.postDelayed(() -> startSmoothFadeOut(mp, 0), fadeStartMs);
+        } catch (Exception ignored) {}
+    }
+
+    private static synchronized void startSmoothFadeOut(MediaPlayer mp, int step) {
+        if (activePlayer != mp) return;
+        if (step >= FADE_STEPS) {
+            stopAdhanAudio();
+            return;
+        }
+        float vol = Math.max(0f, 1.0f - ((step + 1f) / (float) FADE_STEPS));
+        try {
+            mp.setVolume(vol, vol);
+        } catch (Exception ignored) {
+            stopAdhanAudio();
+            return;
+        }
+        long stepDelay = FADE_DURATION_MS / FADE_STEPS;
+        mainHandler.postDelayed(() -> startSmoothFadeOut(mp, step + 1), stepDelay);
+    }
+
+    private static void triggerGentleVibration(Context ctx) {
+        try {
+            Vibrator vib = (Vibrator) ctx.getSystemService(Context.VIBRATOR_SERVICE);
+            if (vib == null || !vib.hasVibrator()) return;
+            long[] pattern = { 0, 180, 120, 180 };
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vib.vibrate(VibrationEffect.createWaveform(pattern, -1));
+            } else {
+                vib.vibrate(pattern, -1);
+            }
         } catch (Exception ignored) {}
     }
 
@@ -128,19 +205,19 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
         NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
 
-        boolean soundOn = WidgetPrefs.isAdhanEnabled(ctx);
-        String channelId = soundOn ? CHANNEL_ADHAN_V2 : CHANNEL_ADHAN_SILENT;
+        String mode = WidgetPrefs.getAlertSoundMode(ctx);
+        boolean active = !WidgetPrefs.SOUND_SILENT.equals(mode);
+        boolean isAdhan = WidgetPrefs.SOUND_ADHAN_SOFT.equals(mode) || WidgetPrefs.SOUND_ADHAN_MISHARY.equals(mode);
+        String channelId = active ? CHANNEL_ADHAN_V2 : CHANNEL_ADHAN_SILENT;
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            // Keep channel sound silent because MediaPlayer plays the full real Adhan MP3 cleanly
-            // without overlapping the phone's default alarm beep!
             NotificationChannel ch = new NotificationChannel(
                 channelId,
-                soundOn ? "แจ้งเตือนเวลาละหมาด (เสียงอะซาน)" : "แจ้งเตือนเวลาละหมาด (เงียบ)",
-                soundOn ? NotificationManager.IMPORTANCE_HIGH : NotificationManager.IMPORTANCE_DEFAULT
+                active ? "แจ้งเตือนเวลาละหมาด (เสียงอะซาน/แจ้งเตือน)" : "แจ้งเตือนเวลาละหมาด (เงียบ)",
+                active ? NotificationManager.IMPORTANCE_HIGH : NotificationManager.IMPORTANCE_DEFAULT
             );
             ch.setSound(null, null);
-            ch.enableVibration(soundOn);
+            ch.enableVibration(active);
             nm.createNotificationChannel(ch);
         }
 
@@ -149,8 +226,7 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
             piFlags |= PendingIntent.FLAG_IMMUTABLE;
         }
 
-        Intent openIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://talibclub.org/duas"));
-        openIntent.setPackage(ctx.getPackageName());
+        Intent openIntent = new Intent(ctx, QiblaCompassActivity.class);
         openIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent contentIntent = PendingIntent.getActivity(ctx, 7200, openIntent, piFlags);
 
@@ -170,17 +246,17 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
             .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
             .setAutoCancel(true)
             .setDeleteIntent(stopPi)
-            .setPriority(soundOn ? NotificationCompat.PRIORITY_HIGH : NotificationCompat.PRIORITY_DEFAULT)
+            .setPriority(active ? NotificationCompat.PRIORITY_HIGH : NotificationCompat.PRIORITY_DEFAULT)
             .setContentIntent(contentIntent);
 
-        if (soundOn) {
+        if (isAdhan) {
             builder.addAction(0, "หยุดเสียงอะซาน", stopPi);
         }
 
         nm.notify(NOTIF_ID, builder.build());
 
-        if (soundOn) {
-            playAdhanAudio(ctx);
+        if (active) {
+            playConfiguredAlert(ctx);
         }
     }
 
@@ -188,17 +264,18 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
         NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
 
-        boolean soundOn = WidgetPrefs.isAdhanEnabled(ctx);
+        String mode = WidgetPrefs.getAlertSoundMode(ctx);
+        boolean active = !WidgetPrefs.SOUND_SILENT.equals(mode);
+        boolean isAdhan = WidgetPrefs.SOUND_ADHAN_SOFT.equals(mode) || WidgetPrefs.SOUND_ADHAN_MISHARY.equals(mode);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            // Keep channel sound silent so the phone's default chime never overlaps the real Adhan MP3
             NotificationChannel ch = new NotificationChannel(
                 CHANNEL_PRE_REMINDER,
-                "แจ้งเตือนล่วงหน้าก่อนละหมาด (เสียงอะซาน)",
+                "แจ้งเตือนล่วงหน้าก่อนละหมาด",
                 NotificationManager.IMPORTANCE_HIGH
             );
             ch.setSound(null, null);
-            ch.enableVibration(soundOn);
+            ch.enableVibration(active);
             nm.createNotificationChannel(ch);
         }
 
@@ -206,8 +283,7 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             piFlags |= PendingIntent.FLAG_IMMUTABLE;
         }
-        Intent openIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://talibclub.org/prayer"));
-        openIntent.setPackage(ctx.getPackageName());
+        Intent openIntent = new Intent(ctx, QiblaCompassActivity.class);
         openIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent contentIntent = PendingIntent.getActivity(ctx, 7205, openIntent, piFlags);
 
@@ -227,14 +303,14 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(contentIntent);
 
-        if (soundOn) {
+        if (isAdhan) {
             builder.addAction(0, "หยุดเสียงอะซาน", stopPi);
         }
 
         nm.notify(PRE_NOTIF_ID, builder.build());
 
-        if (soundOn) {
-            playAdhanAudio(ctx);
+        if (active) {
+            playConfiguredAlert(ctx);
         }
     }
 }

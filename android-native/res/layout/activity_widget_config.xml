@@ -361,10 +361,43 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:checked="true"
-                android:text="เปิดเสียงอะซานเมื่อเข้าเวลาละหมาด"
+                android:text="เปิดการแจ้งเตือนเมื่อเข้าเวลาละหมาด"
                 android:textColor="#1B2622"
                 android:textSize="13.5sp"
                 android:textStyle="bold" />
+
+            <!-- Alert Sound Mode Picker -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="เลือกรูปแบบเสียงแจ้งเตือน"
+                android:textColor="#63746D"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="horizontal"
+                android:weightSum="2">
+
+                <TextView android:id="@+id/cfg_snd_soft" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="6dp" android:layout_weight="1" android:background="@drawable/widget_btn_primary" android:gravity="center" android:paddingTop="7dp" android:paddingBottom="7dp" android:text="อะซานนุ่มนวล" android:textColor="#FFFFFF" android:textSize="11.5sp" android:textStyle="bold" />
+                <TextView android:id="@+id/cfg_snd_mishary" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:background="@drawable/cfg_btn_outline" android:gravity="center" android:paddingTop="7dp" android:paddingBottom="7dp" android:text="อะซานมิชารี" android:textColor="#1B2622" android:textSize="11.5sp" android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="horizontal"
+                android:weightSum="3">
+
+                <TextView android:id="@+id/cfg_snd_notif" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="5dp" android:layout_weight="1" android:background="@drawable/cfg_btn_outline" android:gravity="center" android:paddingTop="7dp" android:paddingBottom="7dp" android:text="เสียงแจ้งเตือน" android:textColor="#1B2622" android:textSize="11sp" android:textStyle="bold" />
+                <TextView android:id="@+id/cfg_snd_vibrate" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="5dp" android:layout_weight="1" android:background="@drawable/cfg_btn_outline" android:gravity="center" android:paddingTop="7dp" android:paddingBottom="7dp" android:text="สั่นอย่างเดียว" android:textColor="#1B2622" android:textSize="11sp" android:textStyle="bold" />
+                <TextView android:id="@+id/cfg_snd_silent" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:background="@drawable/cfg_btn_outline" android:gravity="center" android:paddingTop="7dp" android:paddingBottom="7dp" android:text="ปิดเสียง" android:textColor="#1B2622" android:textSize="11sp" android:textStyle="bold" />
+            </LinearLayout>
 
             <!-- Pre-prayer reminder pills -->
             <TextView

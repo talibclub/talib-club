@@ -33,6 +33,7 @@ public class WidgetConfigActivity extends Activity {
     private TextView hijriPreview;
     private TextView alarmStatus;
     private TextView pre0, pre5, pre10, pre15, pre30;
+    private TextView sndSoft, sndMishary, sndNotif, sndVibrate, sndSilent;
     private View previewBox;
     private View previewInner;
     private TextView prevHijri;
@@ -84,8 +85,20 @@ public class WidgetConfigActivity extends Activity {
         adhanSwitch.setChecked(WidgetPrefs.isAdhanEnabled(this));
         adhanSwitch.setOnCheckedChangeListener((btn, checked) -> {
             WidgetPrefs.setAdhanEnabled(this, checked);
+            updateSoundModePillStyles();
             refreshPreviews();
         });
+
+        sndSoft = findViewById(R.id.cfg_snd_soft);
+        sndMishary = findViewById(R.id.cfg_snd_mishary);
+        sndNotif = findViewById(R.id.cfg_snd_notif);
+        sndVibrate = findViewById(R.id.cfg_snd_vibrate);
+        sndSilent = findViewById(R.id.cfg_snd_silent);
+        sndSoft.setOnClickListener(v -> selectSoundMode(WidgetPrefs.SOUND_ADHAN_SOFT));
+        sndMishary.setOnClickListener(v -> selectSoundMode(WidgetPrefs.SOUND_ADHAN_MISHARY));
+        sndNotif.setOnClickListener(v -> selectSoundMode(WidgetPrefs.SOUND_NOTIFICATION));
+        sndVibrate.setOnClickListener(v -> selectSoundMode(WidgetPrefs.SOUND_VIBRATE));
+        sndSilent.setOnClickListener(v -> selectSoundMode(WidgetPrefs.SOUND_SILENT));
 
         findViewById(R.id.cfg_test_alert_btn).setOnClickListener(v -> {
             WidgetPrefs.setAdhanEnabled(this, adhanSwitch.isChecked());
@@ -138,6 +151,31 @@ public class WidgetConfigActivity extends Activity {
 
         selectTheme(selectedTheme);
         updatePrePillStyles();
+        updateSoundModePillStyles();
+    }
+
+    private void selectSoundMode(String mode) {
+        WidgetPrefs.setAlertSoundMode(this, mode);
+        adhanSwitch.setChecked(!WidgetPrefs.SOUND_SILENT.equals(mode));
+        updateSoundModePillStyles();
+        refreshPreviews();
+    }
+
+    private void updateSoundModePillStyles() {
+        String cur = WidgetPrefs.getAlertSoundMode(this);
+        String[] modes = {
+            WidgetPrefs.SOUND_ADHAN_SOFT,
+            WidgetPrefs.SOUND_ADHAN_MISHARY,
+            WidgetPrefs.SOUND_NOTIFICATION,
+            WidgetPrefs.SOUND_VIBRATE,
+            WidgetPrefs.SOUND_SILENT
+        };
+        TextView[] views = { sndSoft, sndMishary, sndNotif, sndVibrate, sndSilent };
+        for (int i = 0; i < modes.length; i++) {
+            boolean active = modes[i].equals(cur);
+            views[i].setBackgroundResource(active ? R.drawable.widget_btn_primary : R.drawable.cfg_btn_outline);
+            views[i].setTextColor(active ? Color.WHITE : Color.parseColor("#1B2622"));
+        }
     }
 
     private void saveAndFinish(boolean applyAll) {

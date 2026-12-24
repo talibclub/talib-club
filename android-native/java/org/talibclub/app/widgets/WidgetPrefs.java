@@ -77,6 +77,29 @@ public final class WidgetPrefs {
         ed.putString("widget_theme", theme).apply();
     }
 
+    public static final String SOUND_ADHAN_SOFT = "adhan_soft";
+    public static final String SOUND_ADHAN_MISHARY = "adhan_mishary";
+    public static final String SOUND_NOTIFICATION = "notification";
+    public static final String SOUND_VIBRATE = "vibrate";
+    public static final String SOUND_SILENT = "silent";
+
+    public static String getAlertSoundMode(Context ctx) {
+        if (!isAdhanEnabled(ctx)) return SOUND_SILENT;
+        return prefs(ctx).getString("alert_sound_mode", SOUND_ADHAN_SOFT);
+    }
+
+    public static void setAlertSoundMode(Context ctx, String mode) {
+        String clean = (mode != null && !mode.isEmpty()) ? mode : SOUND_ADHAN_SOFT;
+        SharedPreferences.Editor ed = prefs(ctx).edit();
+        if (SOUND_SILENT.equals(clean)) {
+            ed.putBoolean("adhan_enabled", false);
+        } else {
+            ed.putBoolean("adhan_enabled", true);
+            ed.putString("alert_sound_mode", clean);
+        }
+        ed.apply();
+    }
+
     public static boolean isAdhanEnabled(Context ctx) {
         return prefs(ctx).getBoolean("adhan_enabled", true);
     }
