@@ -203,7 +203,7 @@ export default function Media({ go, ctx }) {
             background: "var(--teal-bg)",
           }}
         >
-          <i className="ti ti-search" /> ค้นคำพูดในคลิปอัซซาบิกูน (3 โหมด)
+          <i className="ti ti-search" /> ค้นคำพูดในคลิปบรรยาย (3 โหมด)
         </button>
       </div>
 

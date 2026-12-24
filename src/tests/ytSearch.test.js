@@ -27,9 +27,16 @@ describe("YouTube transcript search proxy helpers", () => {
       expect(res.bucket).toBe(`search:${mode}`)
       expect(res.payload.query).toBe("ซุนนะฮ์")
       expect(res.payload.mode).toBe(mode)
+      expect(res.payload.channel_name).toBe("all")
       expect(res.payload.video_ids).toEqual(["dQw4w9WgXcQ"])
       expect(res.payload.extraForbiddenField).toBeUndefined()
     }
+    const specificCh = buildUpstreamPayload("search", {
+      query: "ซุนนะฮ์",
+      mode: "exact",
+      channel_name: "@MuslimsFriendFoundation",
+    })
+    expect(specificCh.payload.channel_name).toBe("@MuslimsFriendFoundation")
   })
 
   it("rejects empty queries and unsupported actions", () => {

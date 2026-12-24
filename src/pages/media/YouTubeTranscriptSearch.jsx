@@ -2,9 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import toast from "react-hot-toast"
 import {
   DEFAULT_YT_CHANNEL,
+  FALLBACK_YT_CHANNELS,
   checkYtSearchHealth,
   computeResultCounts,
   fetchChannelVideos,
+  fetchChannels,
   fetchTranscriptionStats,
   fetchVideoMatches,
   fetchVideoTranscript,
@@ -61,11 +63,19 @@ function readHistory() {
   }
 }
 
-export default function YouTubeTranscriptSearch({ authState, initialQuery = "", initialMode = "exact", onSyncUrl }) {
+export default function YouTubeTranscriptSearch({
+  authState,
+  initialQuery = "",
+  initialMode = "exact",
+  initialChannel = DEFAULT_YT_CHANNEL,
+  onSyncUrl,
+}) {
   const validInitialMode = SEARCH_MODES.some((m) => m.id === initialMode) ? initialMode : "exact"
 
   const [query, setQuery] = useState(initialQuery)
   const [mode, setMode] = useState(validInitialMode)
+  const [channels, setChannels] = useState(FALLBACK_YT_CHANNELS)
+  const [selectedChannel, setSelectedChannel] = useState(initialChannel || DEFAULT_YT_CHANNEL)
   const [subView, setSubView] = useState("search") // "search" | "bookmarks"
 
   // Server health & stats
@@ -137,18 +147,30 @@ export default function YouTubeTranscriptSearch({ authState, initialQuery = "", 
           fetchTranscriptionStats(controller.signal)
             .then((s) => setStats(s))
             .catch(() => {})
+          fetchChannels(controller.signal)
+            .then((res) => {
+              const list = Array.isArray(res?.channels) ? res.channels.filter((c) => c?.handle && c?.name) : []
+              if (list.length > 0) setChannels(list)
+            })
+            .catch(() => {})
         }
       })
       .catch(() => {})
     return () => controller.abort()
   }, [])
 
+  // Reset cached video list when channel changes so the video filter panel matches the active channel
+  useEffect(() => {
+    setChannelVideos([])
+    setSelectedVideoIds([])
+  }, [selectedChannel])
+
   useEffect(() => {
     if (!filterOpen || channelVideos.length > 0 || channelVideosLoading || !apiConfigured) return
     const controller = new AbortController()
     setChannelVideosLoading(true)
     setChannelVideosError(null)
-    fetchChannelVideos(DEFAULT_YT_CHANNEL, 5000, controller.signal)
+    fetchChannelVideos(selectedChannel, 5000, controller.signal)
       .then((data) => {
         const list = Array.isArray(data?.videos) ? data.videos : []
         setChannelVideos(list)
@@ -160,7 +182,7 @@ export default function YouTubeTranscriptSearch({ authState, initialQuery = "", 
       })
       .finally(() => setChannelVideosLoading(false))
     return () => controller.abort()
-  }, [filterOpen, channelVideos.length, channelVideosLoading, apiConfigured])
+  }, [filterOpen, channelVideos.length, channelVideosLoading, apiConfigured, selectedChannel])
 
   const pushHistory = useCallback((term) => {
     const cleaned = String(term || "").trim()
@@ -186,9 +208,10 @@ export default function YouTubeTranscriptSearch({ authState, initialQuery = "", 
   }
 
   const runSearch = useCallback(
-    async ({ overrideQuery, overrideMode, nextPage = 1, append = false } = {}) => {
+    async ({ overrideQuery, overrideMode, overrideChannel, nextPage = 1, append = false } = {}) => {
       const q = String(overrideQuery !== undefined ? overrideQuery : query).trim()
       const m = overrideMode || mode
+      const ch = overrideChannel !== undefined ? overrideChannel : selectedChannel
       if (!q) {
         toast.error("กรุณาพิมพ์คำที่ต้องการค้นหา")
         return
@@ -216,15 +239,15 @@ export default function YouTubeTranscriptSearch({ authState, initialQuery = "", 
         setLastSearchedQuery(q)
         setLastSearchedMode(m)
         pushHistory(q)
-        onSyncUrl?.({ q, mode: m })
+        onSyncUrl?.({ q, mode: m, channel: ch })
       }
 
       try {
         const data = await searchTranscripts({
           query: q,
           mode: m,
-          channelName: DEFAULT_YT_CHANNEL,
-          videoIds: selectedVideoIds,
+          channelName: ch,
+          videoIds: overrideChannel !== undefined && overrideChannel !== selectedChannel ? [] : selectedVideoIds,
           page: nextPage,
           pageSize: 20,
           signal: controller.signal,
@@ -264,15 +287,15 @@ export default function YouTubeTranscriptSearch({ authState, initialQuery = "", 
         setLoadingMore(false)
       }
     },
-    [query, mode, selectedVideoIds, pushHistory, onSyncUrl]
+    [query, mode, selectedChannel, selectedVideoIds, pushHistory, onSyncUrl]
   )
 
   useEffect(() => {
     if (initialQuery && !autoRanInitialRef.current) {
       autoRanInitialRef.current = true
-      runSearch({ overrideQuery: initialQuery, overrideMode: validInitialMode })
+      runSearch({ overrideQuery: initialQuery, overrideMode: validInitialMode, overrideChannel: initialChannel || DEFAULT_YT_CHANNEL })
     }
-  }, [initialQuery, validInitialMode, runSearch])
+  }, [initialQuery, validInitialMode, initialChannel, runSearch])
 
   const handleResetSearch = () => {
     setQuery("")
@@ -286,7 +309,7 @@ export default function YouTubeTranscriptSearch({ authState, initialQuery = "", 
     setSuggestedMode(null)
     setSuggestedReason(null)
     setLastSearchedQuery("")
-    onSyncUrl?.({ q: "", mode })
+    onSyncUrl?.({ q: "", mode, channel: selectedChannel })
   }
 
   const handleLoadAllClipMatches = async (resultItem) => {
@@ -455,6 +478,33 @@ export default function YouTubeTranscriptSearch({ authState, initialQuery = "", 
     return null
   }, [results, resultFilter])
 
+  const channelNameByHandle = useMemo(() => {
+    const map = {}
+    for (const ch of channels) {
+      if (ch?.handle) map[ch.handle] = ch.name || ch.handle
+    }
+    return map
+  }, [channels])
+
+  const activeChannelObj = useMemo(
+    () => (selectedChannel === "all" ? null : channels.find((c) => c.handle === selectedChannel) || null),
+    [channels, selectedChannel]
+  )
+
+  const handleSelectChannel = (chHandle) => {
+    if (chHandle === selectedChannel) return
+    setSelectedChannel(chHandle)
+    if (hasSearched && (lastSearchedQuery || query.trim())) {
+      runSearch({
+        overrideQuery: query.trim() || lastSearchedQuery,
+        overrideMode: mode,
+        overrideChannel: chHandle,
+      })
+    } else {
+      onSyncUrl?.({ q: "", mode, channel: chHandle })
+    }
+  }
+
   const renderResultCard = (item) => {
     const thumb = item.thumbnail || `https://img.youtube.com/vi/${item.video_id}/mqdefault.jpg`
     const matches = Array.isArray(item.matches) ? item.matches : []
@@ -463,6 +513,8 @@ export default function YouTubeTranscriptSearch({ authState, initialQuery = "", 
     const isTitleMatched = itemType === "title" || itemType === "both"
     const totalClipMatches = Number(item.match_count || matches.length)
     const canExpandMore = totalClipMatches > matches.length && !expandedClipsMap[item.video_id]
+    const itemChannelLabel =
+      item.channel_name || (item.channel_handle ? channelNameByHandle[item.channel_handle] || item.channel_handle : "")
 
     return (
       <article key={item.video_id} className="yts-result-item">
@@ -506,14 +558,19 @@ export default function YouTubeTranscriptSearch({ authState, initialQuery = "", 
             </h3>
 
             <div className="yts-inline-meta">
+              {itemChannelLabel && (
+                <span className="yts-channel-tag">
+                  <i className="ti ti-brand-youtube" /> {itemChannelLabel}
+                </span>
+              )}
               {isTitleMatched && <span className="yts-title-tag">ตรงชื่อคลิป</span>}
               {matches.length > 0 && (
                 <>
-                  {isTitleMatched && <span className="yts-dot">·</span>}
+                  {(itemChannelLabel || isTitleMatched) && <span className="yts-dot">·</span>}
                   <span>{totalClipMatches} ช่วงเวลา</span>
                 </>
               )}
-              {(isTitleMatched || matches.length > 0) && <span className="yts-dot">·</span>}
+              {(itemChannelLabel || isTitleMatched || matches.length > 0) && <span className="yts-dot">·</span>}
               <button
                 type="button"
                 className="yts-inline-link"
@@ -654,21 +711,71 @@ export default function YouTubeTranscriptSearch({ authState, initialQuery = "", 
 
   return (
     <div className={`yts-root ${isIdle ? "is-idle" : ""}`}>
-      {/* Clean, serene header */}
+      {/* Clean, serene multi-channel header */}
       <header className="yts-header">
-        <h1>ค้นคำพูดในคลิปอัซซาบิกูน</h1>
+        <h1>ค้นคำพูดในคลิปบรรยาย</h1>
         <p>
-          ค้นหาเนื้อหาการบรรยายลึกถึงระดับวินาทีจาก
-          {stats?.transcribed_count ? ` ${Number(stats.transcribed_count).toLocaleString()} คลิปของ ` : "ช่อง "}
-          <a
-            href="https://www.youtube.com/@AssabiqoonPublisher"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="yts-channel-link"
-          >
-            สำนักพิมพ์อัซซาบิกูน <i className="ti ti-arrow-up-right" />
-          </a>
+          {activeChannelObj ? (
+            <>
+              ค้นหาเนื้อหาการบรรยายลึกถึงระดับวินาทีจากช่อง{" "}
+              <a
+                href={`https://www.youtube.com/${activeChannelObj.handle}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="yts-channel-link"
+              >
+                {activeChannelObj.name} <i className="ti ti-arrow-up-right" />
+              </a>
+            </>
+          ) : (
+            <>
+              ค้นหาเนื้อหาการบรรยายลึกถึงระดับวินาทีจาก
+              {stats?.transcribed_count ? ` ${Number(stats.transcribed_count).toLocaleString()} คลิป ` : " "}
+              รวม {channels.length} ช่อง (
+              {channels.map((ch, idx) => (
+                <span key={ch.handle}>
+                  {idx > 0 && " · "}
+                  <a
+                    href={`https://www.youtube.com/${ch.handle}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="yts-channel-link"
+                  >
+                    {ch.name}
+                  </a>
+                </span>
+              ))}
+              )
+            </>
+          )}
         </p>
+
+        {/* Channel Filter Selector */}
+        {channels.length > 1 && (
+          <div className="yts-channel-bar" role="radiogroup" aria-label="เลือกช่อง YouTube">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={selectedChannel === "all"}
+              className={`yts-channel-pill ${selectedChannel === "all" ? "active" : ""}`}
+              onClick={() => handleSelectChannel("all")}
+            >
+              ทุกช่อง
+            </button>
+            {channels.map((ch) => (
+              <button
+                key={ch.handle}
+                type="button"
+                role="radio"
+                aria-checked={selectedChannel === ch.handle}
+                className={`yts-channel-pill ${selectedChannel === ch.handle ? "active" : ""}`}
+                onClick={() => handleSelectChannel(ch.handle)}
+              >
+                {ch.name}
+              </button>
+            ))}
+          </div>
+        )}
       </header>
 
       {!apiConfigured && (

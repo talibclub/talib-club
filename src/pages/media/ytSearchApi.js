@@ -1,7 +1,12 @@
 // Client helper for Talib Club's /api/yt-search proxy.
 // Works seamlessly on web (same-origin) and Capacitor mobile builds.
 
-export const DEFAULT_YT_CHANNEL = "@AssabiqoonPublisher"
+export const DEFAULT_YT_CHANNEL = "all"
+
+export const FALLBACK_YT_CHANNELS = [
+  { handle: "@AssabiqoonPublisher", name: "สำนักพิมพ์อัซซาบิกูน" },
+  { handle: "@MuslimsFriendFoundation", name: "มูลนิธิเพื่อนมุสลิม" },
+]
 
 function getProxyBase() {
   if (typeof window !== "undefined") {
@@ -48,6 +53,10 @@ export function checkYtSearchHealth(signal) {
 
 export function fetchTranscriptionStats(signal) {
   return requestProxy("transcription-stats", { method: "GET", signal })
+}
+
+export function fetchChannels(signal) {
+  return requestProxy("channels", { method: "GET", signal })
 }
 
 export function fetchChannelVideos(channelName = DEFAULT_YT_CHANNEL, limit = 5000, signal) {

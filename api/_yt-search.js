@@ -4,7 +4,7 @@
 // and applies per-IP, per-mode rate limits to protect Gemini/Pinecone/Turso quotas.
 
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || 'https://talibclub.org';
-const DEFAULT_CHANNEL = process.env.YT_SEARCH_DEFAULT_CHANNEL || '@AssabiqoonPublisher';
+const DEFAULT_CHANNEL = process.env.YT_SEARCH_DEFAULT_CHANNEL || 'all';
 
 const ALLOWED_MODES = new Set(['exact', 'smart', 'ai']);
 const ALLOWED_POST_ACTIONS = new Set([
@@ -23,6 +23,7 @@ const RATE_LIMITS = {
   'video-transcript': 30,
   'channel-videos': 15,
   'transcription-stats': 30,
+  'channels': 30,
 };
 
 const WINDOW_MS = 60_000;
@@ -224,9 +225,9 @@ export default async function handler(req, res) {
     extraHeaders['X-API-Key'] = process.env.YT_SEARCH_API_KEY;
   }
 
-  // GET /api/yt-search?action=transcription-stats
-  if (req.method === 'GET' && action === 'transcription-stats') {
-    const rl = checkRateLimit(ip, 'transcription-stats');
+  // GET /api/yt-search?action=transcription-stats or action=channels
+  if (req.method === 'GET' && (action === 'transcription-stats' || action === 'channels')) {
+    const rl = checkRateLimit(ip, action);
     if (!rl.allowed) {
       return sendJson(
         req,
@@ -237,10 +238,11 @@ export default async function handler(req, res) {
       );
     }
 
+    const upstreamPath = action === 'channels' ? '/api/channels' : '/api/transcription-stats';
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 15_000);
     try {
-      const upstreamRes = await fetch(`${upstreamBase}/api/transcription-stats`, {
+      const upstreamRes = await fetch(`${upstreamBase}${upstreamPath}`, {
         method: 'GET',
         headers: { Accept: 'application/json', ...extraHeaders },
         signal: controller.signal,
@@ -259,7 +261,7 @@ export default async function handler(req, res) {
       const isAbort = err?.name === 'AbortError';
       return sendJson(req, res, isAbort ? 504 : 502, {
         error: isAbort
-          ? 'เชื่อมต่อเซิร์ฟเวอร์สถิติเกินเวลาที่กำหนด'
+          ? 'เชื่อมต่อเซิร์ฟเวอร์เกินเวลาที่กำหนด'
           : 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ค้นหาคำบรรยายได้ชั่วคราว',
       });
     } finally {
