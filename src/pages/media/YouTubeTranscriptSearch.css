@@ -60,31 +60,45 @@
   text-decoration: underline;
 }
 
-/* Compact Channel Select Dropdown */
+/* Compact Channel Select Dropdown (overrides global.css select rules) */
 .yts-idle-channel-row {
-  display: inline-flex;
+  display: flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
+  width: 100%;
 }
 
-.yts-channel-select {
-  padding: 5px 28px 5px 11px;
-  border-radius: 999px;
-  border: 1px solid var(--br);
-  background: var(--card);
-  color: var(--text);
-  font-family: inherit;
-  font-size: 12.5px;
-  font-weight: 500;
+.yts-root select.yts-channel-select {
+  width: auto !important;
+  max-width: 100%;
+  height: 32px !important;
+  min-height: 0 !important;
+  padding: 0 28px 0 12px !important;
+  border-radius: 999px !important;
+  border: 1px solid var(--br) !important;
+  background-color: var(--card) !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%238d877d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 9px center !important;
+  background-size: 14px 14px !important;
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  color: var(--text) !important;
+  font-family: inherit !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  line-height: 1 !important;
   cursor: pointer;
-  outline: none;
+  outline: none !important;
+  box-shadow: none !important;
   flex-shrink: 0;
   transition: border-color 0.15s ease;
 }
 
-.yts-channel-select:hover,
-.yts-channel-select:focus {
-  border-color: var(--teal);
+.yts-root select.yts-channel-select:hover,
+.yts-root select.yts-channel-select:focus {
+  border-color: var(--teal) !important;
 }
 
 /* Clean 3-Mode Segmented Control */
@@ -152,16 +166,21 @@
   flex-shrink: 0;
 }
 
-.yts-bar-input {
+.yts-search-bar input.yts-bar-input {
   flex: 1;
   min-width: 0;
-  border: none;
-  background: transparent;
-  color: var(--text);
+  width: auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--text) !important;
   font-family: inherit;
   font-size: 15px;
-  padding: 9px 6px;
-  outline: none;
+  padding: 9px 6px !important;
+  outline: none !important;
 }
 
 .yts-bar-input::placeholder {
@@ -1551,6 +1570,10 @@ body.dark .yts-jump-chip:hover {
     height: 36px;
     padding: 0 14px;
     font-size: 13.5px;
+  }
+
+  .yts-idle-channel-row {
+    justify-content: flex-start;
   }
 
   .yts-chip-row {
