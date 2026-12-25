@@ -449,7 +449,7 @@ export default function App() {
         </PageErrorBoundary>
       </main>
       {showFooter && <SiteFooter go={go} onOpenFeedback={() => setFeedbackOpen(true)} />}
-      {page !== "reader" && page !== "duas" && !playingAudio && <ScrollToTopFab />}
+      {page !== "reader" && page !== "duas" && page !== "article" && page !== "quran" && !playingAudio && <ScrollToTopFab />}
       {showBottomNav && <MobileBottomNav page={page} go={go} isLoggedIn={!!authState?.user} />}
       {playingAudio && (
         <div className="floating-audio-player" style={{

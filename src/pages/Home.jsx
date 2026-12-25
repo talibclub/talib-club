@@ -92,7 +92,7 @@ export default function Home({ go, authState, readingSessions = [], onOpenSearch
       return y
     }
     return [...(books || [])]
-      .filter(b => !b.deleted)
+      .filter(b => !b.deleted && !EXTERNAL_LIBRARY_SOURCES.has(String(b.source || "").trim()))
       .sort((a, b) => {
         const tDiff = getCreatedMs(b) - getCreatedMs(a)
         if (tDiff !== 0) return tDiff

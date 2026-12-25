@@ -296,3 +296,41 @@ body.dark .article-note-badge {
   }
 }
 
+/* Article detail floating controls — sit cleanly above MobileBottomNav on mobile */
+.article-fab-stack {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 940;
+  align-items: center;
+}
+
+.article-toc-floating {
+  position: absolute;
+  bottom: 90px;
+  right: 24px;
+  background: var(--bg);
+  width: 300px;
+  max-height: 60vh;
+  border-radius: 16px;
+  padding: 20px;
+  overflow-y: auto;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15);
+  border: 1px solid var(--br);
+}
+
+@media (max-width: 767px) {
+  .article-fab-stack {
+    right: 16px;
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  }
+  .article-toc-floating {
+    right: 16px;
+    bottom: calc(140px + env(safe-area-inset-bottom, 0px));
+    width: min(300px, calc(100vw - 32px));
+  }
+}
+

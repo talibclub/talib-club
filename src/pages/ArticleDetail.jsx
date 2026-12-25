@@ -866,7 +866,7 @@ export default function ArticleDetail({ item, go, authState }) {
 
       {/* Floating Action Buttons */}
       {(showBackToTop || toc.length > 0) && createPortal(
-        <div style={{ position: "fixed", bottom: 24, right: 24, display: "flex", flexDirection: "column", gap: 10, zIndex: 2147483647, alignItems: "center" }}>
+        <div className="article-fab-stack">
           {fabExpanded && (
             <>
               {showBackToTop && (
@@ -916,8 +916,7 @@ export default function ArticleDetail({ item, go, authState }) {
       {showFloatingTOC && createPortal(
         <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, zIndex: 2147483646 }} onClick={() => setShowFloatingTOC(false)}>
           <div 
-            className="animate-fade-in-up"
-            style={{ position: "absolute", bottom: 90, right: 24, background: "var(--bg)", width: 300, maxHeight: "60vh", borderRadius: 16, padding: 20, overflowY: "auto", boxShadow: "0 10px 40px rgba(0,0,0,0.15)", border: "1px solid var(--br)" }}
+            className="animate-fade-in-up article-toc-floating"
             onClick={e => e.stopPropagation()}
           >
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
