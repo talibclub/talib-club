@@ -47,11 +47,18 @@ function getDownloadUrl(url) {
   return url
 }
 
+const EXTERNAL_LIBRARY_SOURCES = new Set(["อัลมักตะบะฮ์ อัษรียะฮ์"])
+const ALMAKTABAH_URL = "https://www.al-maktabah.site"
+
 export default function Library({ go, authState, ctx }) {
   // Do not cap with `limit(200)`: soft-deleted tombstones sort ahead of active
   // books in Firestore __name__ order and would fill the entire 200-doc window.
   const booksQueryOptions = useMemo(() => ({ live: false }), [])
-  const { items: books, loading, error, isUsingFallback } = useContentCollection("books", BOOKS, null, booksQueryOptions)
+  const { items: rawBooks, loading, error, isUsingFallback } = useContentCollection("books", BOOKS, null, booksQueryOptions)
+  const books = useMemo(
+    () => rawBooks.filter(b => !EXTERNAL_LIBRARY_SOURCES.has(b.source)),
+    [rawBooks]
+  )
   const { taxonomy } = useTaxonomySettings(DEFAULT_TAXONOMY)
 
   const filter = ctx?.filter || "all"
@@ -196,8 +203,34 @@ export default function Library({ go, authState, ctx }) {
         description="ดาวน์โหลด PDF หนังสือ ตำรา และวารสารอิสลามวิชาการ ฟรี จาก Talib Club"
         canonical={`${BASE_URL}/library`}
       />
-      <h1 style={{ marginBottom: 8 }}>ห้องสมุด</h1>
-      <p style={{ marginBottom: loading ? 4 : 24 }}>หนังสือ วารสาร และสื่อดาวน์โหลดทั้งหมดของ Talib Club</p>
+      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: 12, marginBottom: loading ? 4 : 20 }}>
+        <div>
+          <h1 style={{ marginBottom: 6 }}>ห้องสมุด</h1>
+          <p style={{ margin: 0 }}>หนังสือ วารสาร และสื่อดาวน์โหลดของ Talib Club</p>
+        </div>
+        <a
+          href={ALMAKTABAH_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 8,
+            padding: "9px 14px",
+            borderRadius: 12,
+            background: "var(--bg2)",
+            border: "1px solid var(--br)",
+            color: "var(--text)",
+            fontSize: 13,
+            fontWeight: 500,
+            textDecoration: "none",
+          }}
+        >
+          <i className="ti ti-books" style={{ color: "var(--teal)", fontSize: 16 }} />
+          <span>คลังหนังสือเพิ่มเติม: <strong>อัลมักตะบะฮ์ อัษรียะฮ์</strong></span>
+          <i className="ti ti-external-link" style={{ fontSize: 14, color: "var(--t3)" }} />
+        </a>
+      </div>
       <ContentStatusBanner loading={loading} error={error} isUsingFallback={isUsingFallback} />
 
       {/* SEARCH + MAIN FILTER */}

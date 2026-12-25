@@ -4,6 +4,7 @@ import { detailUrl } from '../src/utils/slug.js';
 
 const BASE_URL = 'https://talibclub.org';
 const PROJECT_ID = 'talib-club-web';
+const EXTERNAL_LIBRARY_SOURCES = new Set(['อัลมักตะบะฮ์ อัษรียะฮ์']);
 
 // Paginated on purpose. A single pageSize=300 request silently truncated
 // content_books at 300 of its 498 documents, and because the hidden
@@ -79,6 +80,8 @@ async function generate() {
     { path: '/articles', priority: '0.8', changefreq: 'daily' },
     { path: '/library', priority: '0.8', changefreq: 'daily' },
     { path: '/media', priority: '0.8', changefreq: 'daily' },
+    { path: '/video-search', priority: '0.8', changefreq: 'weekly' },
+    { path: '/duas', priority: '0.7', changefreq: 'monthly' },
     { path: '/scholars', priority: '0.8', changefreq: 'weekly' },
     { path: '/donate', priority: '0.5', changefreq: 'monthly' }
   ];
@@ -123,6 +126,9 @@ async function generate() {
   for (const { route, docs } of collections) {
     docs.forEach(doc => {
       if (isDeleted(doc)) return;
+      if (route === 'library-detail' && EXTERNAL_LIBRARY_SOURCES.has(getField(doc, 'source', 'stringValue'))) {
+        return;
+      }
       urls.push({
         loc: detailUrl(BASE_URL, route, getDocId(doc), getTitle(doc)),
         lastmod: getFormattedDate(doc),

@@ -6,6 +6,8 @@ const BASE_URL = 'https://talibclub.org';
 const SITE_NAME = 'Talib Club';
 const PROJECT_ID = 'talib-club-web';
 const FIRESTORE_ROOT = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents`;
+const EXTERNAL_LIBRARY_SOURCES = new Set(['อัลมักตะบะฮ์ อัษรียะฮ์']);
+const ALMAKTABAH_URL = 'https://www.al-maktabah.site';
 
 function parseFirestoreValue(value) {
   if (!value) return null;
@@ -424,7 +426,8 @@ async function renderArticles() {
 }
 
 async function renderLibrary() {
-  const books = (await listDocs('content_books', ['title', 'author', 'category', 'type']))
+  const books = (await listDocs('content_books', ['title', 'author', 'category', 'type', 'source']))
+    .filter(b => !EXTERNAL_LIBRARY_SOURCES.has(b.source))
     .sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'th'));
   const links = books.map(b => ({
     path: detailPath('library-detail', b.id, b.title),
@@ -653,13 +656,35 @@ async function renderBook(id) {
 
   const path = detailPath('library-detail', book.id, book.title);
   const canonical = `${BASE_URL}${path}`;
+
+  // External catalog imports belong to Al-Maktabah's own site — mark noindex so
+  // Google de-indexes duplicate thin entries from talibclub.org cleanly without 404s.
+  if (EXTERNAL_LIBRARY_SOURCES.has(book.source)) {
+    return {
+      canonical,
+      html: generateHtml({
+        title: `${book.title} | Talib Club`,
+        description: `หนังสือเล่มนี้เผยแพร่อยู่บนคลังหนังสือ อัลมักตะบะฮ์ อัษรียะฮ์ (${ALMAKTABAH_URL})`,
+        canonical,
+        noIndex: true,
+        bodyContent: `
+      <article>
+        <h1>${escapeHtml(book.title)}</h1>
+        <p>หนังสือเล่มนี้เป็นส่วนหนึ่งของคลังหนังสือ <strong>อัลมักตะบะฮ์ อัษรียะฮ์</strong> สามารถเข้าอ่านและดาวน์โหลดได้ที่เว็บไซต์ต้นทาง</p>
+        <p><a href="${ALMAKTABAH_URL}" rel="noopener noreferrer">ไปที่คลังหนังสือ อัลมักตะบะฮ์ อัษรียะฮ์</a> · <a href="/library">กลับห้องสมุด Talib Club</a></p>
+      </article>
+    `,
+      }),
+    };
+  }
+
   const description = book.desc || book.description || `ดาวน์โหลดหนังสือ ${book.title}`;
 
   // Book pages were the only detail pages with no outgoing links to their own
   // kind: every one of them was reachable from /library and from nowhere else,
   // which is a poor shape to ask a crawler to work through 56 of.
-  const related = (await listDocs('content_books', ['title', 'author', 'category', 'type']))
-    .filter(b => b.id !== book.id && b.category && b.category === book.category)
+  const related = (await listDocs('content_books', ['title', 'author', 'category', 'type', 'source']))
+    .filter(b => b.id !== book.id && !EXTERNAL_LIBRARY_SOURCES.has(b.source) && b.category && b.category === book.category)
     .slice(0, 8)
     .map(b => ({
       path: detailPath('library-detail', b.id, b.title),
@@ -812,11 +837,74 @@ const APP_ROUTES = new Set([
   'openhouse', 'openhouse-campus', 'books', 'book-register', 'reader',
 ]);
 
+function renderVideoSearch() {
+  const canonical = `${BASE_URL}/video-search`;
+  const description = 'ค้นหาคำพูดและเนื้อหาการบรรยายอิสลามจากช่องสำนักพิมพ์อัซซาบิกูนและมูลนิธิเพื่อนมุสลิม ลึกถึงระดับวินาที ด้วยโหมดจำคำพูดได้ จำหัวข้อได้ และจำได้คร่าวๆ ด้วย AI';
+  return {
+    canonical,
+    html: generateHtml({
+      title: 'ค้นคำพูดในคลิปบรรยาย | Talib Club',
+      description,
+      canonical,
+      jsonLd: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'WebPage',
+          name: 'ค้นคำพูดในคลิปบรรยาย',
+          description,
+          url: canonical,
+        },
+        breadcrumbs([{ name: 'หน้าแรก', path: '/' }, { name: 'ค้นคลิปบรรยาย', path: '/video-search' }]),
+      ],
+      bodyContent: `
+      <h1>ค้นคำพูดในคลิปบรรยาย</h1>
+      <p>${escapeHtml(description)}</p>
+      <ul>
+        <li><strong>จำคำพูดได้</strong> — ค้นหาคำตรงตัวและคำพ้องไทย-อาหรับ</li>
+        <li><strong>จำหัวข้อได้</strong> — ค้นหาตามความหมายและบริบท</li>
+        <li><strong>จำได้คร่าวๆ (AI)</strong> — เล่าสิ่งที่จำได้ให้ AI ช่วยแกะรอยหาคลิปตรงวินาที</li>
+      </ul>
+      <p><a href="/media">ดูคลังมีเดียของ Talib Club</a> · <a href="/articles">อ่านบทความวิชาการ</a></p>
+    `,
+    }),
+  };
+}
+
+function renderDuas() {
+  const canonical = `${BASE_URL}/duas`;
+  const description = 'อัซการ์ยามเช้าและยามเย็นฉบับสมบูรณ์ครบ 24 บทตามหิสนุลมุสลิม ตรวจสอบความศอเฮียะฮ์พร้อมคำแปลภาษาไทยและคำอ่าน';
+  return {
+    canonical,
+    html: generateHtml({
+      title: 'อัซการ์ยามเช้า-เย็น & ดุอาอ์ศอเฮียะฮ์ | Talib Club',
+      description,
+      canonical,
+      jsonLd: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'WebPage',
+          name: 'อัซการ์ยามเช้า-เย็น & ดุอาอ์ศอเฮียะฮ์',
+          description,
+          url: canonical,
+        },
+        breadcrumbs([{ name: 'หน้าแรก', path: '/' }, { name: 'อัซการ์ & ดุอาอ์', path: '/duas' }]),
+      ],
+      bodyContent: `
+      <h1>อัซการ์ยามเช้า-เย็น & ดุอาอ์ศอเฮียะฮ์</h1>
+      <p>${escapeHtml(description)}</p>
+      <p><a href="/articles">อ่านบทความวิชาการ</a> · <a href="/library">ห้องสมุด Talib Club</a></p>
+    `,
+    }),
+  };
+}
+
 const LIST_RENDERERS = {
   '': renderHome,
   articles: renderArticles,
   library: renderLibrary,
   media: renderMedia,
+  'video-search': renderVideoSearch,
+  duas: renderDuas,
   scholars: renderScholars,
   donate: renderDonate,
 };
