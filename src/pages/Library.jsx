@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from "react"
 import { BOOKS, DEFAULT_TAXONOMY, normalizeBookTypes } from "../data/index.js"
 import { useContentCollection, useTaxonomySettings } from "../lib/contentStore.js"
 import toast from "react-hot-toast"
-import { bumpContentMetric } from "../utils/contentMetrics.js"
+import { bumpContentMetric, logFileDownload } from "../utils/contentMetrics.js"
 import { clampPage } from "../utils/pagination.js"
 import PaginationBar from "../components/PaginationBar.jsx"
 import ContentStatusBanner from "../components/ContentStatusBanner.jsx"
@@ -112,7 +112,10 @@ export default function Library({ go, authState, ctx }) {
   const handleDownloadClick = async (b) => {
     if (!b?.id) return
     try {
-      await bumpContentMetric("books", b.id, "downloads")
+      await Promise.all([
+        bumpContentMetric("books", b.id, "downloads"),
+        logFileDownload({ id: b.id, title: b.title, type: "book", user: authState?.user }),
+      ])
     } catch (err) {
       console.error("ไม่สามารถอัปเดตยอดดาวน์โหลดได้:", err)
     }

@@ -38,9 +38,15 @@ export const matchesBookType = (itemType, filterType) => {
   return false
 }
 
+const EXTERNAL_LIBRARY_SOURCES = new Set(["อัลมักตะบะฮ์ อัษรียะฮ์"])
+
 export default function AdminLibrary() {
   const adminQueryOptions = useMemo(() => ({ live: false }), [])
-  const { items, loading, error, saveItem, deleteItem, isUsingFallback } = useContentCollection("books", BOOKS, null, adminQueryOptions)
+  const { items: rawItems, loading, error, saveItem, deleteItem, isUsingFallback } = useContentCollection("books", BOOKS, null, adminQueryOptions)
+  const items = useMemo(
+    () => rawItems.filter(b => !EXTERNAL_LIBRARY_SOURCES.has(b.source)),
+    [rawItems]
+  )
   const { taxonomy } = useTaxonomySettings(DEFAULT_TAXONOMY)
   
   const [editing, setEdit] = useState(null)

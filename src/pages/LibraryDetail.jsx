@@ -3,7 +3,7 @@ import { useLocation } from "react-router-dom"
 import toast from "react-hot-toast"
 import { BOOKS } from "../data/index.js"
 import { useContentCollection, useContentDoc, saveContentItem } from "../lib/contentStore.js"
-import { bumpContentMetric } from "../utils/contentMetrics.js"
+import { bumpContentMetric, logFileDownload } from "../utils/contentMetrics.js"
 import { parseDetailId } from "../utils/slug.js"
 import ImageWithFallback from "../components/ImageWithFallback.jsx"
 import SEOHead, { truncate, BASE_URL } from "../components/SEOHead.jsx"
@@ -98,7 +98,10 @@ export default function LibraryDetail({ item, go, authState }) {
     if (!displayItem) return
     
     try {
-      await bumpContentMetric("books", displayItem.id, "downloads")
+      await Promise.all([
+        bumpContentMetric("books", displayItem.id, "downloads"),
+        logFileDownload({ id: displayItem.id, title: displayItem.title, type: "book", user: authState?.user }),
+      ])
     } catch (err) {
       console.error("ไม่สามารถอัปเดตยอดดาวน์โหลดได้:", err)
     }

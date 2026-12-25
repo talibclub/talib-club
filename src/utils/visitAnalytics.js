@@ -49,6 +49,19 @@ export function safeDecodePath(rawPath = "/") {
   }
 }
 
+export function parseDownloadVisit(rawPath = "") {
+  const s = String(rawPath || "")
+  if (!s.startsWith("/download/")) return null
+  const [pathname, queryStr = ""] = s.split("?")
+  const parts = pathname.replace(/^\/download\//, "").split("/")
+  const itemType = parts[0] || "book"
+  const itemId = parts[1] || ""
+  if (!itemId) return null
+  const params = new URLSearchParams(queryStr)
+  const title = params.get("title") || itemId
+  return { itemType, itemId, title }
+}
+
 export function classifyVisitActivity(rawPath = "/") {
   const decoded = safeDecodePath(rawPath)
   const clean = decoded.split("?")[0] || "/"
@@ -60,8 +73,10 @@ export function classifyVisitActivity(rawPath = "/") {
     "article": { category: "articles", label: "อ่านบทความ", icon: "ti-book-2", color: "#0f6e56" },
     "library": { category: "library", label: "เข้าห้องสมุด", icon: "ti-books", color: "#d97706" },
     "library-detail": { category: "library", label: "ดูหนังสือ/PDF", icon: "ti-file-download", color: "#d97706" },
+    "download": { category: "downloads", label: "ดาวน์โหลดไฟล์", icon: "ti-download", color: "#0f766e" },
     "media": { category: "media", label: "เข้าคลังมีเดีย", icon: "ti-player-play", color: "#e05555" },
     "media-detail": { category: "media", label: "รับชมมีเดีย", icon: "ti-brand-youtube", color: "#e05555" },
+    "video-search": { category: "media", label: "ค้นคลิปบรรยาย", icon: "ti-search", color: "#0f766e" },
     "scholars": { category: "scholars", label: "ดูทำเนียบบุคคล", icon: "ti-users", color: "#7c3aed" },
     "quran": { category: "quran", label: "อ่านอัลกุรอาน", icon: "ti-book", color: "#059669" },
     "reader": { category: "reader", label: "ห้องอ่าน & สมุดโน้ต", icon: "ti-notebook", color: "#2563eb" },

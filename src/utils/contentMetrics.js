@@ -1,4 +1,4 @@
-import { doc, updateDoc, increment } from "firebase/firestore"
+import { doc, updateDoc, increment, collection, addDoc, serverTimestamp } from "firebase/firestore"
 import { db } from "../lib/firebase.js"
 import { CONTENT_COLLECTIONS } from "../lib/contentStore.js"
 import { safeDateNow } from "./time.js"
@@ -66,5 +66,53 @@ export async function bumpContentMetric(collectionKey, id, field) {
     console.error(`bumpContentMetric(${collectionKey}, ${field}):`, err)
     // Let a genuine failure be retried rather than sitting out the whole window.
     writeLastBump(key, last)
+  }
+}
+
+/**
+ * Records a file download event in `site_visits` so staff can see which member
+ * downloaded which file and how many times in AdminDashboard.
+ * Uses the existing `site_visits` schema (path < 256 chars, staff-only read).
+ */
+export async function logFileDownload({ id, title = "", type = "book", user = null } = {}) {
+  if (!id) return
+  const safeId = String(id).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64)
+  const safeType = String(type || "book").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 24)
+  const prefix = `/download/${safeType}/${safeId}`
+
+  // Keep total encoded path strictly under 250 chars (firestore.rules enforces < 256)
+  let rawTitle = String(title || "").trim()
+  let path = prefix
+  if (rawTitle) {
+    while (rawTitle.length > 0) {
+      const candidate = `${prefix}?title=${encodeURIComponent(rawTitle)}`
+      if (candidate.length <= 248) {
+        path = candidate
+        break
+      }
+      rawTitle = rawTitle.slice(0, Math.max(0, rawTitle.length - 6))
+    }
+  }
+
+  const ua = typeof navigator !== "undefined" ? String(navigator.userAgent || "").slice(0, 500) : "unknown"
+  const uid = user?.uid ? String(user.uid).slice(0, 120) : "unknown"
+  const displayName = user?.displayName
+    ? String(user.displayName).slice(0, 240)
+    : user?.uid
+      ? String(user.email?.split("@")[0] || "สมาชิก").slice(0, 240)
+      : "ผู้เยี่ยมชมทั่วไป"
+  const email = user?.email ? String(user.email).slice(0, 240) : "-"
+
+  try {
+    await addDoc(collection(db, "site_visits"), {
+      createdAt: serverTimestamp(),
+      userAgent: ua,
+      path,
+      uid,
+      displayName,
+      email,
+    })
+  } catch (err) {
+    console.error("logFileDownload failed:", err)
   }
 }
