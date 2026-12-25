@@ -13,6 +13,8 @@ import DuaIcon from "./DuaIcon.jsx"
 import { getLocalDayKey } from "../utils/streak.js"
 import { safeDateNow } from "../utils/time.js"
 import { isJournal, getTimestampMs } from "../utils/library.js"
+import { collection, query, orderBy, limit, onSnapshot } from "firebase/firestore"
+import { db } from "../lib/firebase.js"
 
 function parseNotifDateMs(dateStr) {
   if (!dateStr || typeof dateStr !== "string") return 0
@@ -220,8 +222,6 @@ export default function Nav({ page, go, theme, setTheme, authState, readingSessi
 
     async function setupRealtimeNotifications() {
       try {
-        const { collection, query, orderBy, limit, onSnapshot } = await import("firebase/firestore")
-        const { db } = await import("../lib/firebase.js")
         if (cancelled) return
 
         const watchLatest = (colName, orderField, key, pickLatest, maxDocs = 15) => {

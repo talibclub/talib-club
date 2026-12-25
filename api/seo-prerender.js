@@ -832,7 +832,7 @@ const DETAIL_RENDERERS = {
 // says "do not index" instead — which is also what robots.txt already asks for
 // on every one of them except /books.
 const APP_ROUTES = new Set([
-  'quran', 'tracking-system', 'auth', 'member',
+  'quran', 'prayer', 'tracking-system', 'auth', 'member',
   'staff', 'staff-work', 'staff-translation', 'staff-members', 'admin',
   'openhouse', 'openhouse-campus', 'books', 'book-register', 'reader',
 ]);

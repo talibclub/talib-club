@@ -65,6 +65,53 @@ function checkRateLimit(ip, bucket) {
   return { allowed: true, remaining: limit - entry.count, resetInSec };
 }
 
+/**
+ * Distributed fixed-window rate limiter via Upstash Redis REST API (zero deps).
+ * Falls back cleanly to in-memory `checkRateLimit` when UPSTASH_REDIS_REST_*
+ * env vars are absent or temporarily unreachable.
+ */
+async function checkRateLimitDistributed(ip, bucket) {
+  const url = (process.env.UPSTASH_REDIS_REST_URL || '').trim().replace(/\/+$/, '');
+  const token = (process.env.UPSTASH_REDIS_REST_TOKEN || '').trim();
+  if (!url || !token) {
+    return checkRateLimit(ip, bucket);
+  }
+
+  const limit = RATE_LIMITS[bucket] || 30;
+  const windowSlot = Math.floor(Date.now() / WINDOW_MS);
+  const redisKey = `talib:rl:yt:${bucket}:${ip}:${windowSlot}`;
+  const resetInSec = Math.max(1, 60 - Math.floor((Date.now() % WINDOW_MS) / 1000));
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 2500);
+  try {
+    const res = await fetch(`${url}/pipeline`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify([
+        ['INCR', redisKey],
+        ['EXPIRE', redisKey, '65'],
+      ]),
+      signal: controller.signal,
+    });
+    if (!res.ok) return checkRateLimit(ip, bucket);
+    const data = await res.json();
+    const count = Number(data?.[0]?.result || 0);
+    if (!count) return checkRateLimit(ip, bucket);
+    if (count > limit) {
+      return { allowed: false, remaining: 0, resetInSec };
+    }
+    return { allowed: true, remaining: Math.max(0, limit - count), resetInSec };
+  } catch {
+    return checkRateLimit(ip, bucket);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function resolveCorsOrigin(req) {
   const origin = req.headers?.origin || '';
   if (!origin) return ALLOWED_ORIGIN;
@@ -227,7 +274,7 @@ export default async function handler(req, res) {
 
   // GET /api/yt-search?action=transcription-stats or action=channels
   if (req.method === 'GET' && (action === 'transcription-stats' || action === 'channels')) {
-    const rl = checkRateLimit(ip, action);
+    const rl = await checkRateLimitDistributed(ip, action);
     if (!rl.allowed) {
       return sendJson(
         req,
@@ -284,7 +331,7 @@ export default async function handler(req, res) {
     return sendJson(req, res, 400, { error: built.error });
   }
 
-  const rl = checkRateLimit(ip, built.bucket);
+  const rl = await checkRateLimitDistributed(ip, built.bucket);
   if (!rl.allowed) {
     const modeLabel =
       built.bucket === 'search:ai'

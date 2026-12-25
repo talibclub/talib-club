@@ -1,5 +1,7 @@
 // src/utils/visitAnalytics.js
 // Parse userAgent, classify activity paths in Thai, and export detailed visit logs.
+import { addDoc, collection, serverTimestamp } from "firebase/firestore"
+import { db, auth } from "../lib/firebase.js"
 
 export function parseUserAgent(ua = "") {
   const s = String(ua || "")
@@ -117,10 +119,6 @@ export async function logSearchEvent(searchTerm) {
     if (sessionCount >= 35) return
     sessionStorage.setItem("talib_visit_log_count", String(sessionCount + 1))
 
-    const [{ addDoc, collection, serverTimestamp }, { db, auth }] = await Promise.all([
-      import("firebase/firestore"),
-      import("../lib/firebase.js"),
-    ])
     const user = auth.currentUser
     await addDoc(collection(db, "site_visits"), {
       createdAt: serverTimestamp(),

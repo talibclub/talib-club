@@ -12,6 +12,8 @@ import ApkUpdateBanner from "./components/ApkUpdateBanner.jsx"
 import "./styles/install-sheet.css"
 import { useAudio } from "./context/AudioContext.jsx"
 import { getPagePath } from "./utils/url.js"
+import { addDoc, collection, serverTimestamp } from "firebase/firestore"
+import { db } from "./lib/firebase.js"
 
 const lazyWithRetry = (componentImport) => {
   return lazy(() =>
@@ -182,8 +184,6 @@ export default function App() {
     const logVisit = async () => {
       try {
         sessionStorage.setItem("talib_visit_log_count", String(sessionCount + 1))
-        const { addDoc, collection, serverTimestamp } = await import("firebase/firestore")
-        const { db } = await import("./lib/firebase.js")
         await addDoc(collection(db, "site_visits"), {
           createdAt: serverTimestamp(),
           userAgent: String(navigator.userAgent || "").slice(0, 500),
