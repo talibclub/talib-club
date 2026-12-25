@@ -83,3 +83,37 @@ export function calculateReadingStreak(values, protections = []) {
     coveredDays,
   }
 }
+
+/**
+ * Returns the live streak count for a persisted streak/leaderboard record.
+ * Because `streakCount` is only recomputed when the user opens `/reader`,
+ * a stored value becomes stale once they miss a full day without reading or
+ * protection. If the latest active day is older than yesterday (Asia/Bangkok),
+ * the effective current streak is 0.
+ */
+export function getEffectiveStreakCount({ streakCount = 0, lastActiveDay = null, updatedAt = null, protectedDays = [] } = {}) {
+  const count = Number(streakCount || 0)
+  if (count <= 0) return 0
+
+  const today = todayKey()
+  const yesterday = addDaysToKey(today, -1)
+
+  const candidates = []
+  const explicitDay = getLocalDayKey(lastActiveDay)
+  if (explicitDay && explicitDay <= today) candidates.push(explicitDay)
+
+  const updatedDay = getLocalDayKey(updatedAt)
+  if (updatedDay && updatedDay <= today) candidates.push(updatedDay)
+
+  if (Array.isArray(protectedDays)) {
+    for (const p of protectedDays) {
+      const pDay = getLocalDayKey(p?.date || p?.dayKey || p?.createdAt || p?.usedAt)
+      if (pDay && pDay <= today) candidates.push(pDay)
+    }
+  }
+
+  if (candidates.length === 0) return 0
+  candidates.sort()
+  const latestDay = candidates[candidates.length - 1]
+  return latestDay >= yesterday ? count : 0
+}

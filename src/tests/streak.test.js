@@ -1,6 +1,6 @@
 // src/tests/streak.test.js
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
-import { calculateReadingStreak, getLocalDayKey } from "../utils/streak.js"
+import { calculateReadingStreak, getEffectiveStreakCount, getLocalDayKey } from "../utils/streak.js"
 
 describe("calculateReadingStreak", () => {
   // Set system time to a fixed date: 2026-06-05 (Friday)
@@ -100,5 +100,53 @@ describe("calculateReadingStreak", () => {
     // Gap covered, streak = 4
     expect(result.current).toBe(4)
     expect(result.best).toBe(4)
+  })
+})
+
+describe("getEffectiveStreakCount", () => {
+  const fakeSystemTime = new Date("2026-06-05T12:00:00+07:00").getTime()
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(fakeSystemTime)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("keeps streak when updated today or yesterday", () => {
+    expect(
+      getEffectiveStreakCount({
+        streakCount: 3,
+        updatedAt: new Date("2026-06-05T08:00:00+07:00").getTime(),
+      })
+    ).toBe(3)
+
+    expect(
+      getEffectiveStreakCount({
+        streakCount: 2,
+        updatedAt: new Date("2026-06-04T22:00:00+07:00").getTime(),
+      })
+    ).toBe(2)
+  })
+
+  it("expires stale streak to 0 when last activity was 2+ days ago", () => {
+    expect(
+      getEffectiveStreakCount({
+        streakCount: 3,
+        updatedAt: new Date("2026-06-03T18:00:00+07:00").getTime(),
+      })
+    ).toBe(0)
+  })
+
+  it("preserves streak when yesterday is covered by protectedDays", () => {
+    expect(
+      getEffectiveStreakCount({
+        streakCount: 4,
+        updatedAt: new Date("2026-06-02T18:00:00+07:00").getTime(),
+        protectedDays: [{ date: "2026-06-04", type: "freeze" }],
+      })
+    ).toBe(4)
   })
 })

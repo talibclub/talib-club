@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from "react"
 import { db } from "../../lib/firebase.js"
 import { collection, query, orderBy, limit, getDocs } from "firebase/firestore"
+import { getEffectiveStreakCount } from "../../utils/streak.js"
 
 let cachedLeaders = null
 let cachedLeadersAt = 0
@@ -30,13 +31,26 @@ export default function LeaderboardPanel({ authState, setView }) {
         const q = query(
           collection(db, "leaderboard"),
           orderBy("streakCount", "desc"),
-          limit(10)
+          limit(30)
         )
         const snapshot = await getDocs(q)
-        const data = snapshot.docs.map(doc => ({
-          id: doc.id,
-          ...doc.data()
-        }))
+        const data = snapshot.docs
+          .map(doc => {
+            const raw = doc.data()
+            const effectiveStreak = getEffectiveStreakCount({
+              streakCount: raw.streakCount,
+              lastActiveDay: raw.lastActiveDay,
+              updatedAt: raw.updatedAt,
+            })
+            return {
+              id: doc.id,
+              ...raw,
+              streakCount: effectiveStreak,
+            }
+          })
+          .filter(item => item.streakCount > 0)
+          .sort((a, b) => (b.streakCount - a.streakCount) || ((b.bestStreak || 0) - (a.bestStreak || 0)))
+          .slice(0, 10)
         cachedLeaders = data
         cachedLeadersAt = now
         setLeaders(data)

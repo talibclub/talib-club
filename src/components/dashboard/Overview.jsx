@@ -1,4 +1,5 @@
 import { visibleShelf } from '../../utils/bookshelf.js'
+import { getEffectiveStreakCount } from '../../utils/streak.js'
 import { BOOKS } from '../../data/books.js'
 import { useState, useEffect, useMemo, useCallback } from "react"
 import { collection, query, where, getCountFromServer, getDocs } from "firebase/firestore"
@@ -117,7 +118,12 @@ export default function Overview({ authState, go, setView, onOpenQuran, onOpenSa
     return () => window.removeEventListener("talib:user-stats-changed", onStatsChanged)
   }, [uid, fetchOverviewData])
 
-  const streakCount = Number(remoteStreak?.streakCount || 0)
+  const streakCount = getEffectiveStreakCount({
+    streakCount: remoteStreak?.streakCount,
+    lastActiveDay: remoteStreak?.lastActiveDay,
+    updatedAt: remoteStreak?.updatedAt,
+    protectedDays: remoteStreak?.protectedDays,
+  })
   const streakSettings = { streakCount }
   const sessionCount = counts.sessionCount
   const finishedCount = resolvedShelf.filter(item => item.status === "finished").length
