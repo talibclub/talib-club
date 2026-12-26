@@ -43,7 +43,7 @@ loadEnvFile(path.join(process.cwd(), ".env.local"))
 loadEnvFile(path.join(process.cwd(), ".env"))
 
 function parseArgs(argv) {
-  const args = { crawl: false, translate: false, sources: ["abuiyaad", "abukhadeejah", "spubs"], maxPages: 80, limit: 15, delayMs: 1500 }
+  const args = { crawl: false, translate: false, sources: ["abuiyaad", "abukhadeejah", "spubs"], maxPages: 80, limit: 15, delayMs: 1200, concurrency: 1 }
   for (const a of argv) {
     if (a === "--crawl") args.crawl = true
     else if (a === "--translate") args.translate = true
@@ -52,7 +52,8 @@ function parseArgs(argv) {
       args.sources = val === "all" ? TRANSLATION_SOURCES.map((s) => s.id) : val.split(",").map((s) => s.trim()).filter(Boolean)
     } else if (a.startsWith("--max-pages=")) args.maxPages = Math.max(1, Number(a.split("=")[1]) || 80)
     else if (a.startsWith("--limit=")) args.limit = Math.max(1, Number(a.split("=")[1]) || 15)
-    else if (a.startsWith("--delay-ms=")) args.delayMs = Math.max(0, Number(a.split("=")[1]) || 1500)
+    else if (a.startsWith("--delay-ms=")) args.delayMs = Math.max(0, Number(a.split("=")[1]) || 1200)
+    else if (a.startsWith("--concurrency=")) args.concurrency = Math.max(1, Math.min(8, Number(a.split("=")[1]) || 1))
   }
   return args
 }
@@ -68,6 +69,17 @@ function docId(url) {
 function initAdmin() {
   if (!admin.apps.length) {
     const projectId = process.env.FIREBASE_PROJECT_ID || "talib-club-web"
+    const svcJson = process.env.FIREBASE_SERVICE_ACCOUNT
+    if (svcJson) {
+      try {
+        const parsed = JSON.parse(svcJson)
+        if (parsed.private_key) parsed.private_key = parsed.private_key.replace(/\\n/g, "\n")
+        admin.initializeApp({ credential: admin.credential.cert(parsed) })
+        return admin.firestore()
+      } catch (err) {
+        console.warn("Could not parse FIREBASE_SERVICE_ACCOUNT JSON, falling back:", err.message)
+      }
+    }
     const clientEmail = process.env.FIREBASE_CLIENT_EMAIL
     const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, "\n")
     if (clientEmail && privateKey) {
@@ -127,8 +139,8 @@ async function runCrawl(db, sourceIds, maxPages) {
   console.log(`\n[CRAWL] Done! Total articles synced: ${totalSaved}`)
 }
 
-async function runBatchTranslate(db, sourceIds, limit, delayMs) {
-  console.log(`\n[TRANSLATE] Loading pending items for sources: ${sourceIds.join(", ")} (limit=${limit})...`)
+async function runBatchTranslate(db, sourceIds, limit, delayMs, concurrency = 1) {
+  console.log(`\n[TRANSLATE] Loading pending items for sources: ${sourceIds.join(", ")} (limit=${limit}, concurrency=${concurrency})...`)
   const snap = await db.collection(COLLECTION).get()
   const sourceSet = new Set(sourceIds)
 
@@ -147,39 +159,44 @@ async function runBatchTranslate(db, sourceIds, limit, delayMs) {
   console.log(`   Found ${candidates.length} untranslated article(s) to process.`)
   let ok = 0
   let fail = 0
+  let cursor = 0
 
-  for (let i = 0; i < candidates.length; i++) {
-    const item = candidates[i]
-    console.log(`\n[${i + 1}/${candidates.length}] ${item.title}`)
-    console.log(`   URL: ${item.url}`)
-    try {
-      const extracted = await fetchArticleBlocks(item.url)
-      console.log(`   Extracted ${extracted.elements.length} blocks — translating...`)
-      const result = await translateBlocksInChunks(extracted.elements, item.title || extracted.title)
+  async function worker() {
+    while (cursor < candidates.length) {
+      const idx = cursor++
+      const item = candidates[idx]
+      console.log(`\n[${idx + 1}/${candidates.length}] ${item.title}`)
+      console.log(`   URL: ${item.url}`)
+      try {
+        const extracted = await fetchArticleBlocks(item.url)
+        console.log(`   Extracted ${extracted.elements.length} blocks — translating...`)
+        const result = await translateBlocksInChunks(extracted.elements, item.title || extracted.title)
 
-      await db.collection(COLLECTION).doc(item.id).set(
-        {
-          thaiTitle: item.thaiTitle || result.thaiTitle || "",
-          paragraphs: result.translations,
-          status: "In progress",
-          aiDraft: true,
-          aiProvider: result.provider,
-          sourceId: extracted.source?.id || item.sourceId || "abuiyaad",
-          source: extracted.source?.domain || item.source || "abuiyaad.com",
-          revision: Number(item.revision || 0) + 1,
-          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-        },
-        { merge: true }
-      )
-      ok++
-      console.log(`   ✓ Saved AI draft (${result.translations.length} blocks via ${result.provider})`)
-    } catch (err) {
-      fail++
-      console.error(`   ✗ Failed:`, err.message)
+        await db.collection(COLLECTION).doc(item.id).set(
+          {
+            thaiTitle: item.thaiTitle || result.thaiTitle || "",
+            paragraphs: result.translations,
+            status: "In progress",
+            aiDraft: true,
+            aiProvider: result.provider,
+            sourceId: extracted.source?.id || item.sourceId || "abuiyaad",
+            source: extracted.source?.domain || item.source || "abuiyaad.com",
+            revision: Number(item.revision || 0) + 1,
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+          },
+          { merge: true }
+        )
+        ok++
+        console.log(`   ✓ Saved AI draft (${result.translations.length} blocks via ${result.provider})`)
+      } catch (err) {
+        fail++
+        console.error(`   ✗ Failed:`, err.message)
+      }
+      if (delayMs > 0) await sleep(delayMs)
     }
-    if (i < candidates.length - 1 && delayMs > 0) await sleep(delayMs)
   }
 
+  await Promise.all(Array.from({ length: Math.min(concurrency, Math.max(1, candidates.length)) }, () => worker()))
   console.log(`\n[TRANSLATE] Complete! Success: ${ok}, Failed: ${fail}`)
 }
 
@@ -188,12 +205,12 @@ async function main() {
   if (!args.crawl && !args.translate) {
     console.log("Specify --crawl and/or --translate. Example:")
     console.log("  node scripts/batch-translate-sources.mjs --crawl --sources=all --max-pages=80")
-    console.log("  node scripts/batch-translate-sources.mjs --translate --sources=abukhadeejah --limit=20")
+    console.log("  node scripts/batch-translate-sources.mjs --translate --sources=abukhadeejah --limit=50 --concurrency=4")
     process.exit(0)
   }
   const db = initAdmin()
   if (args.crawl) await runCrawl(db, args.sources, args.maxPages)
-  if (args.translate) await runBatchTranslate(db, args.sources, args.limit, args.delayMs)
+  if (args.translate) await runBatchTranslate(db, args.sources, args.limit, args.delayMs, args.concurrency)
 }
 
 main().catch((err) => {

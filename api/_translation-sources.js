@@ -91,6 +91,9 @@ function isSourceArticleUrl(source, url) {
     if (source.engine === "spubs") {
       return /\/sps\/sp\.cfm/i.test(parsed.pathname) && parsed.searchParams.has("articleID")
     }
+    if (source.engine === "generic_html") {
+      return /\.(html?|php|cfm)$/i.test(parsed.pathname) && parsed.pathname.length > 6 && !/index\./i.test(parsed.pathname)
+    }
     return false
   } catch {
     return false
@@ -227,10 +230,58 @@ async function scrapeHtmlSite(source, maxPages = 60) {
   }
 }
 
+async function scrapeWordPressCom(source, maxPages = 15) {
+  const articles = new Map()
+  let scannedPages = 0
+  let pageHandle = null
+
+  for (let page = 1; page <= maxPages; page++) {
+    const apiUrl = `https://public-api.wordpress.com/rest/v1.1/sites/${encodeURIComponent(source.domain)}/posts/?number=100&fields=ID,URL,title,date${pageHandle ? `&page_handle=${encodeURIComponent(pageHandle)}` : ""}`
+    let res
+    try {
+      res = await fetchWithTimeout(apiUrl, 12000)
+    } catch {
+      break
+    }
+    if (!res.ok) break
+    scannedPages++
+    const data = await res.json()
+    const posts = Array.isArray(data.posts) ? data.posts : []
+    if (posts.length === 0) break
+
+    for (const post of posts) {
+      const link = String(post.URL || "").split("#")[0]
+      const title = cleanText(post.title || "")
+      if (!link || !title) continue
+      articles.set(link, {
+        title,
+        url: link,
+        source: source.domain,
+        sourceId: source.id,
+        category: source.defaultCategory,
+        publishedDate: String(post.date || "").slice(0, 10),
+      })
+    }
+    pageHandle = data.meta?.next_page || null
+    if (!pageHandle) break
+  }
+
+  return {
+    source: source.entryUrl,
+    sourceId: source.id,
+    scannedPages,
+    count: articles.size,
+    articles: [...articles.values()].sort((a, b) => a.title.localeCompare(b.title)),
+  }
+}
+
 export async function scrapeSource(sourceId = "abuiyaad", maxPages = 60) {
   const source = TRANSLATION_SOURCE_MAP[sourceId] || TRANSLATION_SOURCE_MAP.abuiyaad
   if (source.engine === "wordpress") {
     return scrapeWordPress(source, Math.min(maxPages, 30))
+  }
+  if (source.engine === "wordpress_com") {
+    return scrapeWordPressCom(source, Math.min(maxPages, 30))
   }
   return scrapeHtmlSite(source, maxPages)
 }
@@ -347,7 +398,31 @@ function extractElementsFromHtml(rawHtml) {
 export async function fetchArticleBlocks(url) {
   const source = detectSourceFromUrl(url)
 
-  // Fast path for WordPress sites (abukhadeejah.com)
+  // Fast path for WordPress.com hosted sites (ahlulhadeeth.wordpress.com, shaykhalbani.wordpress.com)
+  if (source.engine === "wordpress_com") {
+    try {
+      const slug = new URL(url).pathname.replace(/^\/|\/$/g, "").split("/").pop()
+      if (slug) {
+        const wpRes = await fetchWithTimeout(
+          `https://public-api.wordpress.com/rest/v1.1/sites/${encodeURIComponent(source.domain)}/posts/slug:${encodeURIComponent(slug)}?fields=title,content`,
+          12000
+        )
+        if (wpRes.ok) {
+          const post = await wpRes.json()
+          if (post?.content) {
+            const elements = extractElementsFromHtml(post.content)
+            if (elements.length > 0) {
+              return { title: cleanText(post.title || ""), source, elements }
+            }
+          }
+        }
+      }
+    } catch {
+      // fall through to HTML fetch
+    }
+  }
+
+  // Fast path for self-hosted WordPress sites (abukhadeejah.com, madeenah.com, thealbaani.site, troid.org)
   if (source.engine === "wordpress") {
     try {
       const slug = new URL(url).pathname.replace(/^\/|\/$/g, "").split("/").pop()
