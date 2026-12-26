@@ -137,6 +137,11 @@ service cloud.firestore {
       allow write: if isStaff();
     }
 
+    match /content_translations/{docId} {
+      allow read: if true;
+      allow write: if isStaff();
+    }
+
     match /content_settings/{docId} {
       allow read: if true;
       allow write: if isStaff();

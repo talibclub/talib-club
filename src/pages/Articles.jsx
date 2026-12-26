@@ -181,6 +181,27 @@ export default function Articles({ go, authState, ctx }) {
         description="รวมบทความวิชาการอิสลามแนวทางสะลัฟ ครอบคลุมอากีดะฮ์ ฟิกฮ์ ซีเราะฮ์ ฮะดีษ ตัฟซีร และสังคมศาสตร์อิสลาม"
         canonical={`${BASE_URL}/articles`}
       />
+      {/* สลับระหว่างบทความของเพจ กับ คลังบทความแปล (แยกชัดเจนไม่ปนกัน) */}
+      <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap" }}>
+        <button
+          type="button"
+          className="btn btn-teal"
+          style={{ borderRadius: 99, padding: "7px 16px", fontSize: 13 }}
+        >
+          <i className="ti ti-file-text" style={{ marginRight: 6 }} />
+          บทความ Talib Club
+        </button>
+        <button
+          type="button"
+          className="btn btn-outline"
+          onClick={() => go("translations")}
+          style={{ borderRadius: 99, padding: "7px 16px", fontSize: 13 }}
+        >
+          <i className="ti ti-language" style={{ marginRight: 6 }} />
+          คลังบทความแปล (Salafi Archive)
+        </button>
+      </div>
+
       <div style={{ marginBottom: 28 }}>
         <h1 style={{ marginBottom: 8 }}>บทความ</h1>
         <p>คลังบทความวิชาการอิสลาม จัดหมวดหมู่และซีรีส์ให้ค้นหาง่าย</p>

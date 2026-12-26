@@ -1,0 +1,202 @@
+/**
+ * Talib Club Batch Translation Pipeline (CLI)
+ *
+ * Crawls all 12 Salafi source websites (Abu Iyaad network, Abu Khadeejah, SPUBS)
+ * into Firestore `translation_abuiyaad` and optionally batch-translates pending
+ * articles into AI drafts ready for 1-click staff review & publish.
+ *
+ * Usage:
+ *   node scripts/batch-translate-sources.mjs --crawl --sources=abuiyaad,abukhadeejah,spubs --max-pages=100
+ *   node scripts/batch-translate-sources.mjs --crawl --sources=all --max-pages=80
+ *   node scripts/batch-translate-sources.mjs --translate --sources=abukhadeejah --limit=20
+ *   node scripts/batch-translate-sources.mjs --crawl --translate --sources=abuiyaad --limit=10
+ *
+ * Required env (reads from .env.local automatically if present):
+ *   FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY
+ *   OPENAI_API_KEY or ANTHROPIC_API_KEY or GEMINI_API_KEY (for --translate)
+ */
+import fs from "node:fs"
+import path from "node:path"
+import admin from "firebase-admin"
+import { TRANSLATION_SOURCES, TRANSLATION_SOURCE_MAP } from "../src/data/translationSources.js"
+import { scrapeSource, fetchArticleBlocks, translateBlocksInChunks } from "../api/_translation-sources.js"
+
+const COLLECTION = "translation_abuiyaad"
+
+function loadEnvFile(filePath) {
+  if (!fs.existsSync(filePath)) return
+  const lines = fs.readFileSync(filePath, "utf8").split(/\r?\n/)
+  for (const line of lines) {
+    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/i)
+    if (!m) continue
+    const key = m[1]
+    if (process.env[key]) continue
+    let val = m[2].trim()
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+      val = val.slice(1, -1)
+    }
+    process.env[key] = val.replace(/\\n/g, "\n")
+  }
+}
+
+loadEnvFile(path.join(process.cwd(), ".env.local"))
+loadEnvFile(path.join(process.cwd(), ".env"))
+
+function parseArgs(argv) {
+  const args = { crawl: false, translate: false, sources: ["abuiyaad", "abukhadeejah", "spubs"], maxPages: 80, limit: 15, delayMs: 1500 }
+  for (const a of argv) {
+    if (a === "--crawl") args.crawl = true
+    else if (a === "--translate") args.translate = true
+    else if (a.startsWith("--sources=")) {
+      const val = a.split("=")[1].trim()
+      args.sources = val === "all" ? TRANSLATION_SOURCES.map((s) => s.id) : val.split(",").map((s) => s.trim()).filter(Boolean)
+    } else if (a.startsWith("--max-pages=")) args.maxPages = Math.max(1, Number(a.split("=")[1]) || 80)
+    else if (a.startsWith("--limit=")) args.limit = Math.max(1, Number(a.split("=")[1]) || 15)
+    else if (a.startsWith("--delay-ms=")) args.delayMs = Math.max(0, Number(a.split("=")[1]) || 1500)
+  }
+  return args
+}
+
+// Match StaffTranslation.jsx docId() so existing scraped docs never duplicate
+function docId(url) {
+  return Buffer.from(unescape(encodeURIComponent(url)), "binary")
+    .toString("base64")
+    .replace(/[+/=]/g, "_")
+    .slice(0, 120)
+}
+
+function initAdmin() {
+  if (!admin.apps.length) {
+    const projectId = process.env.FIREBASE_PROJECT_ID || "talib-club-web"
+    const clientEmail = process.env.FIREBASE_CLIENT_EMAIL
+    const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, "\n")
+    if (clientEmail && privateKey) {
+      admin.initializeApp({ credential: admin.credential.cert({ projectId, clientEmail, privateKey }) })
+    } else {
+      admin.initializeApp({ projectId })
+    }
+  }
+  return admin.firestore()
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+async function runCrawl(db, sourceIds, maxPages) {
+  console.log(`\n[CRAWL] Starting crawl for ${sourceIds.length} source(s) (maxPages=${maxPages})...`)
+  let totalSaved = 0
+
+  for (const sid of sourceIds) {
+    const src = TRANSLATION_SOURCE_MAP[sid]
+    if (!src) {
+      console.warn(`  ! Unknown source: ${sid}`)
+      continue
+    }
+    console.log(`\n-> Crawling ${src.label} (${src.entryUrl})...`)
+    try {
+      const res = await scrapeSource(sid, maxPages)
+      console.log(`   Found ${res.count} articles (scanned ${res.scannedPages} pages)`)
+
+      const BATCH_LIMIT = 400
+      for (let i = 0; i < res.articles.length; i += BATCH_LIMIT) {
+        const chunk = res.articles.slice(i, i + BATCH_LIMIT)
+        const batch = db.batch()
+        for (const post of chunk) {
+          const id = docId(post.url)
+          const ref = db.collection(COLLECTION).doc(id)
+          batch.set(
+            ref,
+            {
+              title: post.title,
+              url: post.url,
+              source: post.source,
+              sourceId: post.sourceId,
+              category: post.category || src.defaultCategory,
+              scrapedAt: admin.firestore.FieldValue.serverTimestamp(),
+            },
+            { merge: true }
+          )
+        }
+        await batch.commit()
+      }
+      totalSaved += res.articles.length
+      console.log(`   ✓ Synced ${res.articles.length} items to Firestore (${COLLECTION})`)
+    } catch (err) {
+      console.error(`   ✗ Failed crawling ${src.label}:`, err.message)
+    }
+  }
+  console.log(`\n[CRAWL] Done! Total articles synced: ${totalSaved}`)
+}
+
+async function runBatchTranslate(db, sourceIds, limit, delayMs) {
+  console.log(`\n[TRANSLATE] Loading pending items for sources: ${sourceIds.join(", ")} (limit=${limit})...`)
+  const snap = await db.collection(COLLECTION).get()
+  const sourceSet = new Set(sourceIds)
+
+  const candidates = snap.docs
+    .map((d) => ({ id: d.id, ...d.data() }))
+    .filter((item) => {
+      if (!item.url) return false
+      const sid = item.sourceId || "abuiyaad"
+      if (!sourceSet.has(sid)) return false
+      const hasParagraphs = Array.isArray(item.paragraphs) && item.paragraphs.length > 0
+      const isDone = item.status === "Completed" || item.published === true
+      return !hasParagraphs && !isDone
+    })
+    .slice(0, limit)
+
+  console.log(`   Found ${candidates.length} untranslated article(s) to process.`)
+  let ok = 0
+  let fail = 0
+
+  for (let i = 0; i < candidates.length; i++) {
+    const item = candidates[i]
+    console.log(`\n[${i + 1}/${candidates.length}] ${item.title}`)
+    console.log(`   URL: ${item.url}`)
+    try {
+      const extracted = await fetchArticleBlocks(item.url)
+      console.log(`   Extracted ${extracted.elements.length} blocks — translating...`)
+      const result = await translateBlocksInChunks(extracted.elements, item.title || extracted.title)
+
+      await db.collection(COLLECTION).doc(item.id).set(
+        {
+          thaiTitle: item.thaiTitle || result.thaiTitle || "",
+          paragraphs: result.translations,
+          status: "In progress",
+          aiDraft: true,
+          aiProvider: result.provider,
+          sourceId: extracted.source?.id || item.sourceId || "abuiyaad",
+          source: extracted.source?.domain || item.source || "abuiyaad.com",
+          revision: Number(item.revision || 0) + 1,
+          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        },
+        { merge: true }
+      )
+      ok++
+      console.log(`   ✓ Saved AI draft (${result.translations.length} blocks via ${result.provider})`)
+    } catch (err) {
+      fail++
+      console.error(`   ✗ Failed:`, err.message)
+    }
+    if (i < candidates.length - 1 && delayMs > 0) await sleep(delayMs)
+  }
+
+  console.log(`\n[TRANSLATE] Complete! Success: ${ok}, Failed: ${fail}`)
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2))
+  if (!args.crawl && !args.translate) {
+    console.log("Specify --crawl and/or --translate. Example:")
+    console.log("  node scripts/batch-translate-sources.mjs --crawl --sources=all --max-pages=80")
+    console.log("  node scripts/batch-translate-sources.mjs --translate --sources=abukhadeejah --limit=20")
+    process.exit(0)
+  }
+  const db = initAdmin()
+  if (args.crawl) await runCrawl(db, args.sources, args.maxPages)
+  if (args.translate) await runBatchTranslate(db, args.sources, args.limit, args.delayMs)
+}
+
+main().catch((err) => {
+  console.error(err)
+  process.exit(1)
+})

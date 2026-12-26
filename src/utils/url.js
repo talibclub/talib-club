@@ -14,6 +14,9 @@ export function getNavigationState(page, data, location, options = {}) {
 export function getPagePath(id, data = null) {
   if (id === "home" || id === "") return "/";
   if (id === "tracking") return "/tracking-system";
+  if (id === "translation" && data && data.id) {
+    return `/translation?id=${encodeURIComponent(data.id)}`;
+  }
 
   // Detail pages are addressed as `/article/<id>/<slug>` — the id carries the
   // lookup, the slug puts the Thai title in the URL where Google can read it.

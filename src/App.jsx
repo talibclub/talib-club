@@ -53,6 +53,8 @@ const MemberDashboard = lazyWithRetry(() => import("./pages/MemberDashboard.jsx"
 const StaffDashboard = lazyWithRetry(() => import("./pages/StaffDashboard.jsx"))
 const StaffWork = lazyWithRetry(() => import("./pages/StaffWork.jsx"))
 const StaffTranslation = lazyWithRetry(() => import("./pages/StaffTranslation.jsx"))
+const Translations = lazyWithRetry(() => import("./pages/Translations.jsx"))
+const TranslationDetail = lazyWithRetry(() => import("./pages/TranslationDetail.jsx"))
 const Admin = lazyWithRetry(() => import("./pages/Admin.jsx"))
 const StaffMembers = lazyWithRetry(() => import("./pages/StaffMembers.jsx"))
 const Donation = lazyWithRetry(() => import("./pages/Donation.jsx"))
@@ -85,6 +87,8 @@ const urlToPage = {
   "": "home",
   "articles": "articles",
   "article": "article",
+  "translations": "translations",
+  "translation": "translation",
   "library": "library",
   "library-detail": "library-detail",
   "media": "media",
@@ -374,6 +378,9 @@ export default function App() {
               <Route path="/article" element={<ArticleDetail item={ctx} go={go} authState={authState} />} />
               <Route path="/article/:id" element={<ArticleDetail item={ctx} go={go} authState={authState} />} />
               <Route path="/article/:id/:slug" element={<ArticleDetail item={ctx} go={go} authState={authState} />} />
+              <Route path="/translations" element={<Translations go={go} ctx={ctx} />} />
+              <Route path="/translation" element={<TranslationDetail item={ctx} go={go} />} />
+              <Route path="/translation/:id" element={<TranslationDetail item={ctx} go={go} />} />
               <Route path="/library" element={<Library go={go} authState={authState} ctx={ctx} />} />
               <Route path="/library-detail" element={
                 <RequireLogin authState={authState}>

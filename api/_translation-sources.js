@@ -1,0 +1,596 @@
+import { TRANSLATION_SOURCES, TRANSLATION_SOURCE_MAP, detectSourceFromUrl } from "../src/data/translationSources.js"
+
+const OPENAI_URL = process.env.OPENAI_BASE_URL || "https://api.openai.com/v1/chat/completions"
+const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages"
+const USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
+
+export function decodeEntities(value = "") {
+  return String(value || "")
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;|&rsquo;|&lsquo;/g, "'")
+    .replace(/&ldquo;/g, "“")
+    .replace(/&rdquo;/g, "”")
+    .replace(/&mdash;/g, "—")
+    .replace(/&ndash;/g, "–")
+    .replace(/&hellip;/g, "...")
+    .replace(/&nbsp;/g, " ")
+}
+
+export function cleanText(value = "") {
+  return decodeEntities(
+    String(value || "")
+      .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+  )
+}
+
+export function isPermittedSourceUrl(url) {
+  try {
+    const host = new URL(url).hostname.replace(/^www\./i, "").toLowerCase()
+    return TRANSLATION_SOURCES.some((s) => host === s.domain || host.endsWith("." + s.domain))
+  } catch {
+    return false
+  }
+}
+
+async function fetchWithTimeout(url, timeoutMs = 10000) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    return await fetch(url, {
+      headers: { "user-agent": USER_AGENT, accept: "text/html,application/json;q=0.9,*/*;q=0.8" },
+      signal: controller.signal,
+    })
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+function extractLinks(html, baseUrl) {
+  const links = []
+  const regex = /<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi
+  let match
+  while ((match = regex.exec(html))) {
+    const title = cleanText(match[2])
+    if (!title || title.length < 8) continue
+    try {
+      const url = new URL(decodeEntities(match[1]), baseUrl).href.split("#")[0]
+      links.push({ title, url })
+    } catch {
+      // ignore malformed URL
+    }
+  }
+  return links
+}
+
+function isHostMatch(url, domain) {
+  try {
+    const host = new URL(url).hostname.replace(/^www\./i, "").toLowerCase()
+    return host === domain || host.endsWith("." + domain)
+  } catch {
+    return false
+  }
+}
+
+function isSourceArticleUrl(source, url) {
+  try {
+    const parsed = new URL(url)
+    if (!isHostMatch(url, source.domain)) return false
+    if (source.engine === "abuiyaad") {
+      return /^\/[a-z]\//.test(parsed.pathname)
+    }
+    if (source.engine === "cfm_network") {
+      return /\/articles\/[a-z0-9_-]+\.cfm$/i.test(parsed.pathname)
+    }
+    if (source.engine === "spubs") {
+      return /\/sps\/sp\.cfm/i.test(parsed.pathname) && parsed.searchParams.has("articleID")
+    }
+    return false
+  } catch {
+    return false
+  }
+}
+
+function canonicalSourceUrl(source, url) {
+  const parsed = new URL(url)
+  parsed.hash = ""
+  if (source.engine === "spubs") {
+    const articleID = parsed.searchParams.get("articleID")
+    const subsecID = parsed.searchParams.get("subsecID")
+    parsed.search = ""
+    if (subsecID) parsed.searchParams.set("subsecID", subsecID)
+    if (articleID) parsed.searchParams.set("articleID", articleID)
+    parsed.searchParams.set("articlePages", "1")
+    return parsed.href
+  }
+  parsed.search = ""
+  if (source.engine === "abuiyaad") {
+    parsed.hostname = "abuiyaad.com"
+  }
+  return parsed.href
+}
+
+// --- 1. Multi-source scraper ---
+
+async function scrapeWordPress(source, maxPages = 15) {
+  const articles = new Map()
+  let scannedPages = 0
+  let totalPages = 1
+
+  for (let page = 1; page <= Math.min(maxPages, totalPages); page++) {
+    const apiUrl = `https://${source.domain}/wp-json/wp/v2/posts?per_page=100&page=${page}&_fields=id,link,title,date`
+    let res
+    try {
+      res = await fetchWithTimeout(apiUrl, 12000)
+    } catch {
+      break
+    }
+    if (!res.ok) break
+    scannedPages++
+    const headerTotal = Number(res.headers.get("x-wp-totalpages") || "1")
+    if (headerTotal > 0) totalPages = headerTotal
+
+    const posts = await res.json()
+    if (!Array.isArray(posts) || posts.length === 0) break
+
+    for (const post of posts) {
+      const link = String(post.link || "").split("#")[0]
+      const title = cleanText(post.title?.rendered || "")
+      if (!link || !title) continue
+      articles.set(link, {
+        title,
+        url: link,
+        source: source.domain,
+        sourceId: source.id,
+        category: source.defaultCategory,
+        publishedDate: String(post.date || "").slice(0, 10),
+      })
+    }
+  }
+
+  return {
+    source: source.entryUrl,
+    sourceId: source.id,
+    scannedPages,
+    count: articles.size,
+    articles: [...articles.values()].sort((a, b) => a.title.localeCompare(b.title)),
+  }
+}
+
+async function scrapeHtmlSite(source, maxPages = 60) {
+  const queue = [source.entryUrl]
+  const seenPages = new Set()
+  const articles = new Map()
+
+  while (queue.length && seenPages.size < maxPages) {
+    const url = queue.shift()
+    if (seenPages.has(url)) continue
+    seenPages.add(url)
+
+    let res
+    try {
+      res = await fetchWithTimeout(url, 8000)
+    } catch {
+      continue
+    }
+    if (!res.ok) continue
+
+    const html = await res.text()
+    for (const link of extractLinks(html, url)) {
+      if (!isHostMatch(link.url, source.domain)) continue
+
+      if (isSourceArticleUrl(source, link.url)) {
+        const cleanUrl = canonicalSourceUrl(source, link.url)
+        if (!articles.has(cleanUrl)) {
+          articles.set(cleanUrl, {
+            title: link.title,
+            url: cleanUrl,
+            source: source.domain,
+            sourceId: source.id,
+            category: source.defaultCategory,
+          })
+        }
+        continue
+      }
+
+      const parsed = new URL(link.url)
+      let isNavigable = false
+      if (source.engine === "abuiyaad") {
+        isNavigable = parsed.pathname === "/" ||
+          /\/(archive|archives|articles|news|reports|categories|tags|category|page|[a-z])\//.test(parsed.pathname)
+      } else if (source.engine === "cfm_network") {
+        isNavigable = /\/(categories|index\.cfm|creed|manhaj|monotheism|kj|articles)/i.test(parsed.pathname)
+      } else if (source.engine === "spubs") {
+        isNavigable = /\/sps\/sp\.cfm/i.test(parsed.pathname) &&
+          (parsed.searchParams.has("secID") || parsed.searchParams.has("subsecID")) &&
+          !parsed.searchParams.has("articleID")
+      }
+
+      if (isNavigable && !seenPages.has(link.url) && !queue.includes(link.url)) {
+        queue.push(link.url)
+      }
+    }
+  }
+
+  return {
+    source: source.entryUrl,
+    sourceId: source.id,
+    scannedPages: seenPages.size,
+    count: articles.size,
+    articles: [...articles.values()].sort((a, b) => a.title.localeCompare(b.title)),
+  }
+}
+
+export async function scrapeSource(sourceId = "abuiyaad", maxPages = 60) {
+  const source = TRANSLATION_SOURCE_MAP[sourceId] || TRANSLATION_SOURCE_MAP.abuiyaad
+  if (source.engine === "wordpress") {
+    return scrapeWordPress(source, Math.min(maxPages, 30))
+  }
+  return scrapeHtmlSite(source, maxPages)
+}
+
+// --- 2. Universal HTML content extractor ---
+
+function extractDivByClass(html, className) {
+  const openRegex = new RegExp(`<div\\b[^>]*class=["'][^"']*\\b${className}\\b[^"']*["'][^>]*>`, "i")
+  const m = openRegex.exec(html)
+  if (!m) return ""
+  const start = m.index
+  const sub = html.slice(start)
+  let depth = 1
+  const regex = /<\/?div\b/gi
+  regex.lastIndex = m[0].length
+  let match
+  let closingIndex = -1
+  while ((match = regex.exec(sub))) {
+    if (match[0].toLowerCase() === "<div") depth++
+    else depth--
+    if (depth === 0) {
+      closingIndex = match.index
+      break
+    }
+  }
+  return closingIndex === -1 ? sub : sub.slice(0, closingIndex + 6)
+}
+
+function repairParagraphs(html) {
+  const tokens = html.split(/(<\/?[a-zA-Z0-9]+(?:\s+[^>]*)?>)/g)
+  const result = []
+  let pOpen = false
+
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i]
+    if (i % 2 === 1) {
+      const isStartTag = token.startsWith("<") && !token.startsWith("</") && !token.endsWith("/>")
+      const isEndTag = token.startsWith("</")
+      const tagName = token.replace(/[<>/]/g, "").split(/\s+/)[0].toLowerCase()
+
+      if (isStartTag) {
+        if (tagName === "p") {
+          if (pOpen) result.push("</p>")
+          pOpen = true
+          result.push("<p>")
+        } else if (["div", "blockquote", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "hr", "br"].includes(tagName)) {
+          if (pOpen) {
+            result.push("</p>")
+            pOpen = false
+          }
+          result.push(token)
+        } else {
+          result.push(token)
+        }
+      } else if (isEndTag) {
+        if (tagName === "p") {
+          if (pOpen) {
+            result.push("</p>")
+            pOpen = false
+          }
+        } else if (["div", "blockquote", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li"].includes(tagName)) {
+          if (pOpen) {
+            result.push("</p>")
+            pOpen = false
+          }
+          result.push(token)
+        } else {
+          result.push(token)
+        }
+      } else {
+        result.push(token)
+      }
+    } else {
+      result.push(token)
+    }
+  }
+  if (pOpen) result.push("</p>")
+  return result.join("")
+}
+
+function extractElementsFromHtml(rawHtml) {
+  const sanitized = rawHtml
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "")
+    .replace(/<nav\b[^>]*>[\s\S]*?<\/nav>/gi, "")
+    .replace(/<footer\b[^>]*>[\s\S]*?<\/footer>/gi, "")
+
+  const repaired = repairParagraphs(sanitized)
+  const elements = []
+  const regex = /<(p|h1|h2|h3|h4|h5|li|blockquote)\b[^>]*>([\s\S]*?)<\/\1>/gi
+  let match
+  let index = 0
+  while ((match = regex.exec(repaired))) {
+    const tag = match[1].toLowerCase()
+    const text = cleanText(match[2])
+    if (!text || text.length < 4) continue
+    if (
+      text.includes("View PDF File") ||
+      text.includes("View File") ||
+      text.includes("Read the full article") ||
+      text.startsWith("Filed under") ||
+      text.startsWith("Posted by") ||
+      text.startsWith("Share this:") ||
+      text.startsWith("Like Loading") ||
+      /^Print\s*\|/i.test(text)
+    ) {
+      continue
+    }
+    elements.push({ id: index++, tag, english: text })
+  }
+  return elements
+}
+
+export async function fetchArticleBlocks(url) {
+  const source = detectSourceFromUrl(url)
+
+  // Fast path for WordPress sites (abukhadeejah.com)
+  if (source.engine === "wordpress") {
+    try {
+      const slug = new URL(url).pathname.replace(/^\/|\/$/g, "").split("/").pop()
+      if (slug) {
+        const wpRes = await fetchWithTimeout(
+          `https://${source.domain}/wp-json/wp/v2/posts?slug=${encodeURIComponent(slug)}&_fields=title,content`,
+          12000
+        )
+        if (wpRes.ok) {
+          const arr = await wpRes.json()
+          if (Array.isArray(arr) && arr[0]?.content?.rendered) {
+            const elements = extractElementsFromHtml(arr[0].content.rendered)
+            if (elements.length > 0) {
+              return {
+                title: cleanText(arr[0].title?.rendered || ""),
+                source,
+                elements,
+              }
+            }
+          }
+        }
+      }
+    } catch {
+      // fall through to HTML fetch
+    }
+  }
+
+  const pageResponse = await fetchWithTimeout(url, 12000)
+  if (!pageResponse.ok) {
+    throw new Error(`Failed to fetch article (${pageResponse.status})`)
+  }
+  const html = await pageResponse.text()
+
+  const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)
+  const pageTitle = titleMatch ? cleanText(titleMatch[1]) : ""
+
+  let contentHtml =
+    extractDivByClass(html, "articleContent") ||
+    extractDivByClass(html, "entry-content") ||
+    extractDivByClass(html, "post-content") ||
+    extractDivByClass(html, "articleText")
+
+  if (!contentHtml) {
+    const articleTag = html.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i)
+    if (articleTag) contentHtml = articleTag[1]
+  }
+
+  // SPUBS ColdFusion fallback: pick the richest <td ...> content cell
+  if (!contentHtml && source.engine === "spubs") {
+    const tdRegex = /<td\b[^>]*>([\s\S]*?)<\/td>/gi
+    let best = ""
+    let bestLen = 0
+    let m
+    while ((m = tdRegex.exec(html))) {
+      const candidate = m[1]
+      if (/<table\b/i.test(candidate)) continue
+      const len = cleanText(candidate).length
+      if (len > bestLen) {
+        bestLen = len
+        best = candidate
+      }
+    }
+    if (bestLen > 200) contentHtml = best
+  }
+
+  if (!contentHtml) {
+    throw new Error("Could not locate main article content on page")
+  }
+
+  const elements = extractElementsFromHtml(contentHtml)
+  if (elements.length === 0) {
+    throw new Error("No translatable text blocks found inside article")
+  }
+
+  return { title: pageTitle, source, elements }
+}
+
+// --- 3. Academic Salafi English -> Thai AI Translator (with chunking!) ---
+
+function buildTranslationPrompt(elements, articleTitle = "") {
+  return `You are an expert English-to-Thai academic translator specializing in Islamic studies according to the understanding of the Salaf (Ahlus-Sunnah wal-Jama'ah), translating works from Abu Iyaad, Abu Khadeejah, and Salafi Publications.
+
+Translate the article title (if provided) and every English block into clear, natural, scholarly Thai.
+
+Mandatory Islamic Terminology Glossary (use these exact Thai spellings consistently):
+- Allah -> อัลลอฮ์
+- Messenger / Prophet -> ท่านเราะซูล / ท่านนบี ﷺ
+- Sahabah / Companions -> บรรดาเศาะหาบะฮ์
+- Salaf / Salaf us-Salih -> สะลัฟ / สะละฟุศศอลิหฺ
+- Aqeedah -> อะกีดะฮ์
+- Tawhid / Tawheed -> เตาฮีด
+- Manhaj -> มันฮัจญ์
+- Sunnah -> ซุนนะฮ์
+- Bid'ah / Innovation -> บิดอะฮ์
+- Shirk -> ชิริก
+- Kufr -> กุฟรฺ
+- Nifaq -> นิฟาก
+- Jahiliyyah -> ญาฮิลียะฮ์
+- Tafsir -> ตัฟซีร
+- Hadith -> หะดีษ
+- Sahih -> ศอเฮียะฮ์
+- Shaykh / Imam -> ชัยค์ / อิมาม
+- Ash'ari / Ash'aris -> อัชอะรี / กลุ่มอัชอะรียะฮ์
+- Khawarij / Kharijites -> คอวาริจญ์
+- Ikhwan al-Muslimin -> อิควานุลมุสลิมีน
+- Qadariyyah / Jahmiyyah / Mu'tazilah -> กอดะรียะฮ์ / ญะฮ์มียะฮ์ / มุอ์ตะซิละฮ์
+
+Rules:
+1. Translate EVERY block in order, keeping the exact same array length and "id" and "tag" values.
+2. Preserve Arabic verses/phrases verbatim if present, followed by accurate Thai translation.
+3. Do not omit, summarize, or add commentary outside the translation.
+4. Return strictly valid JSON: { "thaiTitle": string, "translations": [{ "id": number, "tag": string, "english": string, "thai": string }] }.
+
+${articleTitle ? `Article English Title: ${articleTitle}\n` : ""}Article blocks:
+${JSON.stringify(elements, null, 2)}`
+}
+
+async function callOpenAI(prompt, apiKey) {
+  const response = await fetch(OPENAI_URL, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify({
+      model: process.env.OPENAI_MODEL || "gpt-4o-mini",
+      response_format: { type: "json_object" },
+      messages: [
+        { role: "system", content: "You translate Islamic academic articles from English into scholarly Thai. Return strictly valid JSON." },
+        { role: "user", content: prompt },
+      ],
+      temperature: 0.1,
+    }),
+  })
+  if (!response.ok) throw new Error(`OpenAI error: ${response.status} - ${await response.text()}`)
+  const data = await response.json()
+  return JSON.parse(data.choices?.[0]?.message?.content?.trim() || "{}")
+}
+
+async function callAnthropic(prompt, apiKey) {
+  const response = await fetch(ANTHROPIC_URL, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-api-key": apiKey,
+      "anthropic-version": "2023-06-01",
+    },
+    body: JSON.stringify({
+      model: process.env.ANTHROPIC_MODEL || "claude-3-5-haiku-20241022",
+      max_tokens: 8000,
+      temperature: 0.1,
+      messages: [{ role: "user", content: `${prompt}\n\nReturn ONLY a valid JSON object with no markdown fences.` }],
+    }),
+  })
+  if (!response.ok) throw new Error(`Anthropic error: ${response.status} - ${await response.text()}`)
+  const data = await response.json()
+  const text = (data.content || []).map((p) => p.text || "").join("\n").trim()
+  const cleaned = text.replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/```$/i, "").trim()
+  return JSON.parse(cleaned || "{}")
+}
+
+async function callGemini(prompt, apiKey, modelName = "gemini-2.5-flash") {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: { responseMimeType: "application/json", temperature: 0.1 },
+    }),
+  })
+  if (!response.ok) throw new Error(`Gemini (${modelName}) error: ${response.status} - ${await response.text()}`)
+  const data = await response.json()
+  const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "{}"
+  const cleaned = text.replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/```$/i, "").trim()
+  return JSON.parse(cleaned || "{}")
+}
+
+async function translateChunk(elements, articleTitle = "") {
+  const prompt = buildTranslationPrompt(elements, articleTitle)
+  const openaiKey = process.env.OPENAI_API_KEY
+  const anthropicKey = process.env.ANTHROPIC_API_KEY
+  const geminiKey = process.env.GEMINI_API_KEY
+  let lastError = null
+
+  if (openaiKey) {
+    try {
+      return { provider: "openai", data: await callOpenAI(prompt, openaiKey) }
+    } catch (err) {
+      lastError = err.message
+    }
+  }
+  if (anthropicKey) {
+    try {
+      return { provider: "anthropic", data: await callAnthropic(prompt, anthropicKey) }
+    } catch (err) {
+      lastError = err.message
+    }
+  }
+  if (geminiKey) {
+    const models = [process.env.GEMINI_MODEL || "gemini-2.5-flash-lite", "gemini-2.5-flash"]
+    for (const model of models) {
+      try {
+        return { provider: `gemini:${model}`, data: await callGemini(prompt, geminiKey, model) }
+      } catch (err) {
+        lastError = err.message
+      }
+    }
+  }
+  throw new Error(lastError || "No AI API key configured (OPENAI_API_KEY, ANTHROPIC_API_KEY, or GEMINI_API_KEY)")
+}
+
+/**
+ * Translates an array of article blocks in safe chunks (~18 blocks or ~7,500 chars per call)
+ * so long Abu Iyaad / Abu Khadeejah treatises never truncate mid-JSON.
+ */
+export async function translateBlocksInChunks(elements, articleTitle = "") {
+  const chunks = []
+  let current = []
+  let currentChars = 0
+
+  for (const el of elements) {
+    const len = (el.english || "").length
+    if (current.length >= 18 || (currentChars + len > 7500 && current.length > 0)) {
+      chunks.push(current)
+      current = []
+      currentChars = 0
+    }
+    current.push(el)
+    currentChars += len
+  }
+  if (current.length > 0) chunks.push(current)
+
+  const allTranslations = []
+  let thaiTitle = ""
+  let provider = ""
+
+  for (let i = 0; i < chunks.length; i++) {
+    const res = await translateChunk(chunks[i], i === 0 ? articleTitle : "")
+    provider = res.provider
+    if (i === 0 && res.data?.thaiTitle) {
+      thaiTitle = String(res.data.thaiTitle).trim()
+    }
+    const items = Array.isArray(res.data?.translations) ? res.data.translations : []
+    allTranslations.push(...items)
+  }
+
+  return { provider, thaiTitle, translations: allTranslations }
+}

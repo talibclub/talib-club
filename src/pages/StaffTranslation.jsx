@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
-import { collection, doc, getDocs, runTransaction, serverTimestamp, writeBatch } from "firebase/firestore"
+import { collection, deleteDoc, doc, getDocs, runTransaction, serverTimestamp, setDoc, writeBatch } from "firebase/firestore"
 import { db } from "../lib/firebase.js"
 import { confirmAction, notifyError, notifySuccess } from "../utils/feedback.jsx"
 import { buildPageRange } from "../utils/pagination.js"
+import { TRANSLATION_SOURCES, TRANSLATION_SOURCE_MAP, detectSourceFromUrl } from "../data/translationSources.js"
 
 const COLLECTION = "translation_abuiyaad"
+const PUBLIC_COLLECTION = "content_translations"
 const STATUS = { pending: "Pending", progress: "In progress", completed: "Completed" }
 const STATUS_LABEL = {
   [STATUS.pending]: "ยังไม่แปล",
@@ -108,7 +110,12 @@ export default function StaffTranslation({ authState, go }) {
   const [loading, setLoading] = useState(true)
   const [scraping, setScraping] = useState(false)
   const [scrapeProgress, setScrapeProgress] = useState(0)
+  const [scrapeSourceId, setScrapeSourceId] = useState("abuiyaad")
+  const [batchTranslating, setBatchTranslating] = useState(false)
+  const [batchProgress, setBatchProgress] = useState({ current: 0, total: 0, title: "" })
+  const [publishing, setPublishing] = useState(false)
   const [query, setQuery] = useState("")
+  const [sourceFilter, setSourceFilter] = useState("all")
   const [statusFilter, setStatusFilter] = useState("all")
   const [myTasksOnly, setMyTasksOnly] = useState(false)
   const [editItem, setEditItem] = useState(null)
@@ -129,7 +136,7 @@ export default function StaffTranslation({ authState, go }) {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [query, statusFilter, myTasksOnly, pageSize])
+  }, [query, sourceFilter, statusFilter, myTasksOnly, pageSize])
 
   async function loadItems() {
     setLoading(true)
@@ -178,7 +185,7 @@ export default function StaffTranslation({ authState, go }) {
           "content-type": "application/json",
           "authorization": `Bearer ${idToken}`
         },
-        body: JSON.stringify({ url: activeWorkspaceItem.url }),
+        body: JSON.stringify({ url: activeWorkspaceItem.url, title: activeWorkspaceItem.title }),
       })
       if (!res.ok) {
         let errMessage = `HTTP Error Status ${res.status}`;
@@ -193,8 +200,11 @@ export default function StaffTranslation({ authState, go }) {
       
       const newParagraphs = data.translations || []
       setWorkspaceParagraphs(newParagraphs)
+      if (!workspaceThaiTitle.trim() && data.thaiTitle) {
+        setWorkspaceThaiTitle(data.thaiTitle)
+      }
       setWorkspaceDirty(true)
-      notifySuccess("แปลบทความด้วย AI เรียบร้อยแล้ว ตรวจทานและกดบันทึกร่างก่อนออก")
+      notifySuccess("แปลบทความด้วย AI เรียบร้อยแล้ว ตรวจทานและกดบันทึกร่างหรือเผยแพร่ได้เลย")
     } catch (err) {
       notifyError("แปลไม่สำเร็จ: " + err.message)
     } finally {
@@ -262,16 +272,110 @@ export default function StaffTranslation({ authState, go }) {
     notifySuccess(markCompleted ? "บันทึกและทำเครื่องหมายว่าแปลเสร็จแล้ว" : "บันทึกร่างแล้ว")
   }
 
+  async function publishToArchive(reviewStatus = "reviewed") {
+    if (!activeWorkspaceItem) return
+    if (!workspaceParagraphs.length) {
+      notifyError("ยังไม่มีเนื้อหาคำแปล กรุณากดสั่ง AI แปลก่อนเผยแพร่")
+      return
+    }
+    const thaiTitle = workspaceThaiTitle.trim()
+    if (!thaiTitle) {
+      notifyError("กรุณากรอกหัวข้อบทความภาษาไทยก่อนเผยแพร่")
+      return
+    }
+    setPublishing(true)
+    try {
+      const src = TRANSLATION_SOURCE_MAP[activeWorkspaceItem.sourceId] || detectSourceFromUrl(activeWorkspaceItem.url)
+      const firstBody = workspaceParagraphs.find(p => (p.tag || "p") === "p" && (p.thai || "").trim().length > 20) || workspaceParagraphs[0]
+      const excerpt = String(firstBody?.thai || "").trim().slice(0, 220)
+      const now = new Date()
+      const publishedDateStr = `${now.getDate()}/${now.getMonth() + 1}/${now.getFullYear() + 543}`
+      const translatorName = profile?.displayName || profile?.email || activeWorkspaceItem.assignee || "ทีมวิชาการ Talib Club"
+
+      await setDoc(doc(db, PUBLIC_COLLECTION, activeWorkspaceItem.id), {
+        id: activeWorkspaceItem.id,
+        thaiTitle,
+        englishTitle: activeWorkspaceItem.title || "",
+        excerpt,
+        sourceId: src.id,
+        sourceDomain: src.domain,
+        sourceUrl: activeWorkspaceItem.url,
+        category: activeWorkspaceItem.category || src.defaultCategory || "manhaj",
+        paragraphs: workspaceParagraphs,
+        paragraphCount: workspaceParagraphs.length,
+        reviewStatus,
+        translator: translatorName,
+        publishedDateStr,
+        publishedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        deleted: false,
+      }, { merge: true })
+
+      await setDoc(doc(db, COLLECTION, activeWorkspaceItem.id), {
+        thaiTitle,
+        paragraphs: workspaceParagraphs,
+        status: STATUS.completed,
+        published: true,
+        reviewStatus,
+        assignee: activeWorkspaceItem.assignee || translatorName,
+        publishedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }, { merge: true })
+
+      const updated = {
+        ...activeWorkspaceItem,
+        thaiTitle,
+        paragraphs: workspaceParagraphs,
+        status: STATUS.completed,
+        published: true,
+        reviewStatus,
+      }
+      setActiveWorkspaceItem(updated)
+      setItems(prev => prev.map(r => r.id === updated.id ? { ...r, ...updated } : r))
+      setWorkspaceDirty(false)
+      notifySuccess("เผยแพร่ขึ้นคลังบทความแปล (/translations) เรียบร้อยแล้ว!")
+    } catch (err) {
+      console.error("Publish translation failed:", err)
+      notifyError("เผยแพร่ไม่สำเร็จ: " + (err.message || err))
+    } finally {
+      setPublishing(false)
+    }
+  }
+
+  async function unpublishFromArchive() {
+    if (!activeWorkspaceItem) return
+    if (!await confirmAction({ title: "ถอนการเผยแพร่", message: "ต้องการนำบทความนี้ออกจากหน้า /translations ชั่วคราวหรือไม่? (ต้นฉบับร่างในระบบแปลจะยังอยู่ครบ)" })) {
+      return
+    }
+    setPublishing(true)
+    try {
+      await deleteDoc(doc(db, PUBLIC_COLLECTION, activeWorkspaceItem.id))
+      await setDoc(doc(db, COLLECTION, activeWorkspaceItem.id), {
+        published: false,
+        updatedAt: serverTimestamp(),
+      }, { merge: true })
+      const updated = { ...activeWorkspaceItem, published: false }
+      setActiveWorkspaceItem(updated)
+      setItems(prev => prev.map(r => r.id === updated.id ? { ...r, published: false } : r))
+      notifySuccess("นำออกจากคลังบทความแปลแล้ว")
+    } catch (err) {
+      notifyError("ถอนการเผยแพร่ไม่สำเร็จ: " + (err.message || err))
+    } finally {
+      setPublishing(false)
+    }
+  }
+
   async function runScrape() {
     setScraping(true)
     setScrapeProgress(30)
+    const targetSrc = TRANSLATION_SOURCE_MAP[scrapeSourceId] || TRANSLATION_SOURCES[0]
     try {
       const idToken = user ? await user.getIdToken() : ""
-      const res = await fetch("/api/abuiyaad", {
+      const res = await fetch(`/api/abuiyaad?source=${encodeURIComponent(targetSrc.id)}&maxPages=45`, {
         headers: { "authorization": `Bearer ${idToken}` }
       })
       const data = await res.json()
-      if (!data.articles) throw new Error(data.error)
+      if (!data.articles) throw new Error(data.error || "ไม่พบบทความจากเว็บไซต์นี้")
       setScrapeProgress(70)
       const BATCH_LIMIT = 499
       for (let i = 0; i < data.articles.length; i += BATCH_LIMIT) {
@@ -279,20 +383,88 @@ export default function StaffTranslation({ authState, go }) {
         for (const post of data.articles.slice(i, i + BATCH_LIMIT)) {
           const id = docId(post.url)
           batch.set(doc(db, COLLECTION, id),
-            { title: post.title, url: post.url, status: STATUS.pending },
+            {
+              title: post.title,
+              url: post.url,
+              source: post.source || targetSrc.domain,
+              sourceId: post.sourceId || targetSrc.id,
+              category: post.category || targetSrc.defaultCategory,
+            },
             { merge: true }
           )
         }
         await batch.commit()
       }
       setScrapeProgress(100)
-      notifySuccess(`สำเร็จ! ได้บทความทั้งหมด ${data.count} รายการ`)
+      notifySuccess(`สำเร็จ! กวาดจาก ${targetSrc.label} ได้ ${data.count} บทความ`)
       loadItems()
     } catch (err) {
       notifyError("กวาดข้อมูลไม่ได้: " + err.message)
     } finally {
       setScraping(false)
       setScrapeProgress(0)
+    }
+  }
+
+  async function runBatchTranslate(batchSize = 5) {
+    const candidates = filtered.filter(i => {
+      const hasParagraphs = Array.isArray(i.paragraphs) && i.paragraphs.length > 0
+      return !hasParagraphs && i.status !== STATUS.completed
+    }).slice(0, batchSize)
+
+    if (candidates.length === 0) {
+      notifyError("ไม่มีบทความที่รอแปลในรายการที่กรองอยู่")
+      return
+    }
+    if (!await confirmAction({
+      title: `แปลอัตโนมัติเป็นชุด (${candidates.length} บทความ)`,
+      message: `ระบบจะสั่ง AI แปลบทความที่ยังไม่แปลจำนวน ${candidates.length} บทความเก็บเป็น "ฉบับร่าง (กำลังแปล)" เพื่อให้ทีมตรวจทานและกดเผยแพร่ภายหลัง ดำเนินการต่อหรือไม่?`
+    })) {
+      return
+    }
+
+    setBatchTranslating(true)
+    let ok = 0
+    let fail = 0
+    try {
+      const idToken = user ? await user.getIdToken() : ""
+      for (let idx = 0; idx < candidates.length; idx++) {
+        const item = candidates[idx]
+        setBatchProgress({ current: idx + 1, total: candidates.length, title: item.title })
+        try {
+          const res = await fetch("/api/abuiyaad", {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "authorization": `Bearer ${idToken}`
+            },
+            body: JSON.stringify({ url: item.url, title: item.title }),
+          })
+          const data = await res.json()
+          if (!res.ok || data.error) throw new Error(data.error || `HTTP ${res.status}`)
+
+          const src = detectSourceFromUrl(item.url)
+          await setDoc(doc(db, COLLECTION, item.id), {
+            thaiTitle: item.thaiTitle || data.thaiTitle || "",
+            paragraphs: data.translations || [],
+            status: STATUS.progress,
+            aiDraft: true,
+            sourceId: item.sourceId || src.id,
+            source: item.source || src.domain,
+            revision: Number(item.revision || 0) + 1,
+            updatedAt: serverTimestamp(),
+          }, { merge: true })
+          ok++
+        } catch (err) {
+          console.error(`Batch translate failed for ${item.url}:`, err)
+          fail++
+        }
+      }
+      notifySuccess(`แปลเป็นชุดเสร็จสิ้น: สำเร็จ ${ok} บทความ${fail > 0 ? ` · ล้มเหลว ${fail}` : ""}`)
+      loadItems()
+    } finally {
+      setBatchTranslating(false)
+      setBatchProgress({ current: 0, total: 0, title: "" })
     }
   }
 
@@ -341,15 +513,20 @@ export default function StaffTranslation({ authState, go }) {
     const q = query.trim().toLowerCase()
     return items.filter(i => {
       if (myTasksOnly && i.assignee !== myName) return false
+      if (sourceFilter !== "all") {
+        const sid = i.sourceId || detectSourceFromUrl(i.url).id
+        if (sid !== sourceFilter) return false
+      }
       if (!matchesStatus(i, statusFilter)) return false
       if (!q) return true
       return (
-        i.title.toLowerCase().includes(q) ||
+        String(i.title || "").toLowerCase().includes(q) ||
         (i.thaiTitle || "").toLowerCase().includes(q) ||
-        (i.assignee || "").toLowerCase().includes(q)
+        (i.assignee || "").toLowerCase().includes(q) ||
+        (i.source || "").toLowerCase().includes(q)
       )
     })
-  }, [items, query, statusFilter, myTasksOnly, myName])
+  }, [items, query, sourceFilter, statusFilter, myTasksOnly, myName])
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize) || 1)
 
@@ -455,12 +632,43 @@ export default function StaffTranslation({ authState, go }) {
               <button className="btn btn-outline" onClick={() => saveWorkspace(false)} aria-label="บันทึกร่าง">
                 <i className="ti ti-device-floppy" style={{ marginRight: "4px" }} /> <span className="btn-label">บันทึกร่าง</span>
               </button>
-              <button className="btn btn-teal" onClick={() => saveWorkspace(true)} style={{ display: "inline-flex", alignItems: "center", gap: "4px" }} aria-label="บันทึกเสร็จสมบูรณ์">
+              <button className="btn btn-outline" onClick={() => saveWorkspace(true)} style={{ display: "inline-flex", alignItems: "center", gap: "4px", borderColor: "var(--teal)", color: "var(--teal)" }} aria-label="บันทึกเสร็จสมบูรณ์">
                 <i className="ti ti-checkbox" /> <span className="btn-label">บันทึกเสร็จสมบูรณ์</span>
               </button>
               {workspaceParagraphs.length > 0 && (
+                <button
+                  className="btn btn-teal"
+                  disabled={publishing}
+                  onClick={() => publishToArchive("reviewed")}
+                  style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}
+                  aria-label="เผยแพร่ขึ้นคลังบทความแปล"
+                >
+                  <i className={`ti ${publishing ? "ti-loader-2 spin" : "ti-world-upload"}`} />
+                  <span className="btn-label">{activeWorkspaceItem.published ? "อัปเดตหน้าเผยแพร่" : "เผยแพร่ขึ้น /translations"}</span>
+                </button>
+              )}
+              {activeWorkspaceItem.published && (
+                <>
+                  <button
+                    className="btn btn-outline"
+                    onClick={() => go("translation", { id: activeWorkspaceItem.id })}
+                    style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}
+                  >
+                    <i className="ti ti-external-link" /> <span className="btn-label">เปิดดูหน้าสาธารณะ</span>
+                  </button>
+                  <button
+                    className="btn btn-outline"
+                    disabled={publishing}
+                    onClick={unpublishFromArchive}
+                    style={{ display: "inline-flex", alignItems: "center", gap: "4px", color: "#ef4444", borderColor: "rgba(239,68,68,0.3)" }}
+                  >
+                    <i className="ti ti-eye-off" /> <span className="btn-label">ถอนเผยแพร่</span>
+                  </button>
+                </>
+              )}
+              {workspaceParagraphs.length > 0 && (
                 <button className="btn" style={{ background: "var(--acc)", color: "var(--bg)", display: "inline-flex", alignItems: "center", gap: "4px" }} onClick={() => window.print()} aria-label="พิมพ์ PDF (เทียบไทย-อังกฤษ)">
-                  <i className="ti ti-printer" /> <span className="btn-label">พิมพ์ PDF (เทียบไทย-อังกฤษ)</span>
+                  <i className="ti ti-printer" /> <span className="btn-label">พิมพ์ PDF</span>
                 </button>
               )}
             </div>
@@ -557,22 +765,66 @@ export default function StaffTranslation({ authState, go }) {
       {/* Header */}
       <div className="staff-section-head">
         <div>
-          <button className="btn btn-outline" onClick={() => go("staff")}>
-            <i className="ti ti-arrow-left" /> กลับ
-          </button>
-          <h1 style={{ marginTop: "10px" }}>ติดตามงานแปล</h1>
-          <p style={{ marginTop: "4px" }}>กวาดรายการจาก abuiyaad.com รับงาน แปลด้วย AI และบันทึกความคืบหน้า</p>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button className="btn btn-outline" onClick={() => go("staff")}>
+              <i className="ti ti-arrow-left" /> กลับ
+            </button>
+            <button className="btn btn-outline" onClick={() => go("translations")}>
+              <i className="ti ti-world" /> ดูหน้าคลังบทความแปล (/translations)
+            </button>
+          </div>
+          <h1 style={{ marginTop: "10px" }}>ศูนย์แปลบทความสะลัฟ (Multi-Source)</h1>
+          <p style={{ marginTop: "4px" }}>กวาดบทความจาก Abu Iyaad, Abu Khadeejah, SPUBS และเครือข่าย แปลเป็นชุดด้วย AI แล้วตรวจทานเผยแพร่ขึ้น /translations</p>
         </div>
-        <button className="btn btn-teal" onClick={runScrape} disabled={scraping} aria-label={scraping ? `กำลังกวาด... ${scrapeProgress}%` : "กวาดข้อมูลจากเว็บ"}>
-          <i className={`ti ${scraping ? "ti-loader-2 spin" : "ti-refresh"}`} style={{ marginRight: "6px" }} />
-          <span className="btn-label">{scraping ? `กำลังกวาด... ${scrapeProgress}%` : "กวาดข้อมูลจากเว็บ"}</span>
-        </button>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <select
+            className="filter-select"
+            value={scrapeSourceId}
+            onChange={e => setScrapeSourceId(e.target.value)}
+            disabled={scraping || batchTranslating}
+            aria-label="เลือกเว็บไซต์ต้นฉบับสำหรับกวาดข้อมูล"
+            style={{ minWidth: 180 }}
+          >
+            {TRANSLATION_SOURCES.map(s => (
+              <option key={s.id} value={s.id}>{s.label}</option>
+            ))}
+          </select>
+          <button className="btn btn-teal" onClick={runScrape} disabled={scraping || batchTranslating} aria-label={scraping ? `กำลังกวาด... ${scrapeProgress}%` : "กวาดข้อมูลจากเว็บ"}>
+            <i className={`ti ${scraping ? "ti-loader-2 spin" : "ti-refresh"}`} style={{ marginRight: "6px" }} />
+            <span className="btn-label">{scraping ? `กำลังกวาด... ${scrapeProgress}%` : "กวาดบทความ"}</span>
+          </button>
+          <button
+            className="btn btn-outline"
+            onClick={() => runBatchTranslate(5)}
+            disabled={scraping || batchTranslating}
+            style={{ borderColor: "var(--teal)", color: "var(--teal)" }}
+          >
+            <i className={`ti ${batchTranslating ? "ti-loader-2 spin" : "ti-cpu"}`} style={{ marginRight: "6px" }} />
+            <span className="btn-label">
+              {batchTranslating
+                ? `กำลังแปล ${batchProgress.current}/${batchProgress.total}...`
+                : "แปลเป็นชุด (5 เรื่อง)"}
+            </span>
+          </button>
+        </div>
       </div>
 
-      {/* Scrape progress */}
-      {scraping && (
-        <div style={{ width: "100%", background: "var(--br)", height: "4px", borderRadius: "2px", overflow: "hidden", marginBottom: "16px" }}>
-          <div style={{ width: `${scrapeProgress}%`, background: "var(--teal)", height: "100%", transition: "width 0.3s ease" }} />
+      {/* Scrape or Batch progress */}
+      {(scraping || batchTranslating) && (
+        <div style={{ marginBottom: "16px" }}>
+          {batchTranslating && batchProgress.title && (
+            <div style={{ fontSize: 12, color: "var(--teal)", marginBottom: 6 }}>
+              กำลังแปล ({batchProgress.current}/{batchProgress.total}): {batchProgress.title}
+            </div>
+          )}
+          <div style={{ width: "100%", background: "var(--br)", height: "5px", borderRadius: "3px", overflow: "hidden" }}>
+            <div style={{
+              width: `${scraping ? scrapeProgress : Math.round((batchProgress.current / Math.max(1, batchProgress.total)) * 100)}%`,
+              background: "var(--teal)",
+              height: "100%",
+              transition: "width 0.3s ease"
+            }} />
+          </div>
         </div>
       )}
 
@@ -630,6 +882,17 @@ export default function StaffTranslation({ authState, go }) {
             onChange={e => setQuery(e.target.value)}
           />
         </div>
+        <select
+          className="filter-select"
+          value={sourceFilter}
+          onChange={e => setSourceFilter(e.target.value)}
+        >
+          <option value="all">ทุกเว็บไซต์ ({total})</option>
+          {TRANSLATION_SOURCES.map(s => {
+            const cnt = items.filter(i => (i.sourceId || detectSourceFromUrl(i.url).id) === s.id).length
+            return <option key={s.id} value={s.id}>{s.shortLabel} ({cnt})</option>
+          })}
+        </select>
         <select
           className="filter-select"
           value={statusFilter}
@@ -702,7 +965,20 @@ export default function StaffTranslation({ authState, go }) {
                 </div>
               )}
 
-              <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
+                {(() => {
+                  const src = TRANSLATION_SOURCE_MAP[item.sourceId] || detectSourceFromUrl(item.url)
+                  return (
+                    <span className="tag" style={{ fontSize: "10px", background: `${src.accent}18`, color: src.accent, border: `1px solid ${src.accent}35` }}>
+                      {src.domain}
+                    </span>
+                  )
+                })()}
+                {item.published && (
+                  <span className="badge" style={{ fontSize: "10px", background: "rgba(15,110,86,0.12)", color: "var(--teal)", padding: "2px 8px", borderRadius: 99 }}>
+                    <i className="ti ti-world" style={{ fontSize: "10px", marginRight: 3 }} />เผยแพร่แล้ว
+                  </span>
+                )}
                 {item.assignee && (
                   <span className="badge badge-teal" style={{ fontSize: "11px" }}>
                     <i className="ti ti-user" style={{ fontSize: "11px" }} /> {item.assignee}
