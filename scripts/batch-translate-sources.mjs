@@ -35,7 +35,7 @@ function loadEnvFile(filePath) {
     if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
       val = val.slice(1, -1)
     }
-    process.env[key] = val.replace(/\\n/g, "\n")
+    process.env[key] = val.startsWith("{") ? val : val.replace(/\\n/g, "\n")
   }
 }
 
@@ -43,17 +43,19 @@ loadEnvFile(path.join(process.cwd(), ".env.local"))
 loadEnvFile(path.join(process.cwd(), ".env"))
 
 function parseArgs(argv) {
-  const args = { crawl: false, translate: false, sources: ["abuiyaad", "abukhadeejah", "spubs"], maxPages: 80, limit: 15, delayMs: 1200, concurrency: 1 }
+  const args = { crawl: false, translate: false, sources: ["abuiyaad", "abukhadeejah", "spubs"], maxPages: 300, limit: 15, delayMs: 1200, concurrency: 4, auditPath: "" }
   for (const a of argv) {
     if (a === "--crawl") args.crawl = true
     else if (a === "--translate") args.translate = true
+    else if (a === "--unlimited") args.maxPages = 2000
     else if (a.startsWith("--sources=")) {
       const val = a.split("=")[1].trim()
       args.sources = val === "all" ? TRANSLATION_SOURCES.map((s) => s.id) : val.split(",").map((s) => s.trim()).filter(Boolean)
-    } else if (a.startsWith("--max-pages=")) args.maxPages = Math.max(1, Number(a.split("=")[1]) || 80)
+    } else if (a.startsWith("--max-pages=")) args.maxPages = Math.max(1, Number(a.split("=")[1]) || 300)
     else if (a.startsWith("--limit=")) args.limit = Math.max(1, Number(a.split("=")[1]) || 15)
     else if (a.startsWith("--delay-ms=")) args.delayMs = Math.max(0, Number(a.split("=")[1]) || 1200)
-    else if (a.startsWith("--concurrency=")) args.concurrency = Math.max(1, Math.min(8, Number(a.split("=")[1]) || 1))
+    else if (a.startsWith("--concurrency=")) args.concurrency = Math.max(1, Math.min(8, Number(a.split("=")[1]) || 4))
+    else if (a.startsWith("--audit=")) args.auditPath = a.split("=")[1].trim()
   }
   return args
 }
@@ -93,50 +95,67 @@ function initAdmin() {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-async function runCrawl(db, sourceIds, maxPages) {
-  console.log(`\n[CRAWL] Starting crawl for ${sourceIds.length} source(s) (maxPages=${maxPages})...`)
+async function runCrawl(db, sourceIds, maxPages, concurrency = 4, auditPath = "") {
+  console.log(`\n[CRAWL] Starting Zero-Miss crawl for ${sourceIds.length} source(s) (maxPages=${maxPages}, concurrency=${concurrency})...`)
   let totalSaved = 0
+  const audit = []
+  let cursor = 0
 
-  for (const sid of sourceIds) {
-    const src = TRANSLATION_SOURCE_MAP[sid]
-    if (!src) {
-      console.warn(`  ! Unknown source: ${sid}`)
-      continue
-    }
-    console.log(`\n-> Crawling ${src.label} (${src.entryUrl})...`)
-    try {
-      const res = await scrapeSource(sid, maxPages)
-      console.log(`   Found ${res.count} articles (scanned ${res.scannedPages} pages)`)
-
-      const BATCH_LIMIT = 400
-      for (let i = 0; i < res.articles.length; i += BATCH_LIMIT) {
-        const chunk = res.articles.slice(i, i + BATCH_LIMIT)
-        const batch = db.batch()
-        for (const post of chunk) {
-          const id = docId(post.url)
-          const ref = db.collection(COLLECTION).doc(id)
-          batch.set(
-            ref,
-            {
-              title: post.title,
-              url: post.url,
-              source: post.source,
-              sourceId: post.sourceId,
-              category: post.category || src.defaultCategory,
-              scrapedAt: admin.firestore.FieldValue.serverTimestamp(),
-            },
-            { merge: true }
-          )
-        }
-        await batch.commit()
+  async function worker() {
+    while (cursor < sourceIds.length) {
+      const sid = sourceIds[cursor++]
+      const src = TRANSLATION_SOURCE_MAP[sid]
+      if (!src) {
+        console.warn(`  ! Unknown source: ${sid}`)
+        continue
       }
-      totalSaved += res.articles.length
-      console.log(`   ✓ Synced ${res.articles.length} items to Firestore (${COLLECTION})`)
-    } catch (err) {
-      console.error(`   ✗ Failed crawling ${src.label}:`, err.message)
+      console.log(`-> Crawling ${src.label} (${src.entryUrl})...`)
+      try {
+        const res = await scrapeSource(sid, maxPages)
+        console.log(`   [${src.id}] Found ${res.count} articles (scanned ${res.scannedPages} pages${res.sitemapUrls ? `, sitemap=${res.sitemapUrls}` : ""})`)
+
+        const BATCH_LIMIT = 400
+        for (let i = 0; i < res.articles.length; i += BATCH_LIMIT) {
+          const chunk = res.articles.slice(i, i + BATCH_LIMIT)
+          const batch = db.batch()
+          for (const post of chunk) {
+            const id = docId(post.url)
+            const ref = db.collection(COLLECTION).doc(id)
+            batch.set(
+              ref,
+              {
+                title: post.title,
+                url: post.url,
+                source: post.source,
+                sourceId: post.sourceId,
+                category: post.category || src.defaultCategory,
+                scrapedAt: admin.firestore.FieldValue.serverTimestamp(),
+              },
+              { merge: true }
+            )
+          }
+          await batch.commit()
+        }
+        totalSaved += res.articles.length
+        audit.push({ id: src.id, label: src.label, domain: src.domain, count: res.count, scannedPages: res.scannedPages, sitemapUrls: res.sitemapUrls || 0, status: "ok" })
+        console.log(`   ✓ [${src.id}] Synced ${res.articles.length} items to Firestore`)
+      } catch (err) {
+        audit.push({ id: src.id, label: src.label, domain: src.domain, count: 0, status: "error", error: err.message })
+        console.error(`   ✗ [${src.id}] Failed:`, err.message)
+      }
     }
   }
-  console.log(`\n[CRAWL] Done! Total articles synced: ${totalSaved}`)
+
+  await Promise.all(Array.from({ length: Math.min(concurrency, sourceIds.length) }, () => worker()))
+
+  audit.sort((a, b) => b.count - a.count)
+  if (auditPath) {
+    fs.mkdirSync(path.dirname(auditPath), { recursive: true })
+    fs.writeFileSync(auditPath, JSON.stringify({ generatedAt: new Date().toISOString(), totalSaved, sources: audit }, null, 2), "utf8")
+    console.log(`\n[AUDIT] Saved report to ${auditPath}`)
+  }
+  console.log(`\n[CRAWL] Done! Total articles synced across ${sourceIds.length} sites: ${totalSaved}`)
+  console.table(audit.map((a) => ({ source: a.id, domain: a.domain, articles: a.count, pages: a.scannedPages, status: a.status })))
 }
 
 async function runBatchTranslate(db, sourceIds, limit, delayMs, concurrency = 1) {
@@ -209,7 +228,7 @@ async function main() {
     process.exit(0)
   }
   const db = initAdmin()
-  if (args.crawl) await runCrawl(db, args.sources, args.maxPages)
+  if (args.crawl) await runCrawl(db, args.sources, args.maxPages, args.concurrency, args.auditPath)
   if (args.translate) await runBatchTranslate(db, args.sources, args.limit, args.delayMs, args.concurrency)
 }
 

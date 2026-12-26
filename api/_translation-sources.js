@@ -121,39 +121,150 @@ function canonicalSourceUrl(source, url) {
 
 // --- 1. Multi-source scraper ---
 
-async function scrapeWordPress(source, maxPages = 15) {
-  const articles = new Map()
-  let scannedPages = 0
-  let totalPages = 1
+async function fetchSitemapUrls(domain, entryUrl) {
+  const urls = new Set()
+  const origin = new URL(entryUrl).origin
+  const candidates = [
+    `${origin}/sitemap_index.xml`,
+    `${origin}/sitemap.xml`,
+    `${origin}/wp-sitemap.xml`,
+  ]
+  const visitedSitemaps = new Set()
+  const queue = [...candidates]
 
-  for (let page = 1; page <= Math.min(maxPages, totalPages); page++) {
-    const apiUrl = `https://${source.domain}/wp-json/wp/v2/posts?per_page=100&page=${page}&_fields=id,link,title,date`
+  while (queue.length && visitedSitemaps.size < 40) {
+    const smUrl = queue.shift()
+    if (visitedSitemaps.has(smUrl)) continue
+    visitedSitemaps.add(smUrl)
     let res
     try {
-      res = await fetchWithTimeout(apiUrl, 12000)
+      res = await fetchWithTimeout(smUrl, 9000)
     } catch {
-      break
+      continue
     }
-    if (!res.ok) break
-    scannedPages++
-    const headerTotal = Number(res.headers.get("x-wp-totalpages") || "1")
-    if (headerTotal > 0) totalPages = headerTotal
+    if (!res.ok) continue
+    const xml = await res.text()
+    if (!xml.includes("<loc>")) continue
 
-    const posts = await res.json()
-    if (!Array.isArray(posts) || posts.length === 0) break
+    const locRegex = /<loc>\s*([^<\s]+)\s*<\/loc>/gi
+    let m
+    while ((m = locRegex.exec(xml))) {
+      const loc = decodeEntities(m[1]).trim()
+      if (!loc) continue
+      if (/\.xml(\?.*)?$/i.test(loc) && /sitemap/i.test(loc)) {
+        if (!visitedSitemaps.has(loc) && !queue.includes(loc)) queue.push(loc)
+      } else if (isHostMatch(loc, domain)) {
+        urls.add(loc.split("#")[0])
+      }
+    }
+  }
+  return [...urls]
+}
 
-    for (const post of posts) {
-      const link = String(post.link || "").split("#")[0]
-      const title = cleanText(post.title?.rendered || "")
-      if (!link || !title) continue
-      articles.set(link, {
-        title,
-        url: link,
-        source: source.domain,
-        sourceId: source.id,
-        category: source.defaultCategory,
-        publishedDate: String(post.date || "").slice(0, 10),
-      })
+async function scrapeWordPress(source, maxPages = 500) {
+  const articles = new Map()
+  let scannedPages = 0
+
+  for (const endpoint of ["posts", "pages"]) {
+    let totalPages = 1
+    for (let page = 1; page <= Math.min(maxPages, totalPages); page++) {
+      const apiUrl = `https://${source.domain}/wp-json/wp/v2/${endpoint}?per_page=100&page=${page}&_fields=id,link,title,date`
+      let res
+      try {
+        res = await fetchWithTimeout(apiUrl, 12000)
+      } catch {
+        break
+      }
+      if (!res.ok) break
+      scannedPages++
+      const headerTotal = Number(res.headers.get("x-wp-totalpages") || "1")
+      if (headerTotal > 0) totalPages = headerTotal
+
+      const posts = await res.json()
+      if (!Array.isArray(posts) || posts.length === 0) break
+
+      for (const post of posts) {
+        const link = String(post.link || "").split("#")[0]
+        const title = cleanText(post.title?.rendered || "")
+        if (!link || !title) continue
+        if (endpoint === "pages" && /^(home|about|contact|privacy|search|cart|checkout|my account|shop)$/i.test(title)) continue
+        articles.set(link, {
+          title,
+          url: link,
+          source: source.domain,
+          sourceId: source.id,
+          category: source.defaultCategory,
+          publishedDate: String(post.date || "").slice(0, 10),
+        })
+      }
+    }
+  }
+
+  // Sitemap cross-check & fallback (catches anything hidden from REST API or 403-protected WP sites)
+  const smUrls = await fetchSitemapUrls(source.domain, source.entryUrl)
+  for (const u of smUrls) {
+    if (articles.has(u)) continue
+    const pathPart = new URL(u).pathname
+    if (pathPart === "/" || /^\/(category|tag|author|page|product|cart|checkout|shop|wp-content)\//i.test(pathPart)) continue
+    const slugTitle = decodeURIComponent(pathPart.replace(/^\/|\/$/g, "").split("/").pop() || "")
+      .replace(/[-_]+/g, " ")
+      .trim()
+    if (slugTitle.length < 4) continue
+    articles.set(u, {
+      title: slugTitle.charAt(0).toUpperCase() + slugTitle.slice(1),
+      url: u,
+      source: source.domain,
+      sourceId: source.id,
+      category: source.defaultCategory,
+    })
+  }
+
+  return {
+    source: source.entryUrl,
+    sourceId: source.id,
+    scannedPages,
+    sitemapUrls: smUrls.length,
+    count: articles.size,
+    articles: [...articles.values()].sort((a, b) => a.title.localeCompare(b.title)),
+  }
+}
+
+async function scrapeWordPressCom(source, maxPages = 500) {
+  const articles = new Map()
+  let scannedPages = 0
+
+  for (const type of ["post", "page"]) {
+    let pageHandle = null
+    for (let page = 1; page <= maxPages; page++) {
+      const apiUrl = `https://public-api.wordpress.com/rest/v1.1/sites/${encodeURIComponent(source.domain)}/posts/?type=${type}&number=100&fields=ID,URL,title,date${pageHandle ? `&page_handle=${encodeURIComponent(pageHandle)}` : ""}`
+      let res
+      try {
+        res = await fetchWithTimeout(apiUrl, 12000)
+      } catch {
+        break
+      }
+      if (!res.ok) break
+      scannedPages++
+      const data = await res.json()
+      const posts = Array.isArray(data.posts) ? data.posts : []
+      if (posts.length === 0) break
+
+      for (const post of posts) {
+        const link = String(post.URL || "").split("#")[0]
+        const title = cleanText(post.title || "")
+        if (!link || !title) continue
+        if (type === "page" && /^(home|about|contact|privacy|search)$/i.test(title)) continue
+        articles.set(link, {
+          title,
+          url: link,
+          source: source.domain,
+          sourceId: source.id,
+          category: source.defaultCategory,
+          publishedDate: String(post.date || "").slice(0, 10),
+        })
+      }
+      pageHandle = data.meta?.next_page || null
+      if (!pageHandle) break
     }
   }
 
@@ -166,10 +277,33 @@ async function scrapeWordPress(source, maxPages = 15) {
   }
 }
 
-async function scrapeHtmlSite(source, maxPages = 60) {
+async function scrapeHtmlSite(source, maxPages = 400) {
+  const origin = new URL(source.entryUrl).origin
   const queue = [source.entryUrl]
+  if (origin + "/" !== source.entryUrl) queue.push(origin + "/")
   const seenPages = new Set()
   const articles = new Map()
+
+  // Seed with any sitemap URLs first
+  const smUrls = await fetchSitemapUrls(source.domain, source.entryUrl)
+  for (const u of smUrls) {
+    if (isSourceArticleUrl(source, u)) {
+      const cleanUrl = canonicalSourceUrl(source, u)
+      const slugTitle = decodeURIComponent(new URL(cleanUrl).pathname.split("/").pop() || "")
+        .replace(/\.cfm$/i, "").replace(/^[a-z0-9]{4,6}-/i, "").replace(/[-_]+/g, " ").trim()
+      if (!articles.has(cleanUrl)) {
+        articles.set(cleanUrl, {
+          title: slugTitle || cleanUrl,
+          url: cleanUrl,
+          source: source.domain,
+          sourceId: source.id,
+          category: source.defaultCategory,
+        })
+      }
+    } else if (!queue.includes(u)) {
+      queue.push(u)
+    }
+  }
 
   while (queue.length && seenPages.size < maxPages) {
     const url = queue.shift()
@@ -178,19 +312,43 @@ async function scrapeHtmlSite(source, maxPages = 60) {
 
     let res
     try {
-      res = await fetchWithTimeout(url, 8000)
+      res = await fetchWithTimeout(url, 9000)
     } catch {
       continue
     }
     if (!res.ok) continue
+    const ctype = res.headers.get("content-type") || ""
+    if (ctype && !ctype.includes("text/html") && !ctype.includes("application/xhtml")) continue
 
     const html = await res.text()
+
+    // Content-based Zero-Miss detection: if this visited page itself contains .articleContent, register it!
+    if ((source.engine === "abuiyaad" || source.engine === "cfm_network") && /class=["'][^"']*\barticleContent\b/i.test(html)) {
+      const cleanUrl = canonicalSourceUrl(source, url)
+      const isRootLike = new URL(cleanUrl).pathname === "/" || /index\.cfm$/i.test(cleanUrl)
+      if (!isRootLike && !articles.has(cleanUrl)) {
+        const h1Match = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i) || html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)
+        const detectedTitle = h1Match ? cleanText(h1Match[1]) : cleanUrl
+        if (detectedTitle.length >= 4) {
+          articles.set(cleanUrl, {
+            title: detectedTitle,
+            url: cleanUrl,
+            source: source.domain,
+            sourceId: source.id,
+            category: source.defaultCategory,
+          })
+        }
+      }
+    }
+
     for (const link of extractLinks(html, url)) {
       if (!isHostMatch(link.url, source.domain)) continue
+      if (/\.(pdf|jpg|jpeg|png|gif|mp3|mp4|zip|css|js)$/i.test(new URL(link.url).pathname)) continue
 
       if (isSourceArticleUrl(source, link.url)) {
         const cleanUrl = canonicalSourceUrl(source, link.url)
-        if (!articles.has(cleanUrl)) {
+        const existing = articles.get(cleanUrl)
+        if (!existing || existing.title === cleanUrl || existing.title.length < link.title.length) {
           articles.set(cleanUrl, {
             title: link.title,
             url: cleanUrl,
@@ -206,13 +364,17 @@ async function scrapeHtmlSite(source, maxPages = 60) {
       let isNavigable = false
       if (source.engine === "abuiyaad") {
         isNavigable = parsed.pathname === "/" ||
-          /\/(archive|archives|articles|news|reports|categories|tags|category|page|[a-z])\//.test(parsed.pathname)
+          /\/(archive|archives|articles|news|reports|categories|tags|category|page|series|[a-z])\//.test(parsed.pathname) ||
+          /page=|start=/i.test(parsed.search)
       } else if (source.engine === "cfm_network") {
-        isNavigable = /\/(categories|index\.cfm|creed|manhaj|monotheism|kj|articles)/i.test(parsed.pathname)
+        isNavigable = /\/(categories|series|index\.cfm|creed|manhaj|monotheism|kj|md|takfir|sp|articles|archives)/i.test(parsed.pathname) ||
+          /startrow=|page=|cat|sec/i.test(parsed.search)
       } else if (source.engine === "spubs") {
         isNavigable = /\/sps\/sp\.cfm/i.test(parsed.pathname) &&
           (parsed.searchParams.has("secID") || parsed.searchParams.has("subsecID")) &&
           !parsed.searchParams.has("articleID")
+      } else if (source.engine === "generic_html") {
+        isNavigable = !/\.(pdf|doc|docx)$/i.test(parsed.pathname)
       }
 
       if (isNavigable && !seenPages.has(link.url) && !queue.includes(link.url)) {
@@ -225,51 +387,7 @@ async function scrapeHtmlSite(source, maxPages = 60) {
     source: source.entryUrl,
     sourceId: source.id,
     scannedPages: seenPages.size,
-    count: articles.size,
-    articles: [...articles.values()].sort((a, b) => a.title.localeCompare(b.title)),
-  }
-}
-
-async function scrapeWordPressCom(source, maxPages = 15) {
-  const articles = new Map()
-  let scannedPages = 0
-  let pageHandle = null
-
-  for (let page = 1; page <= maxPages; page++) {
-    const apiUrl = `https://public-api.wordpress.com/rest/v1.1/sites/${encodeURIComponent(source.domain)}/posts/?number=100&fields=ID,URL,title,date${pageHandle ? `&page_handle=${encodeURIComponent(pageHandle)}` : ""}`
-    let res
-    try {
-      res = await fetchWithTimeout(apiUrl, 12000)
-    } catch {
-      break
-    }
-    if (!res.ok) break
-    scannedPages++
-    const data = await res.json()
-    const posts = Array.isArray(data.posts) ? data.posts : []
-    if (posts.length === 0) break
-
-    for (const post of posts) {
-      const link = String(post.URL || "").split("#")[0]
-      const title = cleanText(post.title || "")
-      if (!link || !title) continue
-      articles.set(link, {
-        title,
-        url: link,
-        source: source.domain,
-        sourceId: source.id,
-        category: source.defaultCategory,
-        publishedDate: String(post.date || "").slice(0, 10),
-      })
-    }
-    pageHandle = data.meta?.next_page || null
-    if (!pageHandle) break
-  }
-
-  return {
-    source: source.entryUrl,
-    sourceId: source.id,
-    scannedPages,
+    sitemapUrls: smUrls.length,
     count: articles.size,
     articles: [...articles.values()].sort((a, b) => a.title.localeCompare(b.title)),
   }
@@ -278,10 +396,10 @@ async function scrapeWordPressCom(source, maxPages = 15) {
 export async function scrapeSource(sourceId = "abuiyaad", maxPages = 60) {
   const source = TRANSLATION_SOURCE_MAP[sourceId] || TRANSLATION_SOURCE_MAP.abuiyaad
   if (source.engine === "wordpress") {
-    return scrapeWordPress(source, Math.min(maxPages, 30))
+    return scrapeWordPress(source, maxPages)
   }
   if (source.engine === "wordpress_com") {
-    return scrapeWordPressCom(source, Math.min(maxPages, 30))
+    return scrapeWordPressCom(source, maxPages)
   }
   return scrapeHtmlSite(source, maxPages)
 }
