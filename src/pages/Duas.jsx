@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useSearchParams } from "react-router-dom"
+import { doc, getDoc, updateDoc } from "firebase/firestore"
 import toast from "react-hot-toast"
+import { db } from "../lib/firebase.js"
 import SEOHead, { BASE_URL } from "../components/SEOHead.jsx"
 import { AUTHENTIC_DUAS, DUA_CATEGORIES, ADHKAR_EDITIONS, getMorningAdhkar, getEveningAdhkar } from "../data/duas.js"
 import { usePWA } from "../hooks/usePWA.js"
@@ -46,7 +48,26 @@ function getInitialMode(paramMode) {
   return "morning"
 }
 
-export default function Duas({ go, theme, setTheme }) {
+const DUA_BOOKMARK_PREFIX = "talib_dua_bookmarks_v1:"
+
+function readDuaBookmarks(uid) {
+  try {
+    const raw = localStorage.getItem(`${DUA_BOOKMARK_PREFIX}${uid || "guest"}`)
+    const parsed = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+function writeDuaBookmarks(uid, list) {
+  try {
+    localStorage.setItem(`${DUA_BOOKMARK_PREFIX}${uid || "guest"}`, JSON.stringify(list))
+  } catch { /* ignore */ }
+}
+
+export default function Duas({ go, theme, setTheme, authState }) {
+  const uid = authState?.user?.uid || null
   const [searchParams, setSearchParams] = useSearchParams()
   const [mode, setMode] = useState(() => getInitialMode(searchParams.get("mode")))
   const [edition, setEdition] = useState(() => {
@@ -91,6 +112,50 @@ export default function Duas({ go, theme, setTheme }) {
     }
   })
 
+  // Saved / bookmarked duas for คลังดุอาอ์ (isolated per uid/guest + synced to Firestore when signed in)
+  const [bookmarkedIds, setBookmarkedIds] = useState(() => readDuaBookmarks(uid))
+
+  useEffect(() => {
+    setBookmarkedIds(readDuaBookmarks(uid))
+    if (!uid) return
+    let cancelled = false
+    getDoc(doc(db, "users", uid))
+      .then((snap) => {
+        if (cancelled) return
+        const remote = snap.exists() && Array.isArray(snap.data()?.duaBookmarks)
+          ? snap.data().duaBookmarks
+          : []
+        setBookmarkedIds(remote)
+        writeDuaBookmarks(uid, remote)
+      })
+      .catch(() => { /* fallback to local cache */ })
+    return () => { cancelled = true }
+  }, [uid])
+
+  const bookmarkedSet = useMemo(() => new Set(bookmarkedIds), [bookmarkedIds])
+
+  const toggleBookmark = useCallback((dua) => {
+    if (!dua?.id) return
+    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+      navigator.vibrate(10)
+    }
+    setBookmarkedIds(prev => {
+      const exists = prev.includes(dua.id)
+      const next = exists ? prev.filter(id => id !== dua.id) : [dua.id, ...prev]
+      writeDuaBookmarks(uid, next)
+      if (uid) {
+        updateDoc(doc(db, "users", uid), { duaBookmarks: next }).catch(() => {})
+      }
+      toast.success(
+        exists
+          ? "นำออกจากบุ๊กมาร์กแล้ว"
+          : (uid ? "บันทึกดุอาอ์ลงบัญชีแล้ว" : "บันทึกดุอาอ์ไว้ในเครื่องนี้แล้ว"),
+        { duration: 1500 }
+      )
+      return next
+    })
+  }, [uid])
+
   useEffect(() => {
     const m = searchParams.get("mode")
     if (m === "morning" || m === "evening" || m === "all") {
@@ -130,12 +195,12 @@ export default function Duas({ go, theme, setTheme }) {
   )
 
   const categoryCounts = useMemo(() => {
-    const map = { all: AUTHENTIC_DUAS.length }
+    const map = { all: AUTHENTIC_DUAS.length, saved: bookmarkedIds.length }
     for (const d of AUTHENTIC_DUAS) {
       map[d.category] = (map[d.category] || 0) + 1
     }
     return map
-  }, [])
+  }, [bookmarkedIds.length])
 
   const selectEdition = (nextEdition) => {
     setEdition(nextEdition)
@@ -152,7 +217,8 @@ export default function Duas({ go, theme, setTheme }) {
     if (mode === "evening") return eveningList
     const q = search.trim().toLowerCase()
     return AUTHENTIC_DUAS.filter(d => {
-      if (category !== "all" && d.category !== category) return false
+      if (category === "saved" && !bookmarkedSet.has(d.id)) return false
+      if (category !== "all" && category !== "saved" && d.category !== category) return false
       if (!q) return true
       return (
         d.title.toLowerCase().includes(q) ||
@@ -616,6 +682,18 @@ export default function Duas({ go, theme, setTheme }) {
           </div>
 
           <div className="pro-filter-strip" role="tablist" aria-label="หมวดหมู่ดุอาอ์" style={{ marginBottom: 16 }}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={category === "saved"}
+              onClick={() => setCategory("saved")}
+              className={`pro-filter-pill ${category === "saved" ? "active" : ""}`}
+              style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+            >
+              <i className={`ti ${category === "saved" ? "ti-bookmark-filled" : "ti-bookmark"}`} style={{ fontSize: 14 }} />
+              <span>ที่บันทึกไว้</span>
+              <span style={{ fontSize: 11, opacity: 0.7 }}>({categoryCounts.saved || 0})</span>
+            </button>
             {DUA_CATEGORIES.map(c => (
               <button
                 key={c.id}
@@ -635,15 +713,16 @@ export default function Duas({ go, theme, setTheme }) {
 
           {activeList.length === 0 ? (
             <div className="card" style={{ padding: 48, textAlign: "center", color: "var(--t3)" }}>
-              ไม่พบบทดุอาอ์ที่ตรงกับคำค้นหา
+              {category === "saved"
+                ? "ยังไม่มีบทดุอาอ์ที่บันทึกไว้ กดปุ่ม “บันทึก” บนการ์ดที่ต้องการเก็บไว้อ่านได้เลย"
+                : "ไม่พบบทดุอาอ์ที่ตรงกับคำค้นหา"}
             </div>
           ) : (
             <div className="duas-list-stack">
               {activeList.map((dua) => {
-                const currentCount = counts[dua.id] || 0
-                const done = currentCount >= dua.count
+                const isSaved = bookmarkedSet.has(dua.id)
                 return (
-                  <article key={dua.id} className={`dua-editorial-card ${done ? "is-done" : ""}`}>
+                  <article key={dua.id} className={`dua-editorial-card ${isSaved ? "is-saved" : ""}`}>
                     <div className="dua-ed-head">
                       <div>
                         <h2 className="dua-ed-title">{dua.title}</h2>
@@ -651,6 +730,12 @@ export default function Duas({ go, theme, setTheme }) {
                           <span className="dua-ed-grade">{dua.grade}</span>
                           <span>·</span>
                           <span>{dua.when}</span>
+                          {dua.count > 1 && (
+                            <>
+                              <span>·</span>
+                              <span>อ่าน {dua.count} ครั้ง</span>
+                            </>
+                          )}
                         </div>
                       </div>
                       <button
@@ -697,11 +782,13 @@ export default function Duas({ go, theme, setTheme }) {
                       </div>
                       <button
                         type="button"
-                        className={`dua-counter-pill ${done ? "done" : ""}`}
-                        onClick={() => tapCount(dua, false)}
+                        className={`dua-counter-pill ${isSaved ? "done" : ""}`}
+                        onClick={() => toggleBookmark(dua)}
+                        aria-pressed={isSaved}
+                        aria-label={isSaved ? "นำออกจากบุ๊กมาร์ก" : "บันทึกบทดุอาอ์นี้"}
                       >
-                        <i className={`ti ${done ? "ti-check" : "ti-hand-click"}`} style={{ fontSize: 14 }} />
-                        <span>{currentCount} / {dua.count}</span>
+                        <i className={`ti ${isSaved ? "ti-bookmark-filled" : "ti-bookmark"}`} style={{ fontSize: 14 }} />
+                        <span>{isSaved ? "บันทึกแล้ว" : "บันทึก"}</span>
                       </button>
                     </div>
                   </article>

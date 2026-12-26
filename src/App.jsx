@@ -443,7 +443,7 @@ export default function App() {
               <Route path="/openhouse-campus" element={<OpenHouseCampus go={go} ctx={ctx} />} />
               <Route path="/books" element={<BookCampaigns go={go} />} />
               <Route path="/book-register" element={<BookRegistration go={go} ctx={ctx} />} />
-              <Route path="/duas" element={<Duas go={go} theme={theme} setTheme={setTheme} />} />
+              <Route path="/duas" element={<Duas go={go} theme={theme} setTheme={setTheme} authState={authState} />} />
               <Route path="/prayer" element={<Prayer go={go} />} />
               <Route path="/reader" element={
                 <RequireLogin authState={authState}>
