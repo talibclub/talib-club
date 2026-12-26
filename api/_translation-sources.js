@@ -152,6 +152,7 @@ async function fetchSitemapUrls(domain, entryUrl) {
       const loc = decodeEntities(m[1]).trim()
       if (!loc) continue
       if (/\.xml(\?.*)?$/i.test(loc) && /sitemap/i.test(loc)) {
+        if (/taxonom|users|author|tdb_templates|product|category|post_tag/i.test(loc)) continue
         if (!visitedSitemaps.has(loc) && !queue.includes(loc)) queue.push(loc)
       } else if (isHostMatch(loc, domain)) {
         urls.add(loc.split("#")[0])
@@ -164,11 +165,12 @@ async function fetchSitemapUrls(domain, entryUrl) {
 async function scrapeWordPress(source, maxPages = 500) {
   const articles = new Map()
   let scannedPages = 0
+  const origin = new URL(source.entryUrl).origin
 
   for (const endpoint of ["posts", "pages"]) {
     let totalPages = 1
     for (let page = 1; page <= Math.min(maxPages, totalPages); page++) {
-      const apiUrl = `https://${source.domain}/wp-json/wp/v2/${endpoint}?per_page=100&page=${page}&_fields=id,link,title,date`
+      const apiUrl = `${origin}/wp-json/wp/v2/${endpoint}?per_page=100&page=${page}&_fields=id,link,title,date`
       let res
       try {
         res = await fetchWithTimeout(apiUrl, 12000)
@@ -367,7 +369,7 @@ async function scrapeHtmlSite(source, maxPages = 400) {
           /\/(archive|archives|articles|news|reports|categories|tags|category|page|series|[a-z])\//.test(parsed.pathname) ||
           /page=|start=/i.test(parsed.search)
       } else if (source.engine === "cfm_network") {
-        isNavigable = /\/(categories|series|index\.cfm|creed|manhaj|monotheism|kj|md|takfir|sp|articles|archives)/i.test(parsed.pathname) ||
+        isNavigable = /\/(categories|series|tags|index\.cfm|creed|manhaj|monotheism|kj|md|takfir|sp|articles|archives)/i.test(parsed.pathname) ||
           /startrow=|page=|cat|sec/i.test(parsed.search)
       } else if (source.engine === "spubs") {
         isNavigable = /\/sps\/sp\.cfm/i.test(parsed.pathname) &&
@@ -543,10 +545,11 @@ export async function fetchArticleBlocks(url) {
   // Fast path for self-hosted WordPress sites (abukhadeejah.com, madeenah.com, thealbaani.site, troid.org)
   if (source.engine === "wordpress") {
     try {
+      const origin = new URL(source.entryUrl).origin
       const slug = new URL(url).pathname.replace(/^\/|\/$/g, "").split("/").pop()
       if (slug) {
         const wpRes = await fetchWithTimeout(
-          `https://${source.domain}/wp-json/wp/v2/posts?slug=${encodeURIComponent(slug)}&_fields=title,content`,
+          `${origin}/wp-json/wp/v2/posts?slug=${encodeURIComponent(slug)}&_fields=title,content`,
           12000
         )
         if (wpRes.ok) {

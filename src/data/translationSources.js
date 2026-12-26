@@ -252,7 +252,7 @@ export const TRANSLATION_SOURCES = [
     author: "SalafiManhaj",
     domain: "salafimanhaj.com",
     entryUrl: "http://salafimanhaj.com/",
-    engine: "generic_html",
+    engine: "wordpress",
     accent: "#374151",
     defaultCategory: "manhaj",
   },
