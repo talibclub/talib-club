@@ -243,6 +243,27 @@ export default function TranslationDetail({ item, go }) {
         </div>
       )}
 
+      {/* Embedded Original Audio Player(s) if present */}
+      {Array.isArray(data.audioUrls) && data.audioUrls.length > 0 && (
+        <div
+          className="card"
+          style={{
+            padding: "16px 20px",
+            marginBottom: 20,
+            display: "grid",
+            gap: 10,
+            borderLeft: `4px solid ${src.accent}`,
+          }}
+        >
+          <div style={{ fontSize: 13, fontWeight: 600, color: "var(--teal)", display: "flex", alignItems: "center", gap: 6 }}>
+            <i className="ti ti-headphones" /> บันทึกเสียงจากต้นฉบับ ({data.audioUrls.length} ไฟล์)
+          </div>
+          {data.audioUrls.map((au, i) => (
+            <audio key={i} controls preload="none" src={au} style={{ width: "100%", maxWidth: 520, height: 40 }} />
+          ))}
+        </div>
+      )}
+
       {/* Article Body */}
       <div className="card" style={{ padding: "clamp(20px, 4vw, 36px)" }}>
         {mode === "thai" ? (

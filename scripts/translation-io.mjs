@@ -114,6 +114,7 @@ async function cmdFetch() {
     sourceId: extracted.source?.id || "abuiyaad",
     sourceDomain: extracted.source?.domain || "abuiyaad.com",
     elements: extracted.elements || [],
+    audioUrls: extracted.audioUrls || [],
   }
   const text = JSON.stringify(payload, null, 2)
   if (out) {
@@ -153,10 +154,13 @@ async function cmdSave() {
   const prev = snap.exists ? snap.data() : {}
   const src = detectSourceFromUrl(data.url || prev.url || "")
 
+  const audioUrls = Array.isArray(data.audioUrls) ? data.audioUrls : (Array.isArray(prev.audioUrls) ? prev.audioUrls : [])
+
   await ref.set(
     {
       thaiTitle: String(data.thaiTitle || prev.thaiTitle || "").trim(),
       paragraphs: translations,
+      ...(audioUrls.length > 0 ? { audioUrls } : {}),
       status: "In progress",
       aiDraft: true,
       aiProvider: String(data.aiProvider || "antigravity-scholar"),

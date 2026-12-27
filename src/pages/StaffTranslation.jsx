@@ -303,6 +303,7 @@ export default function StaffTranslation({ authState, go }) {
         category: activeWorkspaceItem.category || src.defaultCategory || "manhaj",
         paragraphs: workspaceParagraphs,
         paragraphCount: workspaceParagraphs.length,
+        audioUrls: Array.isArray(activeWorkspaceItem.audioUrls) ? activeWorkspaceItem.audioUrls : [],
         reviewStatus,
         translator: translatorName,
         publishedDateStr,
@@ -695,6 +696,16 @@ export default function StaffTranslation({ authState, go }) {
                 style={{ fontSize: "15px", padding: "10px" }}
               />
             </label>
+            {Array.isArray(activeWorkspaceItem.audioUrls) && activeWorkspaceItem.audioUrls.length > 0 && (
+              <div style={{ marginTop: 14, paddingTop: 12, borderTop: ".5px solid var(--br2)", display: "grid", gap: 8 }}>
+                <div style={{ fontSize: 12.5, fontWeight: 600, color: "var(--teal)" }}>
+                  <i className="ti ti-headphones" style={{ marginRight: 5 }} />เสียงบรรยาย/บันทึกเสียงจากต้นฉบับ ({activeWorkspaceItem.audioUrls.length} ไฟล์)
+                </div>
+                {activeWorkspaceItem.audioUrls.map((au, idx) => (
+                  <audio key={idx} controls preload="none" src={au} style={{ width: "100%", maxWidth: 480, height: 38 }} />
+                ))}
+              </div>
+            )}
           </div>
 
           {translating && (

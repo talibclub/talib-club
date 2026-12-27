@@ -482,6 +482,36 @@ function repairParagraphs(html) {
   return result.join("")
 }
 
+function extractAudioUrls(rawHtml, baseUrl) {
+  const urls = new Set()
+  const audioBlockRegex = /<audio\b[^>]*>[\s\S]*?<\/audio>/gi
+  let m
+  while ((m = audioBlockRegex.exec(rawHtml))) {
+    const block = m[0]
+    const srcRegex = /\bsrc=["']([^"']+)["']/gi
+    let sm
+    while ((sm = srcRegex.exec(block))) {
+      try {
+        const abs = new URL(decodeEntities(sm[1]), baseUrl).href
+        if (/^https?:\/\//i.test(abs)) urls.add(abs)
+      } catch {
+        // ignore invalid audio src
+      }
+    }
+  }
+  // Also catch direct links to .mp3 / .m4a audio files inside article content
+  const mp3LinkRegex = /<a\b[^>]*href=["']([^"']+\.(?:mp3|m4a|ogg))(?:\?[^"']*)?["']/gi
+  while ((m = mp3LinkRegex.exec(rawHtml))) {
+    try {
+      const abs = new URL(decodeEntities(m[1]), baseUrl).href
+      if (/^https?:\/\//i.test(abs)) urls.add(abs)
+    } catch {
+      // ignore
+    }
+  }
+  return [...urls]
+}
+
 function extractElementsFromHtml(rawHtml) {
   const sanitized = rawHtml
     .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
@@ -564,12 +594,15 @@ export async function fetchArticleBlocks(url) {
         if (wpRes.ok) {
           const arr = await wpRes.json()
           if (Array.isArray(arr) && arr[0]?.content?.rendered) {
-            const elements = extractElementsFromHtml(arr[0].content.rendered)
+            const rawWpHtml = arr[0].content.rendered
+            const elements = extractElementsFromHtml(rawWpHtml)
+            const audioUrls = extractAudioUrls(rawWpHtml, url)
             if (elements.length > 0) {
               return {
                 title: cleanText(arr[0].title?.rendered || ""),
                 source,
                 elements,
+                audioUrls,
               }
             }
           }
@@ -623,11 +656,12 @@ export async function fetchArticleBlocks(url) {
   }
 
   const elements = extractElementsFromHtml(contentHtml)
+  const audioUrls = extractAudioUrls(contentHtml, url)
   if (elements.length === 0) {
     throw new Error("No translatable text blocks found inside article")
   }
 
-  return { title: pageTitle, source, elements }
+  return { title: pageTitle, source, elements, audioUrls }
 }
 
 // --- 3. Academic Salafi English -> Thai AI Translator (with chunking!) ---
