@@ -816,20 +816,17 @@ export default function YouTubeTranscriptSearch({
                   <div className={`yts-match-row ${isInlineOpen ? "is-playing" : ""}`}>
                     <button
                       type="button"
-                      className="yts-time-pill clickable"
+                      className={`yts-time-pill clickable ${isInlineOpen ? "active" : ""}`}
                       onClick={() =>
-                        handleOpenPlayer({
+                        handleToggleInlineClip({
+                          key: inlineKey,
                           videoId: item.video_id,
-                          title: item.title,
                           start: startSec,
-                          timestamp: ts,
-                          text: m.text,
-                          matches,
                         })
                       }
-                      title="กดเพื่อเปิดหน้าต่างเล่นคลิปเต็ม"
+                      title={isInlineOpen ? "ปิดคลิปที่กำลังเล่น" : "กดเพื่อฟังช่วงนี้"}
                     >
-                      <i className="ti ti-player-play" /> {ts}
+                      <i className={`ti ${isInlineOpen ? "ti-player-stop-filled" : "ti-player-play"}`} /> {ts}
                     </button>
 
                     <div
@@ -852,22 +849,6 @@ export default function YouTubeTranscriptSearch({
                         )
                       )}
                     </div>
-
-                    <button
-                      type="button"
-                      className={`yts-inline-play-btn ${isInlineOpen ? "active" : ""}`}
-                      onClick={() =>
-                        handleToggleInlineClip({
-                          key: inlineKey,
-                          videoId: item.video_id,
-                          start: startSec,
-                        })
-                      }
-                      title={isInlineOpen ? "ปิดคลิป" : "ฟังช่วงนี้แบบย่อใต้บรรทัด"}
-                    >
-                      <i className={`ti ${isInlineOpen ? "ti-player-stop-filled" : "ti-headphones"}`} />
-                      <span>{isInlineOpen ? "ปิดคลิป" : "ฟังช่วงนี้"}</span>
-                    </button>
 
                     <div className="yts-line-actions">
                       <button
@@ -905,13 +886,32 @@ export default function YouTubeTranscriptSearch({
                         <span className="yts-inline-player-label">
                           <i className="ti ti-brand-youtube" /> กำลังเล่นช่วง {ts}
                         </span>
-                        <button
-                          type="button"
-                          className="yts-inline-close-btn"
-                          onClick={() => setActiveInlineClip(null)}
-                        >
-                          <i className="ti ti-x" /> ปิดคลิป
-                        </button>
+                        <div className="yts-inline-player-actions">
+                          <button
+                            type="button"
+                            className="yts-inline-close-btn"
+                            onClick={() =>
+                              handleOpenPlayer({
+                                videoId: item.video_id,
+                                title: item.title,
+                                start: startSec,
+                                timestamp: ts,
+                                text: m.text,
+                                matches,
+                              })
+                            }
+                            title="เปิดดูแบบจอใหญ่"
+                          >
+                            <i className="ti ti-maximize" /> จอใหญ่
+                          </button>
+                          <button
+                            type="button"
+                            className="yts-inline-close-btn"
+                            onClick={() => setActiveInlineClip(null)}
+                          >
+                            <i className="ti ti-x" /> ปิดคลิป
+                          </button>
+                        </div>
                       </div>
                       <div className="yts-inline-player-frame">
                         <iframe
@@ -1560,7 +1560,7 @@ export default function YouTubeTranscriptSearch({
                   <div className="yts-series-select-wrap">
                     <i className="ti ti-playlist yts-series-icon" />
                     <select
-                      className="yts-series-select"
+                      className={`yts-series-select ${selectedPlaylist ? "has-value" : ""}`}
                       value={selectedPlaylist?._key || ""}
                       onChange={(e) => handleSelectPlaylist(e.target.value)}
                       aria-label="เลือกชุดซีรีส์"
