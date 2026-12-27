@@ -214,11 +214,11 @@ export default function TranslationDetail({ item, go }) {
           padding: "10px 14px",
           borderRadius: 10,
           background: "var(--bg2)",
-          border: `1px solid ${src.accent}55`,
-          borderLeft: `3px solid ${src.accent}`,
+          border: "1px solid var(--teal)",
+          borderLeft: "3px solid var(--teal)",
           fontSize: 13,
           lineHeight: 1.65,
-          color: "var(--t2)",
+          color: "var(--text)",
           display: "flex",
           justifyContent: "space-between",
           gap: 10,
@@ -226,8 +226,8 @@ export default function TranslationDetail({ item, go }) {
         }}
       >
         <div>
-          <strong style={{ color: src.accent, marginRight: 6 }}>เชิงอรรถ [{fn.num}]:</strong>
-          {fn.thai}
+          <strong style={{ color: "var(--teal)", marginRight: 6 }}>เชิงอรรถ [{fn.num}]:</strong>
+          {fn.thai.replace(/^\d+\.\s*/, "")}
         </div>
         <button
           type="button"
@@ -242,7 +242,7 @@ export default function TranslationDetail({ item, go }) {
   }
 
   return (
-    <div className="translation-detail-page" style={{ maxWidth: mode === "bilingual" ? 1040 : 800, margin: "0 auto 56px", transition: "max-width 0.2s ease" }}>
+    <div className="translation-detail-page" style={{ maxWidth: mode === "bilingual" ? 1040 : 800, margin: "0 auto", paddingBottom: 96, transition: "max-width 0.2s ease" }}>
       <SEOHead
         title={`${data.thaiTitle || data.englishTitle} | คลังบทความแปล Talib Club`}
         description={data.excerpt || data.englishTitle}
@@ -328,9 +328,9 @@ export default function TranslationDetail({ item, go }) {
             style={{
               fontSize: 11,
               fontWeight: 600,
-              background: `${src.accent}18`,
-              color: src.accent,
-              border: `1px solid ${src.accent}35`,
+              background: "var(--teal-bg)",
+              color: "var(--teal)",
+              border: "1px solid var(--teal)",
             }}
           >
             {src.label}
@@ -433,7 +433,7 @@ export default function TranslationDetail({ item, go }) {
                       style={{
                         margin: "6px 0",
                         padding: "14px 18px",
-                        borderLeft: `4px solid ${src.accent}`,
+                        borderLeft: "4px solid var(--teal)",
                         background: "var(--bg2)",
                         borderRadius: "0 12px 12px 0",
                         color: "var(--t2)",
@@ -548,10 +548,10 @@ export default function TranslationDetail({ item, go }) {
                     color: "var(--t2)",
                     padding: "8px 12px",
                     borderRadius: 8,
-                    background: activeFootnote?.num === fn.num ? `${src.accent}14` : "transparent",
+                    background: activeFootnote?.num === fn.num ? "var(--teal-bg)" : "transparent",
                   }}
                 >
-                  <strong style={{ color: src.accent, marginRight: 6 }}>[{fn.num}]</strong>
+                  <strong style={{ color: "var(--teal)", marginRight: 6 }}>[{fn.num}]</strong>
                   {fn.thai.replace(/^\d+\.\s*/, "")}
                 </div>
               ))}

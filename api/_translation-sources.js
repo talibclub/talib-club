@@ -546,8 +546,16 @@ function extractElementsFromHtml(rawHtml) {
     .replace(/<a\b[^>]*class=["'][^"']*\bref\b[^"']*["'][^>]*>([\s\S]*?)<\/a>/gi, "$1")
     // Convert footnote spans (<span class="refitem">) into semantic <footnote> blocks
     .replace(/<span\b[^>]*class=["'][^"']*\brefitem\b[^"']*["'][^>]*>([\s\S]*?)<\/span>/gi, "<footnote>$1</footnote>")
-    // Ensure quote divs without an opening <p> wrap their first bare text paragraph cleanly
-    .replace(/<div\b[^>]*class=["'][^"']*\bquote\b[^"']*["'][^>]*>\s*(?!<p\b|<blockquote\b|<h[1-6]\b)/gi, "<div class=\"quote\"><p>")
+    // Preserve Abu Iyaad quote boxes (<div class="quote">...</div>) as semantic <blockquote> blocks
+    .replace(/<div\b[^>]*class=["'][^"']*\bquote\b[^"']*["'][^>]*>([\s\S]*?)<\/div>/gi, (_, inner) => {
+      const cleanedInner = inner.replace(/<\/?p\b[^>]*>/gi, "\n").trim()
+      return cleanedInner
+        .split(/\n+/)
+        .map((seg) => seg.trim())
+        .filter(Boolean)
+        .map((seg) => `<blockquote>${seg}</blockquote>`)
+        .join("\n")
+    })
 
   const repaired = repairParagraphs(sanitized)
   const elements = []
