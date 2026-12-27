@@ -488,6 +488,14 @@ function extractElementsFromHtml(rawHtml) {
     .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "")
     .replace(/<nav\b[^>]*>[\s\S]*?<\/nav>/gi, "")
     .replace(/<footer\b[^>]*>[\s\S]*?<\/footer>/gi, "")
+    .replace(/<audio\b[^>]*>[\s\S]*?<\/audio>/gi, "")
+    .replace(/<video\b[^>]*>[\s\S]*?<\/video>/gi, "")
+    // Strip bloated Bootstrap popover attributes on footnote links while keeping "[1]"
+    .replace(/<a\b[^>]*class=["'][^"']*\bref\b[^"']*["'][^>]*>([\s\S]*?)<\/a>/gi, "$1")
+    // Convert footnote spans (<span class="refitem">) into real <p> blocks so footnotes are never dropped
+    .replace(/<span\b[^>]*class=["'][^"']*\brefitem\b[^"']*["'][^>]*>([\s\S]*?)<\/span>/gi, "<p>$1</p>")
+    // Ensure quote divs without an opening <p> wrap their first bare text paragraph cleanly
+    .replace(/<div\b[^>]*class=["'][^"']*\bquote\b[^"']*["'][^>]*>\s*(?!<p\b|<blockquote\b|<h[1-6]\b)/gi, "<div class=\"quote\"><p>")
 
   const repaired = repairParagraphs(sanitized)
   const elements = []
@@ -502,6 +510,7 @@ function extractElementsFromHtml(rawHtml) {
       text.includes("View PDF File") ||
       text.includes("View File") ||
       text.includes("Read the full article") ||
+      text.includes("Your browser does not support the audio") ||
       text.startsWith("Filed under") ||
       text.startsWith("Posted by") ||
       text.startsWith("Share this:") ||
