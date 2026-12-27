@@ -71,6 +71,121 @@ function getPlaylistKey(pl, index = 0) {
   return String(pl?.playlist_id || pl?.id || pl?.title || index)
 }
 
+function YtsDropdown({
+  value,
+  options,
+  placeholder,
+  icon,
+  searchable = false,
+  searchPlaceholder = "ค้นหา...",
+  onChange,
+  ariaLabel,
+  active = false,
+  menuAlign = "left",
+  maxWidth,
+}) {
+  const [open, setOpen] = useState(false)
+  const [filterText, setFilterText] = useState("")
+  const wrapRef = useRef(null)
+  const searchInputRef = useRef(null)
+
+  useEffect(() => {
+    if (!open) {
+      setFilterText("")
+      return
+    }
+    const handleClickOutside = (e) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) {
+        setOpen(false)
+      }
+    }
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") setOpen(false)
+    }
+    document.addEventListener("mousedown", handleClickOutside)
+    document.addEventListener("keydown", handleKeyDown)
+    if (searchable) {
+      setTimeout(() => searchInputRef.current?.focus(), 20)
+    }
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside)
+      document.removeEventListener("keydown", handleKeyDown)
+    }
+  }, [open, searchable])
+
+  const selectedOption = options.find((opt) => opt.value === value) || null
+  const displayLabel = selectedOption ? selectedOption.label : placeholder
+
+  const visibleOptions = useMemo(() => {
+    const q = filterText.trim().toLowerCase()
+    if (!q) return options
+    return options.filter((opt) => String(opt.label || "").toLowerCase().includes(q))
+  }, [options, filterText])
+
+  return (
+    <div className={`yts-dd ${open ? "is-open" : ""}`} ref={wrapRef} style={maxWidth ? { maxWidth } : undefined}>
+      <button
+        type="button"
+        className={`yts-dd-trigger ${active ? "is-active" : ""}`}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={ariaLabel}
+        onClick={() => setOpen((v) => !v)}
+      >
+        {icon && <i className={`ti ${icon} yts-dd-lead-icon`} />}
+        <span className="yts-dd-label">{displayLabel}</span>
+        <i className={`ti ti-chevron-down yts-dd-caret ${open ? "rotated" : ""}`} />
+      </button>
+
+      {open && (
+        <div className={`yts-dd-menu align-${menuAlign}`} role="listbox" aria-label={ariaLabel}>
+          {searchable && options.length > 6 && (
+            <div className="yts-dd-search">
+              <i className="ti ti-search" />
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={filterText}
+                onChange={(e) => setFilterText(e.target.value)}
+                placeholder={searchPlaceholder}
+              />
+            </div>
+          )}
+
+          <div className="yts-dd-list">
+            {visibleOptions.length === 0 ? (
+              <div className="yts-dd-empty">ไม่พบรายการที่ตรงกัน</div>
+            ) : (
+              visibleOptions.map((opt) => {
+                const isSelected = opt.value === value
+                return (
+                  <button
+                    key={opt.value === "" ? "__empty__" : opt.value}
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    className={`yts-dd-item ${isSelected ? "selected" : ""}`}
+                    onClick={() => {
+                      onChange(opt.value)
+                      setOpen(false)
+                    }}
+                  >
+                    <span className="yts-dd-item-text">{opt.label}</span>
+                    <span className="yts-dd-item-right">
+                      {opt.badge && <span className="yts-dd-badge">{opt.badge}</span>}
+                      {isSelected && <i className="ti ti-check yts-dd-check" />}
+                    </span>
+                  </button>
+                )
+              })
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 const HISTORY_PREFIX = "talib_yt_search_history_v2:"
 const MAX_HISTORY = 6
 
@@ -691,6 +806,34 @@ export default function YouTubeTranscriptSearch({
   const activeChannelObj = useMemo(
     () => (selectedChannel === "all" ? null : channels.find((c) => c.handle === selectedChannel) || null),
     [channels, selectedChannel]
+  )
+
+  const channelDropdownOptions = useMemo(
+    () => [
+      { value: "all", label: `ทุกช่อง (${channels.length} ช่อง)` },
+      ...channels.map((ch) => ({ value: ch.handle, label: ch.name })),
+    ],
+    [channels]
+  )
+
+  const compactChannelOptions = useMemo(
+    () => [
+      { value: "all", label: "ทุกช่อง" },
+      ...channels.map((ch) => ({ value: ch.handle, label: ch.name })),
+    ],
+    [channels]
+  )
+
+  const seriesDropdownOptions = useMemo(
+    () => [
+      { value: "", label: `ทุกชุดซีรีส์ (ทั้งหมด ${relatedPlaylists.length} ชุด)` },
+      ...relatedPlaylists.map((pl, idx) => ({
+        value: getPlaylistKey(pl, idx),
+        label: pl.title,
+        badge: `${Number(pl.match_count || 0)} คลิป`,
+      })),
+    ],
+    [relatedPlaylists]
   )
 
   const handleSelectChannel = (chHandle) => {
@@ -1403,19 +1546,15 @@ export default function YouTubeTranscriptSearch({
               {channels.length > 1 && (
                 <div className="yts-idle-channel-row">
                   <span className="yts-history-label">ช่อง:</span>
-                  <select
-                    className="yts-channel-select"
+                  <YtsDropdown
                     value={selectedChannel}
-                    onChange={(e) => handleSelectChannel(e.target.value)}
-                    aria-label="เลือกช่อง YouTube"
-                  >
-                    <option value="all">ทุกช่อง ({channels.length} ช่อง)</option>
-                    {channels.map((ch) => (
-                      <option key={ch.handle} value={ch.handle}>
-                        {ch.name}
-                      </option>
-                    ))}
-                  </select>
+                    options={channelDropdownOptions}
+                    placeholder="ทุกช่อง"
+                    icon="ti-brand-youtube"
+                    ariaLabel="เลือกช่อง YouTube"
+                    active={selectedChannel !== "all"}
+                    onChange={handleSelectChannel}
+                  />
                 </div>
               )}
 
@@ -1516,85 +1655,74 @@ export default function YouTubeTranscriptSearch({
 
           {!loading && hasSearched && !error && (
             <div className="yts-results-section">
-              {/* Single Compact Filter Strip: Channel Dropdown + Result Type Filters */}
-              <div className="yts-result-filters" role="tablist" aria-label="กรองช่องและประเภทผลลัพธ์">
-                {channels.length > 1 && (
-                  <select
-                    className="yts-channel-select"
-                    value={selectedChannel}
-                    onChange={(e) => handleSelectChannel(e.target.value)}
-                    aria-label="เลือกช่อง YouTube"
-                  >
-                    <option value="all">ทุกช่อง</option>
-                    {channels.map((ch) => (
-                      <option key={ch.handle} value={ch.handle}>
-                        {ch.name}
-                      </option>
-                    ))}
-                  </select>
-                )}
-
-                {results.length > 0 &&
-                  [
-                    { id: "all", label: "ทั้งหมด", count: effectiveCounts.all },
-                    { id: "title", label: "ตรงชื่อคลิป", count: effectiveCounts.title },
-                    { id: "transcript", label: "พบในคำพูด", count: effectiveCounts.transcript },
-                  ].map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={resultFilter === tab.id}
-                      className={`yts-filter-pill ${resultFilter === tab.id ? "active" : ""}`}
-                      onClick={() => setResultFilter(tab.id)}
-                    >
-                      <span>{tab.label}</span>
-                      <span className="yts-filter-count">{tab.count.toLocaleString()}</span>
-                    </button>
-                  ))}
-              </div>
-
-              {/* Series Dropdown from data.related_playlists */}
-              {relatedPlaylists.length > 0 && (
-                <div className="yts-series-bar">
-                  <div className="yts-series-select-wrap">
-                    <i className="ti ti-playlist yts-series-icon" />
-                    <select
-                      className={`yts-series-select ${selectedPlaylist ? "has-value" : ""}`}
-                      value={selectedPlaylist?._key || ""}
-                      onChange={(e) => handleSelectPlaylist(e.target.value)}
-                      aria-label="เลือกชุดซีรีส์"
-                    >
-                      <option value="">
-                        เลือกชุดซีรีส์ (ทั้งหมด {relatedPlaylists.length} ชุด)...
-                      </option>
-                      {relatedPlaylists.map((pl, idx) => {
-                        const key = getPlaylistKey(pl, idx)
-                        return (
-                          <option key={key} value={key}>
-                            {pl.title} ({Number(pl.match_count || 0)} คลิป)
-                          </option>
-                        )
-                      })}
-                    </select>
-                  </div>
-
-                  {selectedPlaylist && (
-                    <span className="yts-series-active-chip">
-                      <span className="yts-series-chip-text">{selectedPlaylist.title}</span>
-                      <button
-                        type="button"
-                        className="yts-series-chip-clear"
-                        onClick={handleClearPlaylist}
-                        aria-label="ล้างตัวกรองชุดซีรีส์"
-                        title="ล้างตัวกรองชุดซีรีส์"
-                      >
-                        ×
-                      </button>
-                    </span>
+              {/* Clean Filter Toolbar: Channel Dropdown + Result Type Pills + Series Dropdown */}
+              <div className="yts-filter-toolbar">
+                <div className="yts-result-filters" role="tablist" aria-label="กรองช่องและประเภทผลลัพธ์">
+                  {channels.length > 1 && (
+                    <YtsDropdown
+                      value={selectedChannel}
+                      options={compactChannelOptions}
+                      placeholder="ทุกช่อง"
+                      icon="ti-brand-youtube"
+                      ariaLabel="เลือกช่อง YouTube"
+                      active={selectedChannel !== "all"}
+                      onChange={handleSelectChannel}
+                    />
                   )}
+
+                  {results.length > 0 &&
+                    [
+                      { id: "all", label: "ทั้งหมด", count: effectiveCounts.all },
+                      { id: "title", label: "ตรงชื่อคลิป", count: effectiveCounts.title },
+                      { id: "transcript", label: "พบในคำพูด", count: effectiveCounts.transcript },
+                    ].map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={resultFilter === tab.id}
+                        className={`yts-filter-pill ${resultFilter === tab.id ? "active" : ""}`}
+                        onClick={() => setResultFilter(tab.id)}
+                      >
+                        <span>{tab.label}</span>
+                        <span className="yts-filter-count">{tab.count.toLocaleString()}</span>
+                      </button>
+                    ))}
                 </div>
-              )}
+
+                {/* Series Dropdown from data.related_playlists */}
+                {relatedPlaylists.length > 0 && (
+                  <div className="yts-series-bar">
+                    <YtsDropdown
+                      value={selectedPlaylist?._key || ""}
+                      options={seriesDropdownOptions}
+                      placeholder={`เลือกชุดซีรีส์ (ทั้งหมด ${relatedPlaylists.length} ชุด)`}
+                      icon="ti-playlist"
+                      searchable
+                      searchPlaceholder="ค้นหาชื่อชุดซีรีส์..."
+                      ariaLabel="เลือกชุดซีรีส์"
+                      active={Boolean(selectedPlaylist)}
+                      onChange={handleSelectPlaylist}
+                      maxWidth="360px"
+                    />
+
+                    {selectedPlaylist && (
+                      <span className="yts-series-active-chip">
+                        <span className="yts-series-chip-text">{selectedPlaylist.title}</span>
+                        <button
+                          type="button"
+                          className="yts-series-chip-clear"
+                          onClick={handleClearPlaylist}
+                          aria-label="ล้างตัวกรองชุดซีรีส์"
+                          title="ล้างตัวกรองชุดซีรีส์"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
 
               <div className="yts-results-meta">
                 <span>
