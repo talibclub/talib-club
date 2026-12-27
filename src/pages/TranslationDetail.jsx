@@ -42,6 +42,16 @@ function splitBodyAndFootnotes(paragraphs = []) {
   return { body, footnotes }
 }
 
+function isQuoteIntro(text = "") {
+  const t = String(text || "").trim()
+  return /(ได้กล่าวไว้ว่า|กล่าวว่า|เขียนไว้ว่า|ตอบว่า|ตรัสว่า|รายงานว่า|อธิบายไว้ว่า|ระบุไว้ว่า)\s*[:：]\s*(\[\d+\])?$/.test(t)
+}
+
+function isMostlyArabic(text = "") {
+  const ar = (String(text).match(/[\u0600-\u06FF]/g) || []).length
+  return ar > 18 && ar / Math.max(1, text.replace(/\s/g, "").length) > 0.45
+}
+
 export default function TranslationDetail({ item, go }) {
   const [data, setData] = useState(item || null)
   const [loading, setLoading] = useState(!item?.paragraphs)
@@ -92,9 +102,14 @@ export default function TranslationDetail({ item, go }) {
     return map
   }, [footnotes])
 
+  const readingMinutes = useMemo(() => {
+    const chars = body.reduce((sum, p) => sum + String(p.thai || p.english || "").length, 0)
+    return Math.max(1, Math.round(chars / 900))
+  }, [body])
+
   if (loading) {
     return (
-      <div style={{ maxWidth: 680, margin: "48px auto", textAlign: "center", color: "var(--t3)" }}>
+      <div style={{ maxWidth: 720, margin: "48px auto", textAlign: "center", color: "var(--t3)" }}>
         <i className="ti ti-loader-2 spin" style={{ fontSize: 24, color: "var(--teal)" }} />
         <p style={{ marginTop: 10, fontSize: 14 }}>กำลังโหลดบทความ...</p>
       </div>
@@ -103,7 +118,7 @@ export default function TranslationDetail({ item, go }) {
 
   if (!data) {
     return (
-      <div style={{ maxWidth: 680, margin: "48px auto", textAlign: "center", color: "var(--t3)" }}>
+      <div style={{ maxWidth: 720, margin: "48px auto", textAlign: "center", color: "var(--t3)" }}>
         <p>ไม่พบบทความที่ต้องการ</p>
         <button className="btn btn-outline" style={{ marginTop: 12 }} onClick={() => go("translations")}>
           กลับไปยังคลังบทความแปล
@@ -130,52 +145,93 @@ export default function TranslationDetail({ item, go }) {
     }
   }
 
-  const renderInlineText = (text, blockKey) => {
+  // Highlights inline Arabic segments, [1] footnote pills, and Abu Iyaad's numbered circles ("01 ", "ประการแรก:")
+  const renderRichInline = (text, blockKey) => {
     const str = String(text || "")
-    const numMatch = str.match(/^(\d{2})\s+([\s\S]+)$/)
-    const leadNum = numMatch ? numMatch[1] : null
-    const restText = numMatch ? numMatch[2] : str
+    const numCircleMatch = str.match(/^(\d{2})\s+([\s\S]+)$/)
+    const leadCircle = numCircleMatch ? numCircleMatch[1] : null
+    const restText = numCircleMatch ? numCircleMatch[2] : str
 
-    const parts = restText.split(/(\[\d+\])/g)
-    const nodes = parts.map((part, idx) => {
-      const m = part.match(/^\[(\d+)\]$/)
-      if (!m) return <span key={idx}>{part}</span>
-      const num = Number(m[1])
-      const hasFn = footnoteMap.has(num)
-      const isOpen = activeFootnote?.blockKey === blockKey && activeFootnote?.num === num
-      return (
-        <sup key={idx} style={{ marginLeft: 2, marginRight: 2 }}>
-          <button
-            type="button"
-            onClick={() => {
-              if (!hasFn) return
-              setActiveFootnote(isOpen ? null : { blockKey, num })
-            }}
+    const labelMatch = !leadCircle ? restText.match(/^(ประการ(?:แรก|ที่\s*\d+|ที่สอง|ที่สาม|ที่สี่|ที่ห้า)|ข้อที่\s*\d+|หมายเหตุ|คำถาม|คำตอบ)\s*[:：]\s*([\s\S]+)$/) : null
+    const leadLabel = labelMatch ? labelMatch[1] : null
+    const contentStr = labelMatch ? labelMatch[2] : restText
+
+    // Split by footnotes [1] and Arabic runs
+    const tokens = contentStr.split(/(\[\d+\]|[\u0600-\u06FF][\u0600-\u06FF\s\u064B-\u065F\u0670ﷺ]*[\u0600-\u06FFﷺ])/g)
+    const nodes = tokens.map((part, idx) => {
+      if (!part) return null
+      const fm = part.match(/^\[(\d+)\]$/)
+      if (fm) {
+        const num = Number(fm[1])
+        const hasFn = footnoteMap.has(num)
+        const isOpen = activeFootnote?.blockKey === blockKey && activeFootnote?.num === num
+        return (
+          <sup key={idx} style={{ margin: "0 2px" }}>
+            <button
+              type="button"
+              onClick={() => {
+                if (!hasFn) return
+                setActiveFootnote(isOpen ? null : { blockKey, num })
+              }}
+              style={{
+                border: "none",
+                background: isOpen ? "var(--teal)" : "rgba(15, 110, 86, 0.14)",
+                color: isOpen ? "#fff" : "var(--teal)",
+                borderRadius: 5,
+                padding: "1px 6px",
+                fontSize: "0.72em",
+                fontWeight: 700,
+                cursor: hasFn ? "pointer" : "default",
+              }}
+            >
+              {num}
+            </button>
+          </sup>
+        )
+      }
+      if (/[\u0600-\u06FF]/.test(part)) {
+        return (
+          <span
+            key={idx}
+            dir="rtl"
             style={{
-              border: "none",
-              background: isOpen ? "var(--teal)" : "transparent",
-              color: isOpen ? "#fff" : "var(--teal)",
-              borderRadius: 3,
-              padding: "0 4px",
-              fontSize: "0.75em",
-              fontWeight: 600,
-              cursor: hasFn ? "pointer" : "default",
-              textDecoration: hasFn && !isOpen ? "underline" : "none",
-              textUnderlineOffset: 2,
+              fontFamily: "'Amiri', 'Scheherazade New', 'Traditional Arabic', serif",
+              fontSize: "1.18em",
+              color: "var(--teal)",
+              padding: "0 3px",
             }}
           >
-            [{num}]
-          </button>
-        </sup>
-      )
+            {part}
+          </span>
+        )
+      }
+      return <span key={idx}>{part}</span>
     })
 
     return (
       <>
-        {leadNum && (
-          <span style={{ color: "var(--teal)", fontWeight: 700, marginRight: 8, fontVariantNumeric: "tabular-nums" }}>
-            {leadNum}.
+        {leadCircle && (
+          <span
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: 26,
+              height: 26,
+              borderRadius: "50%",
+              background: "var(--teal)",
+              color: "#fff",
+              fontSize: 12,
+              fontWeight: 700,
+              marginRight: 10,
+              verticalAlign: "middle",
+            }}
+          >
+            {leadCircle}
           </span>
+        )}
+        {leadLabel && (
+          <strong style={{ color: "var(--teal)", marginRight: 6 }}>{leadLabel}:</strong>
         )}
         {nodes}
       </>
@@ -191,27 +247,29 @@ export default function TranslationDetail({ item, go }) {
         className="no-print"
         style={{
           marginTop: 10,
-          marginBottom: 4,
           padding: "12px 16px",
-          borderLeft: "2px solid var(--teal)",
-          background: "var(--bg2)",
+          borderRadius: 10,
+          border: "1px solid var(--teal)",
+          borderLeft: "4px solid var(--teal)",
+          background: "var(--teal-bg)",
           fontSize: 13.5,
           lineHeight: 1.7,
-          color: "var(--t2)",
+          color: "var(--text)",
           display: "flex",
           justifyContent: "space-between",
           gap: 12,
+          alignItems: "flex-start",
         }}
       >
         <div>
-          <strong style={{ color: "var(--teal)", marginRight: 6 }}>[{fn.num}]</strong>
+          <strong style={{ color: "var(--teal)", marginRight: 6 }}>เชิงอรรถ [{fn.num}]:</strong>
           {fn.thai.replace(/^\d+\.\s*/, "")}
         </div>
         <button
           type="button"
           onClick={() => setActiveFootnote(null)}
           aria-label="ปิดเชิงอรรถ"
-          style={{ border: "none", background: "none", color: "var(--t3)", cursor: "pointer", fontSize: 14, flexShrink: 0 }}
+          style={{ border: "none", background: "none", color: "var(--t2)", cursor: "pointer", fontSize: 14, flexShrink: 0 }}
         >
           ✕
         </button>
@@ -223,9 +281,9 @@ export default function TranslationDetail({ item, go }) {
     <div
       className="translation-editorial-reader"
       style={{
-        maxWidth: mode === "bilingual" ? 980 : 680,
+        maxWidth: mode === "bilingual" ? 1020 : 720,
         margin: "0 auto",
-        padding: "4px 4px 104px",
+        padding: "4px 2px 104px",
         transition: "max-width 0.2s ease",
       }}
     >
@@ -243,7 +301,7 @@ export default function TranslationDetail({ item, go }) {
         }
       `}</style>
 
-      {/* Quiet 1-Line Top Controls */}
+      {/* Top Navigation & Reading Controls */}
       <div
         className="no-print"
         style={{
@@ -252,9 +310,7 @@ export default function TranslationDetail({ item, go }) {
           justifyContent: "space-between",
           gap: 10,
           flexWrap: "wrap",
-          paddingBottom: 16,
-          marginBottom: 24,
-          borderBottom: "1px solid var(--br2)",
+          marginBottom: 18,
           fontSize: 13,
         }}
       >
@@ -266,82 +322,119 @@ export default function TranslationDetail({ item, go }) {
           <i className="ti ti-arrow-left" /> คลังบทความแปล
         </button>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap", color: "var(--t2)" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           <button
             type="button"
             onClick={() => setMode(mode === "thai" ? "bilingual" : "thai")}
-            style={{ background: "none", border: "none", padding: 0, color: "var(--teal)", fontWeight: 600, cursor: "pointer", fontSize: 13 }}
+            style={{
+              border: "1px solid var(--teal)",
+              background: mode === "bilingual" ? "var(--teal)" : "var(--teal-bg)",
+              color: mode === "bilingual" ? "#fff" : "var(--teal)",
+              borderRadius: 99,
+              padding: "4px 12px",
+              fontSize: 12,
+              fontWeight: 600,
+              cursor: "pointer",
+            }}
           >
-            {mode === "thai" ? "เทียบ 2 ภาษา" : "อ่านภาษาไทยล้วน"}
+            {mode === "thai" ? "เทียบ 2 ภาษา" : "ไทยล้วน"}
           </button>
-          <span style={{ color: "var(--br)" }}>|</span>
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-            <button type="button" onClick={() => setFontSize((s) => Math.max(14, s - 1))} style={{ background: "none", border: "none", padding: "2px 4px", color: "var(--t2)", cursor: "pointer", fontSize: 12.5 }}>A-</button>
-            <button type="button" onClick={() => setFontSize((s) => Math.min(23, s + 1))} style={{ background: "none", border: "none", padding: "2px 4px", color: "var(--t2)", cursor: "pointer", fontSize: 13.5 }}>A+</button>
-          </span>
-          <span style={{ color: "var(--br)" }}>|</span>
-          <button type="button" onClick={() => window.print()} style={{ background: "none", border: "none", padding: 0, color: "var(--t2)", cursor: "pointer", fontSize: 13 }}>
-            พิมพ์ / PDF
+          <button type="button" onClick={() => setFontSize((s) => Math.max(14, s - 1))} style={{ border: "1px solid var(--br)", background: "var(--card)", color: "var(--t2)", borderRadius: 8, padding: "4px 8px", fontSize: 12, cursor: "pointer" }}>A-</button>
+          <button type="button" onClick={() => setFontSize((s) => Math.min(23, s + 1))} style={{ border: "1px solid var(--br)", background: "var(--card)", color: "var(--t2)", borderRadius: 8, padding: "4px 8px", fontSize: 12, cursor: "pointer" }}>A+</button>
+          <button type="button" onClick={() => window.print()} style={{ border: "1px solid var(--br)", background: "var(--card)", color: "var(--t2)", borderRadius: 8, padding: "4px 10px", fontSize: 12, cursor: "pointer" }}>
+            <i className="ti ti-printer" style={{ marginRight: 4 }} />PDF
           </button>
-          <button type="button" onClick={handleShare} style={{ background: "none", border: "none", padding: 0, color: "var(--t2)", cursor: "pointer", fontSize: 13 }}>
-            แชร์
+          <button type="button" onClick={handleShare} style={{ border: "1px solid var(--br)", background: "var(--card)", color: "var(--t2)", borderRadius: 8, padding: "4px 10px", fontSize: 12, cursor: "pointer" }}>
+            <i className="ti ti-share" />
           </button>
         </div>
       </div>
 
-      {/* Clean Editorial Title Block (No Card Borders, No Pill Soup) */}
-      <header style={{ marginBottom: 32 }}>
-        <div style={{ fontSize: 12.5, color: "var(--teal)", fontWeight: 500, marginBottom: 10, letterSpacing: "0.01em" }}>
-          {src.domain}
+      {/* Warm Academic Header Banner (Emerald & Gold Accent — Talib Club × Abu Iyaad Style) */}
+      <header
+        style={{
+          padding: "clamp(20px, 4vw, 30px)",
+          borderRadius: 16,
+          marginBottom: 28,
+          background: "linear-gradient(135deg, var(--teal-bg) 0%, var(--card) 65%)",
+          border: "1px solid var(--br)",
+          borderTop: "4px solid var(--teal)",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 12, fontWeight: 600 }}>
+            <span style={{ color: "var(--teal)" }}>{src.domain}</span>
+            <span style={{ color: "var(--t3)" }}>·</span>
+            <span style={{ color: "var(--acc)" }}>ใช้เวลาอ่าน ~{readingMinutes} นาที</span>
+          </div>
           {data.sourceUrl && (
-            <>
-              <span style={{ color: "var(--t3)", margin: "0 8px" }}>·</span>
-              <a href={data.sourceUrl} target="_blank" rel="noopener noreferrer" style={{ color: "var(--t3)", textDecoration: "underline", textUnderlineOffset: 3 }}>
-                ต้นฉบับภาษาอังกฤษ ↗
-              </a>
-            </>
+            <a
+              href={data.sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ fontSize: 12, color: "var(--teal)", textDecoration: "none", fontWeight: 500 }}
+            >
+              เปิดต้นฉบับ ↗
+            </a>
           )}
         </div>
 
-        <h1 style={{ fontSize: "clamp(23px, 4.8vw, 32px)", fontWeight: 700, lineHeight: 1.38, letterSpacing: "-0.01em", color: "var(--text)", margin: "0 0 12px 0" }}>
+        <h1 style={{ fontSize: "clamp(22px, 4.5vw, 30px)", fontWeight: 700, lineHeight: 1.38, color: "var(--text)", margin: "0 0 10px 0" }}>
           {data.thaiTitle || data.englishTitle}
         </h1>
 
         {data.englishTitle && (
-          <div style={{ fontSize: 15, lineHeight: 1.55, color: "var(--t3)", marginBottom: 16 }}>
+          <div style={{ fontSize: 14.5, lineHeight: 1.5, color: "var(--t2)", fontStyle: "italic", marginBottom: 14 }}>
             {data.englishTitle}
           </div>
         )}
 
-        <div style={{ fontSize: 13, color: "var(--t3)", paddingTop: 14, borderTop: "1px solid var(--br2)" }}>
-          {src.author}
-          {data.translator ? ` · ตรวจทานโดย ${data.translator}` : ""}
+        <div style={{ fontSize: 12.5, color: "var(--t3)", paddingTop: 12, borderTop: "1px solid var(--br2)", display: "flex", gap: 10, flexWrap: "wrap" }}>
+          <span>ผู้เขียน: <strong style={{ color: "var(--text)" }}>{src.author}</strong></span>
+          {data.translator && <span>· ตรวจทาน: <strong style={{ color: "var(--teal)" }}>{data.translator}</strong></span>}
         </div>
       </header>
 
-      {/* Optional Original Audio (Slim inline bar only when present) */}
+      {/* Optional Original Audio Player */}
       {audioUrls.length > 0 && (
-        <div className="no-print" style={{ marginBottom: 28, padding: "12px 0", borderTop: "1px solid var(--br2)", borderBottom: "1px solid var(--br2)", display: "grid", gap: 8 }}>
-          <div style={{ fontSize: 12.5, color: "var(--t3)" }}>บันทึกเสียงจากต้นฉบับ</div>
+        <div
+          className="no-print"
+          style={{
+            marginBottom: 24,
+            padding: "14px 18px",
+            borderRadius: 12,
+            background: "var(--bg2)",
+            border: "1px solid var(--br)",
+            borderLeft: "4px solid var(--acc)",
+            display: "grid",
+            gap: 8,
+          }}
+        >
+          <div style={{ fontSize: 12.5, fontWeight: 600, color: "var(--acc)", display: "flex", alignItems: "center", gap: 6 }}>
+            <i className="ti ti-headphones" /> บันทึกเสียงจากต้นฉบับ ({audioUrls.length} ไฟล์)
+          </div>
           {audioUrls.map((au, i) => (
             <audio key={i} controls preload="none" src={au} style={{ width: "100%", height: 38 }} />
           ))}
         </div>
       )}
 
-      {/* Long-Form Reading Body (Directly on page — breathable, comfortable on mobile) */}
-      <article style={{ fontSize, lineHeight: 1.98, color: "var(--text)" }}>
+      {/* Rich Editorial Body */}
+      <article style={{ fontSize, lineHeight: 1.95, color: "var(--text)" }}>
         {mode === "thai" ? (
-          <div style={{ display: "grid", gap: 22 }}>
+          <div style={{ display: "grid", gap: 20 }}>
             {body.map((p, idx) => {
               const blockKey = `b-${p.id ?? idx}`
               const tag = String(p.tag || "p").toLowerCase()
               const text = p.thai || p.english || ""
+              const prevText = idx > 0 ? String(body[idx - 1]?.thai || "") : ""
+              const isInferredQuote = tag === "blockquote" || (tag === "p" && isQuoteIntro(prevText))
+
               if (tag === "h1" || tag === "h2") {
                 return (
-                  <div key={blockKey} style={{ marginTop: 14 }}>
-                    <h2 style={{ fontSize: fontSize + 5, fontWeight: 700, color: "var(--text)", margin: 0, lineHeight: 1.42 }}>
-                      {renderInlineText(text, blockKey)}
+                  <div key={blockKey} style={{ marginTop: 18 }}>
+                    <h2 style={{ fontSize: fontSize + 5, fontWeight: 700, color: "var(--teal)", margin: 0, paddingBottom: 6, borderBottom: "2px solid var(--teal-bg)", lineHeight: 1.4 }}>
+                      {renderRichInline(text, blockKey)}
                     </h2>
                     {renderInlinePopover(blockKey)}
                   </div>
@@ -349,29 +442,74 @@ export default function TranslationDetail({ item, go }) {
               }
               if (tag === "h3" || tag === "h4" || tag === "h5") {
                 return (
-                  <div key={blockKey} style={{ marginTop: 10 }}>
-                    <h3 style={{ fontSize: fontSize + 2, fontWeight: 600, color: "var(--teal)", margin: 0, lineHeight: 1.48 }}>
-                      {renderInlineText(text, blockKey)}
+                  <div key={blockKey} style={{ marginTop: 14 }}>
+                    <h3 style={{ fontSize: fontSize + 2, fontWeight: 700, color: "var(--acc)", margin: 0, paddingLeft: 12, borderLeft: "3px solid var(--acc)", lineHeight: 1.45 }}>
+                      {renderRichInline(text, blockKey)}
                     </h3>
                     {renderInlinePopover(blockKey)}
                   </div>
                 )
               }
-              if (tag === "blockquote") {
+              if (isMostlyArabic(text)) {
+                return (
+                  <div key={blockKey}>
+                    <div
+                      dir="rtl"
+                      style={{
+                        padding: "16px 20px",
+                        borderRadius: 12,
+                        background: "var(--teal-bg)",
+                        borderRight: "4px solid var(--teal)",
+                        fontFamily: "'Amiri', 'Scheherazade New', serif",
+                        fontSize: fontSize + 6,
+                        lineHeight: 2.0,
+                        color: "var(--text)",
+                        textAlign: "right",
+                      }}
+                    >
+                      {text}
+                    </div>
+                    {renderInlinePopover(blockKey)}
+                  </div>
+                )
+              }
+              if (isInferredQuote) {
                 return (
                   <div key={blockKey}>
                     <blockquote
                       style={{
-                        margin: "4px 0",
-                        padding: "4px 0 4px 18px",
-                        borderLeft: "2.5px solid var(--teal)",
-                        color: "var(--t2)",
-                        fontSize: Math.max(15, fontSize - 0.5),
+                        margin: "2px 0",
+                        padding: "16px 20px",
+                        borderRadius: "0 12px 12px 0",
+                        borderLeft: "4px solid var(--acc)",
+                        background: "var(--acc2)",
+                        color: "var(--text)",
+                        fontSize: Math.max(15.5, fontSize - 0.5),
                         lineHeight: 1.9,
                       }}
                     >
-                      {renderInlineText(text, blockKey)}
+                      {renderRichInline(text, blockKey)}
                     </blockquote>
+                    {renderInlinePopover(blockKey)}
+                  </div>
+                )
+              }
+              if (idx === 0 && text.length > 80) {
+                return (
+                  <div key={blockKey}>
+                    <p
+                      style={{
+                        margin: 0,
+                        padding: "16px 18px",
+                        borderRadius: 12,
+                        background: "var(--bg2)",
+                        borderLeft: "3px solid var(--teal)",
+                        fontSize: fontSize + 0.5,
+                        lineHeight: 1.92,
+                      }}
+                    >
+                      {renderRichInline(text, blockKey)}
+                    </p>
                     {renderInlinePopover(blockKey)}
                   </div>
                 )
@@ -379,9 +517,9 @@ export default function TranslationDetail({ item, go }) {
               if (tag === "li") {
                 return (
                   <div key={blockKey}>
-                    <div style={{ paddingLeft: 20, position: "relative" }}>
-                      <span style={{ position: "absolute", left: 4, color: "var(--t3)" }}>•</span>
-                      {renderInlineText(text, blockKey)}
+                    <div style={{ paddingLeft: 22, position: "relative" }}>
+                      <span style={{ position: "absolute", left: 4, color: "var(--teal)", fontWeight: 700 }}>▸</span>
+                      {renderRichInline(text, blockKey)}
                     </div>
                     {renderInlinePopover(blockKey)}
                   </div>
@@ -389,25 +527,25 @@ export default function TranslationDetail({ item, go }) {
               }
               return (
                 <div key={blockKey}>
-                  <p style={{ margin: 0 }}>{renderInlineText(text, blockKey)}</p>
+                  <p style={{ margin: 0 }}>{renderRichInline(text, blockKey)}</p>
                   {renderInlinePopover(blockKey)}
                 </div>
               )
             })}
           </div>
         ) : (
-          <div style={{ display: "grid", gap: 22 }}>
+          <div style={{ display: "grid", gap: 20 }}>
             {body.map((p, idx) => {
               const blockKey = `bi-${p.id ?? idx}`
               const isHeading = String(p.tag || "").toLowerCase().startsWith("h")
               return (
-                <div key={blockKey} style={{ paddingBottom: 20, borderBottom: "1px solid var(--br2)" }}>
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 24 }}>
+                <div key={blockKey} style={{ paddingBottom: 18, borderBottom: "1px solid var(--br2)" }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 22 }}>
                     <div style={{ fontSize: Math.max(13.5, fontSize - 2), lineHeight: 1.8, color: "var(--t2)", fontWeight: isHeading ? 600 : 400 }}>
                       {p.english}
                     </div>
                     <div style={{ fontSize, lineHeight: 1.92, color: "var(--text)", fontWeight: isHeading ? 700 : 400 }}>
-                      {renderInlineText(p.thai || p.english, blockKey)}
+                      {renderRichInline(p.thai || p.english, blockKey)}
                     </div>
                   </div>
                   {renderInlinePopover(blockKey)}
@@ -417,35 +555,61 @@ export default function TranslationDetail({ item, go }) {
           </div>
         )}
 
-        {/* Quiet PDF Reference Links (Only when present) */}
+        {/* Abu Iyaad-style PDF Attachment Cards */}
         {pdfLinks.length > 0 && (
-          <section style={{ marginTop: 40, paddingTop: 22, borderTop: "1px solid var(--br2)" }}>
-            <h3 style={{ fontSize: 15, fontWeight: 600, color: "var(--text)", margin: "0 0 12px 0" }}>
-              เอกสาร PDF อ้างอิง ({pdfLinks.length} ไฟล์)
+          <section style={{ marginTop: 36, paddingTop: 22, borderTop: "1.5px solid var(--br2)" }}>
+            <h3 style={{ fontSize: 15.5, fontWeight: 700, color: "var(--text)", margin: "0 0 12px 0", display: "flex", alignItems: "center", gap: 8 }}>
+              <i className="ti ti-file-type-pdf" style={{ color: "#dc2626", fontSize: 20 }} />
+              เอกสาร PDF อ้างอิงจากต้นฉบับ ({pdfLinks.length} ไฟล์)
             </h3>
-            <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 8 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 10 }}>
               {pdfLinks.map((pdf, i) => (
-                <li key={i}>
-                  <a
-                    href={pdf.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{ fontSize: 14, color: "var(--teal)", textDecoration: "underline", textUnderlineOffset: 3, display: "inline-flex", alignItems: "center", gap: 6 }}
-                  >
-                    <i className="ti ti-file-type-pdf" style={{ fontSize: 16 }} />
-                    {pdf.title} #{i + 1} ↗
-                  </a>
-                </li>
+                <a
+                  key={i}
+                  href={pdf.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 12,
+                    padding: "12px 14px",
+                    borderRadius: 12,
+                    border: "1px solid var(--br)",
+                    background: "var(--card)",
+                    textDecoration: "none",
+                    color: "var(--text)",
+                  }}
+                >
+                  <span style={{ width: 36, height: 36, borderRadius: 8, background: "rgba(220,38,38,0.12)", color: "#dc2626", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                    <i className="ti ti-file-text" style={{ fontSize: 18 }} />
+                  </span>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 12.5, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {pdf.title} #{i + 1}
+                    </div>
+                    <div style={{ fontSize: 11, color: "var(--teal)", marginTop: 2 }}>เปิดไฟล์ PDF ↗</div>
+                  </div>
+                </a>
               ))}
-            </ul>
+            </div>
           </section>
         )}
 
-        {/* Clean Academic Footnotes Section */}
+        {/* Styled Footnotes Box */}
         {footnotes.length > 0 && (
-          <section style={{ marginTop: 40, paddingTop: 22, borderTop: "1px solid var(--br)" }}>
-            <h3 style={{ fontSize: 15, fontWeight: 600, color: "var(--text)", margin: "0 0 14px 0" }}>
-              เชิงอรรถ
+          <section
+            style={{
+              marginTop: 36,
+              padding: "20px 22px",
+              borderRadius: 14,
+              background: "var(--bg2)",
+              border: "1px solid var(--br)",
+              borderTop: "3px solid var(--teal)",
+            }}
+          >
+            <h3 style={{ fontSize: 15, fontWeight: 700, color: "var(--teal)", margin: "0 0 12px 0" }}>
+              เชิงอรรถ (Footnotes)
             </h3>
             <ol style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 10 }}>
               {footnotes.map((fn) => (
@@ -456,11 +620,25 @@ export default function TranslationDetail({ item, go }) {
                     fontSize: 13.5,
                     lineHeight: 1.75,
                     color: "var(--t2)",
-                    paddingLeft: 28,
+                    paddingLeft: 30,
                     position: "relative",
                   }}
                 >
-                  <span style={{ position: "absolute", left: 0, color: "var(--teal)", fontWeight: 600 }}>[{fn.num}]</span>
+                  <span
+                    style={{
+                      position: "absolute",
+                      left: 0,
+                      top: 2,
+                      fontSize: 11,
+                      fontWeight: 700,
+                      padding: "1px 6px",
+                      borderRadius: 5,
+                      background: "var(--teal-bg)",
+                      color: "var(--teal)",
+                    }}
+                  >
+                    {fn.num}
+                  </span>
                   {fn.thai.replace(/^\d+\.\s*/, "")}
                 </li>
               ))}
