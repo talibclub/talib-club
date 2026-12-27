@@ -442,6 +442,14 @@ input[type="range"] {
   font-weight: 400;
 }
 
+/* Thai Distributed Justification (กระจายแบบไทย เหมือน MS Word) */
+.th-ws {
+  font-size: 0.5px;
+  line-height: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 .article-body h1,
 .article-body h2,
 .article-body h3,

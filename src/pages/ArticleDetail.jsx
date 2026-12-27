@@ -11,6 +11,7 @@ import { bumpContentMetric } from "../utils/contentMetrics.js"
 import { parseDetailId } from "../utils/slug.js"
 import ImageWithFallback from "../components/ImageWithFallback.jsx"
 import SEOHead, { stripHtml, truncate, BASE_URL } from '../components/SEOHead.jsx'
+import { applyThaiDistributedToHtml } from "../utils/thaiJustify.jsx"
 
 const READER_DEFAULTS = { size: "md", tone: "3" }
 const READER_STORAGE_KEY = "talibReaderPrefs"
@@ -475,25 +476,28 @@ export default function ArticleDetail({ item, go, authState }) {
     return { toc: tocList, finalHtml: body };
   }, [displayItem?.body]);
 
-  const safeFinalHtml = useMemo(() => DOMPurify.sanitize(finalHtml, {
-    ADD_TAGS: ["svg", "path"],
-    ADD_ATTR: [
-      "class",
-      "style",
-      "target",
-      "rel",
-      "data-footnote",
-      "data-sura",
-      "data-ayah",
-      "viewBox",
-      "fill",
-      "stroke",
-      "stroke-width",
-      "stroke-linecap",
-      "stroke-linejoin",
-      "d",
-    ],
-  }), [finalHtml]);
+  const safeFinalHtml = useMemo(() => {
+    const clean = DOMPurify.sanitize(finalHtml, {
+      ADD_TAGS: ["svg", "path"],
+      ADD_ATTR: [
+        "class",
+        "style",
+        "target",
+        "rel",
+        "data-footnote",
+        "data-sura",
+        "data-ayah",
+        "viewBox",
+        "fill",
+        "stroke",
+        "stroke-width",
+        "stroke-linecap",
+        "stroke-linejoin",
+        "d",
+      ],
+    })
+    return applyThaiDistributedToHtml(clean)
+  }, [finalHtml]);
 
   // ระบบดักจับการคลิก (Smart Click Interceptor)
   const handleArticleClick = (e) => {

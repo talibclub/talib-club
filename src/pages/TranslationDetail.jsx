@@ -3,6 +3,7 @@ import { doc, getDoc } from "firebase/firestore"
 import { db } from "../lib/firebase.js"
 import { TRANSLATION_SOURCE_MAP, detectSourceFromUrl } from "../data/translationSources.js"
 import SEOHead, { BASE_URL } from "../components/SEOHead.jsx"
+import { renderThaiDistributed } from "../utils/thaiJustify.jsx"
 import toast from "react-hot-toast"
 
 function splitBodyAndFootnotes(paragraphs = []) {
@@ -157,7 +158,7 @@ export default function TranslationDetail({ item, go }) {
   }
 
   // Highlights inline Arabic segments, [1] footnote pills, and Abu Iyaad's numbered circles ("01 ", "ประการแรก:")
-  const renderRichInline = (text, blockKey) => {
+  const renderRichInline = (text, blockKey, distributeThai = false) => {
     const str = String(text || "")
     const numCircleMatch = str.match(/^(\d{2})\s+([\s\S]+)$/)
     const leadCircle = numCircleMatch ? numCircleMatch[1] : null
@@ -216,7 +217,11 @@ export default function TranslationDetail({ item, go }) {
           </span>
         )
       }
-      return <span key={idx}>{part}</span>
+      return (
+        <span key={idx}>
+          {distributeThai ? renderThaiDistributed(part, `${blockKey}-${idx}`) : part}
+        </span>
+      )
     })
 
     return (
@@ -543,7 +548,7 @@ export default function TranslationDetail({ item, go }) {
                         lineHeight: 1.9,
                       }}
                     >
-                      {renderRichInline(text, blockKey)}
+                      {renderRichInline(text, blockKey, true)}
                     </blockquote>
                     {renderInlinePopover(blockKey)}
                   </div>
@@ -563,7 +568,7 @@ export default function TranslationDetail({ item, go }) {
                         lineHeight: 1.92,
                       }}
                     >
-                      {renderRichInline(text, blockKey)}
+                      {renderRichInline(text, blockKey, true)}
                     </p>
                     {renderInlinePopover(blockKey)}
                   </div>
@@ -574,7 +579,7 @@ export default function TranslationDetail({ item, go }) {
                   <div key={blockKey}>
                     <div className="td-li-item" style={{ paddingLeft: 22, position: "relative" }}>
                       <span style={{ position: "absolute", left: 4, color: "var(--teal)", fontWeight: 700 }}>▸</span>
-                      {renderRichInline(text, blockKey)}
+                      {renderRichInline(text, blockKey, true)}
                     </div>
                     {renderInlinePopover(blockKey)}
                   </div>
@@ -582,7 +587,7 @@ export default function TranslationDetail({ item, go }) {
               }
               return (
                 <div key={blockKey}>
-                  <p style={{ margin: 0 }}>{renderRichInline(text, blockKey)}</p>
+                  <p style={{ margin: 0 }}>{renderRichInline(text, blockKey, true)}</p>
                   {renderInlinePopover(blockKey)}
                 </div>
               )
@@ -617,7 +622,7 @@ export default function TranslationDetail({ item, go }) {
                         fontWeight: isHeading ? 700 : 400,
                       }}
                     >
-                      {renderRichInline(isHeading ? (p.thai || p.english) : formatThaiProseText(p.thai || p.english), blockKey)}
+                      {renderRichInline(isHeading ? (p.thai || p.english) : formatThaiProseText(p.thai || p.english), blockKey, !isHeading)}
                     </div>
                   </div>
                   {renderInlinePopover(blockKey)}
@@ -712,7 +717,7 @@ export default function TranslationDetail({ item, go }) {
                   >
                     {fn.num}
                   </span>
-                  {fn.thai.replace(/^\d+\.\s*/, "")}
+                  {renderThaiDistributed(fn.thai.replace(/^\d+\.\s*/, ""), `fn-${fn.num}`)}
                 </li>
               ))}
             </ol>
