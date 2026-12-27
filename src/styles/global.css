@@ -435,14 +435,38 @@ input[type="range"] {
 }
 
 .article-body {
-  font-size: 16px;
-  line-height: 2;
+  font-family: 'THSarabunPSK', 'TH Sarabun New', 'Sarabun', sans-serif;
+  font-size: 20.5px;
+  line-height: 1.72;
   color: var(--text);
   font-weight: 400;
 }
 
+.article-body h1,
+.article-body h2,
+.article-body h3,
+.article-body h4,
+.article-body h5,
+.article-body h6 {
+  font-family: 'Prompt', 'Kanit', sans-serif;
+  text-align: left;
+  text-wrap: balance;
+}
+
+.article-body p,
+.article-body li,
+.article-body blockquote {
+  text-align: justify;
+  text-justify: inter-cluster;
+  text-wrap: pretty;
+  word-break: normal;
+  overflow-wrap: break-word;
+  line-break: strict;
+  hyphens: none;
+}
+
 .article-body p {
-  margin-bottom: 22px;
+  margin-bottom: 18px;
   color: inherit;
   font-size: inherit;
   font-weight: inherit;
@@ -620,15 +644,15 @@ hr {
 
 
 .reader-size-sm {
-  font-size: 14.5px
+  font-size: 18.5px
 }
 
 .reader-size-md {
-  font-size: 16px
+  font-size: 20.5px
 }
 
 .reader-size-lg {
-  font-size: 18px
+  font-size: 23.5px
 }
 
 .reader-tone-1 {
@@ -2144,19 +2168,19 @@ button.dashboard-card:hover {
   }
 
   .reader-size-sm {
-    font-size: 14px
-  }
-
-  .reader-size-md {
-    font-size: 15.5px
-  }
-
-  .reader-size-lg {
     font-size: 17.5px
   }
 
+  .reader-size-md {
+    font-size: 19.5px
+  }
+
+  .reader-size-lg {
+    font-size: 22px
+  }
+
   .article-body {
-    line-height: 1.8
+    line-height: 1.68
   }
 
   .staff-work-head {

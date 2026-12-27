@@ -52,11 +52,22 @@ function isMostlyArabic(text = "") {
   return ar > 18 && ar / Math.max(1, text.replace(/\s/g, "").length) > 0.45
 }
 
+const THAI_BODY_FONT = "'THSarabunPSK', 'TH Sarabun New', 'Sarabun', sans-serif"
+const HEADING_FONT = "'Prompt', 'Kanit', sans-serif"
+
+function formatThaiProseText(text = "") {
+  const s = String(text || "")
+  // Bind footnote markers [1] and short trailing words to the previous word so they never orphan alone on the last line
+  return s
+    .replace(/\s+(\[\d+\])/g, "\u2060$1")
+    .replace(/\s+([^\s]{1,12})$/, "\u00A0$1")
+}
+
 export default function TranslationDetail({ item, go }) {
   const [data, setData] = useState(item || null)
   const [loading, setLoading] = useState(!item?.paragraphs)
   const [mode, setMode] = useState("thai") // "thai" | "bilingual"
-  const [fontSize, setFontSize] = useState(17)
+  const [fontSize, setFontSize] = useState(21)
   const [activeFootnote, setActiveFootnote] = useState(null)
 
   const targetId = item?.id || (typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("id") : null)
@@ -294,6 +305,27 @@ export default function TranslationDetail({ item, go }) {
       />
 
       <style>{`
+        .td-thai-body p,
+        .td-thai-body blockquote,
+        .td-thai-body .td-li-item,
+        .td-thai-body .td-bi-thai,
+        .td-thai-body .td-fn-item {
+          font-family: ${THAI_BODY_FONT};
+          text-align: justify;
+          text-justify: inter-cluster;
+          text-wrap: pretty;
+          word-break: normal;
+          overflow-wrap: break-word;
+          line-break: strict;
+          hyphens: none;
+        }
+        .td-thai-body h2,
+        .td-thai-body h3,
+        .td-thai-body h4 {
+          font-family: ${HEADING_FONT};
+          text-align: left;
+          text-wrap: balance;
+        }
         @media print {
           nav, footer, .no-print, .mobile-bottom-nav, .scroll-top-fab { display: none !important; }
           body, #root, main { background: #fff !important; color: #111 !important; margin: 0 !important; padding: 0 !important; }
@@ -339,8 +371,8 @@ export default function TranslationDetail({ item, go }) {
           >
             {mode === "thai" ? "เทียบ 2 ภาษา" : "ไทยล้วน"}
           </button>
-          <button type="button" onClick={() => setFontSize((s) => Math.max(14, s - 1))} style={{ border: "1px solid var(--br)", background: "var(--card)", color: "var(--t2)", borderRadius: 8, padding: "4px 8px", fontSize: 12, cursor: "pointer" }}>A-</button>
-          <button type="button" onClick={() => setFontSize((s) => Math.min(23, s + 1))} style={{ border: "1px solid var(--br)", background: "var(--card)", color: "var(--t2)", borderRadius: 8, padding: "4px 8px", fontSize: 12, cursor: "pointer" }}>A+</button>
+          <button type="button" onClick={() => setFontSize((s) => Math.max(16, s - 1))} style={{ border: "1px solid var(--br)", background: "var(--card)", color: "var(--t2)", borderRadius: 8, padding: "4px 8px", fontSize: 12, cursor: "pointer" }}>A-</button>
+          <button type="button" onClick={() => setFontSize((s) => Math.min(28, s + 1))} style={{ border: "1px solid var(--br)", background: "var(--card)", color: "var(--t2)", borderRadius: 8, padding: "4px 8px", fontSize: 12, cursor: "pointer" }}>A+</button>
           <button type="button" onClick={() => window.print()} style={{ border: "1px solid var(--br)", background: "var(--card)", color: "var(--t2)", borderRadius: 8, padding: "4px 10px", fontSize: 12, cursor: "pointer" }}>
             <i className="ti ti-printer" style={{ marginRight: 4 }} />PDF
           </button>
@@ -420,13 +452,14 @@ export default function TranslationDetail({ item, go }) {
       )}
 
       {/* Rich Editorial Body */}
-      <article style={{ fontSize, lineHeight: 1.95, color: "var(--text)" }}>
+      <article className="td-thai-body" lang="th" style={{ fontSize, lineHeight: 1.72, color: "var(--text)" }}>
         {mode === "thai" ? (
-          <div style={{ display: "grid", gap: 20 }}>
+          <div style={{ display: "grid", gap: 18 }}>
             {body.map((p, idx) => {
               const blockKey = `b-${p.id ?? idx}`
               const tag = String(p.tag || "p").toLowerCase()
-              const text = p.thai || p.english || ""
+              const rawText = p.thai || p.english || ""
+              const text = tag.startsWith("h") || isMostlyArabic(rawText) ? rawText : formatThaiProseText(rawText)
               const prevText = idx > 0 ? String(body[idx - 1]?.thai || "") : ""
               const isInferredQuote = tag === "blockquote" || (tag === "p" && isQuoteIntro(prevText))
 
@@ -455,7 +488,7 @@ export default function TranslationDetail({ item, go }) {
               if (tag === "h1" || tag === "h2") {
                 return (
                   <div key={blockKey} style={{ marginTop: 18 }}>
-                    <h2 style={{ fontSize: fontSize + 5, fontWeight: 700, color: "var(--teal)", margin: 0, paddingBottom: 6, borderBottom: "2px solid var(--teal-bg)", lineHeight: 1.4 }}>
+                    <h2 style={{ fontSize: Math.max(19, fontSize + 1), fontWeight: 700, color: "var(--teal)", margin: 0, paddingBottom: 6, borderBottom: "2px solid var(--teal-bg)", lineHeight: 1.45 }}>
                       {renderRichInline(text, blockKey)}
                     </h2>
                     {renderInlinePopover(blockKey)}
@@ -465,7 +498,7 @@ export default function TranslationDetail({ item, go }) {
               if (tag === "h3" || tag === "h4" || tag === "h5") {
                 return (
                   <div key={blockKey} style={{ marginTop: 14 }}>
-                    <h3 style={{ fontSize: fontSize + 2, fontWeight: 700, color: "var(--acc)", margin: 0, paddingLeft: 12, borderLeft: "3px solid var(--acc)", lineHeight: 1.45 }}>
+                    <h3 style={{ fontSize: Math.max(17, fontSize - 1.5), fontWeight: 700, color: "var(--acc)", margin: 0, paddingLeft: 12, borderLeft: "3px solid var(--acc)", lineHeight: 1.48 }}>
                       {renderRichInline(text, blockKey)}
                     </h3>
                     {renderInlinePopover(blockKey)}
@@ -539,7 +572,7 @@ export default function TranslationDetail({ item, go }) {
               if (tag === "li") {
                 return (
                   <div key={blockKey}>
-                    <div style={{ paddingLeft: 22, position: "relative" }}>
+                    <div className="td-li-item" style={{ paddingLeft: 22, position: "relative" }}>
                       <span style={{ position: "absolute", left: 4, color: "var(--teal)", fontWeight: 700 }}>▸</span>
                       {renderRichInline(text, blockKey)}
                     </div>
@@ -574,8 +607,17 @@ export default function TranslationDetail({ item, go }) {
                     <div style={{ fontSize: Math.max(13.5, fontSize - 2), lineHeight: 1.8, color: "var(--t2)", fontWeight: isHeading ? 600 : 400 }}>
                       {p.english}
                     </div>
-                    <div style={{ fontSize, lineHeight: 1.92, color: "var(--text)", fontWeight: isHeading ? 700 : 400 }}>
-                      {renderRichInline(p.thai || p.english, blockKey)}
+                    <div
+                      className={isHeading ? undefined : "td-bi-thai"}
+                      style={{
+                        fontSize: isHeading ? Math.max(17, fontSize - 2) : fontSize,
+                        fontFamily: isHeading ? HEADING_FONT : undefined,
+                        lineHeight: isHeading ? 1.5 : 1.72,
+                        color: "var(--text)",
+                        fontWeight: isHeading ? 700 : 400,
+                      }}
+                    >
+                      {renderRichInline(isHeading ? (p.thai || p.english) : formatThaiProseText(p.thai || p.english), blockKey)}
                     </div>
                   </div>
                   {renderInlinePopover(blockKey)}
@@ -646,9 +688,10 @@ export default function TranslationDetail({ item, go }) {
                 <li
                   key={fn.num}
                   id={`footnote-${fn.num}`}
+                  className="td-fn-item"
                   style={{
-                    fontSize: 13.5,
-                    lineHeight: 1.75,
+                    fontSize: Math.max(16, fontSize - 3),
+                    lineHeight: 1.65,
                     color: "var(--t2)",
                     paddingLeft: 30,
                     position: "relative",
