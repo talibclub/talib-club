@@ -511,7 +511,7 @@ export default function StaffTranslation({ authState, go }) {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return items.filter(i => {
+    const list = items.filter(i => {
       if (myTasksOnly && i.assignee !== myName) return false
       if (sourceFilter !== "all") {
         const sid = i.sourceId || detectSourceFromUrl(i.url).id
@@ -525,6 +525,16 @@ export default function StaffTranslation({ authState, go }) {
         (i.assignee || "").toLowerCase().includes(q) ||
         (i.source || "").toLowerCase().includes(q)
       )
+    })
+    // Surface translated / published articles first so staff can read & review immediately
+    return [...list].sort((a, b) => {
+      const aHas = (Array.isArray(a.paragraphs) && a.paragraphs.length > 0) ? 1 : 0
+      const bHas = (Array.isArray(b.paragraphs) && b.paragraphs.length > 0) ? 1 : 0
+      if (aHas !== bHas) return bHas - aHas
+      const aTime = a.updatedAt?.seconds || 0
+      const bTime = b.updatedAt?.seconds || 0
+      if (aTime !== bTime) return bTime - aTime
+      return String(a.title || "").localeCompare(String(b.title || ""))
     })
   }, [items, query, sourceFilter, statusFilter, myTasksOnly, myName])
 
@@ -832,20 +842,36 @@ export default function StaffTranslation({ authState, go }) {
       {!loading && (
         <>
           <div className="staff-stat-grid" style={{ marginBottom: "16px" }}>
-            <div className="card staff-stat">
+            <div
+              className="card staff-stat"
+              onClick={() => setStatusFilter("all")}
+              style={{ cursor: "pointer", outline: statusFilter === "all" ? "2px solid var(--teal)" : "none" }}
+            >
               <span>บทความทั้งหมด</span>
               <strong>{total}</strong>
             </div>
-            <div className="card staff-stat warn">
+            <div
+              className="card staff-stat warn"
+              onClick={() => setStatusFilter(STATUS.pending)}
+              style={{ cursor: "pointer", outline: statusFilter === STATUS.pending ? "2px solid #bd7a13" : "none" }}
+            >
               <span>ยังไม่แปล</span>
               <strong>{pending}</strong>
             </div>
-            <div className="card staff-stat info">
-              <span>กำลังแปล</span>
+            <div
+              className="card staff-stat info"
+              onClick={() => setStatusFilter(STATUS.progress)}
+              style={{ cursor: "pointer", outline: statusFilter === STATUS.progress ? "2px solid #3b73c4" : "none" }}
+            >
+              <span>แปลแล้ว / รอตรวจทาน</span>
               <strong>{inProgress}</strong>
             </div>
-            <div className="card staff-stat ok">
-              <span>แปลเสร็จแล้ว</span>
+            <div
+              className="card staff-stat ok"
+              onClick={() => setStatusFilter(STATUS.completed)}
+              style={{ cursor: "pointer", outline: statusFilter === STATUS.completed ? "2px solid var(--teal)" : "none" }}
+            >
+              <span>เสร็จสมบูรณ์</span>
               <strong>{completed}</strong>
             </div>
           </div>
@@ -974,6 +1000,11 @@ export default function StaffTranslation({ authState, go }) {
                     </span>
                   )
                 })()}
+                {Array.isArray(item.paragraphs) && item.paragraphs.length > 0 && (
+                  <span className="badge" style={{ fontSize: "10px", background: "rgba(59,115,196,0.1)", color: "#3b73c4", padding: "2px 8px", borderRadius: 99 }}>
+                    <i className="ti ti-file-text" style={{ fontSize: "10px", marginRight: 3 }} />แปลครบ {item.paragraphs.length} ย่อหน้า
+                  </span>
+                )}
                 {item.published && (
                   <span className="badge" style={{ fontSize: "10px", background: "rgba(15,110,86,0.12)", color: "var(--teal)", padding: "2px 8px", borderRadius: 99 }}>
                     <i className="ti ti-world" style={{ fontSize: "10px", marginRight: 3 }} />เผยแพร่แล้ว
@@ -1053,12 +1084,13 @@ export default function StaffTranslation({ authState, go }) {
                     <i className="ti ti-eye" /> ดู/แก้ไขคำแปล
                   </button>
                 ) : item.status === STATUS.progress ? (
-                  item.assignee === myName ? (
+                  (!item.assignee || item.assignee === myName) ? (
                     <button 
-                      className="btn translation-btn-progress" 
+                      className="btn btn-teal"
+                      style={{ padding: "5px 12px", fontSize: "12px", height: "30px", display: "inline-flex", alignItems: "center", gap: "4px" }}
                       onClick={() => openWorkspace(item)}
                     >
-                      <i className="ti ti-pencil" /> แปลต่อ/ตรวจทาน
+                      <i className="ti ti-eye" /> เปิดอ่าน / ตรวจทาน
                     </button>
                   ) : (
                     <button 
@@ -1078,7 +1110,7 @@ export default function StaffTranslation({ authState, go }) {
                       }}
                       title={`งานนี้กำลังแปลโดย ${item.assignee}`}
                     >
-                      <i className="ti ti-lock" /> อยู่ระหว่างแปล
+                      <i className="ti ti-lock" /> อยู่ระหว่างแปล ({item.assignee})
                     </button>
                   )
                 ) : (
