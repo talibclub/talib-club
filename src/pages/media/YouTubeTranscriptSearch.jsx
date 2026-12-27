@@ -1098,18 +1098,32 @@ export default function YouTubeTranscriptSearch({
 
   return (
     <div className={`yts-root ${isIdle ? "is-idle" : ""}`}>
-      {/* Compact Header: Title + Bookmarks on 1 clean row; subtitle shown only when idle */}
+      {/* Compact Header: Title + (Idle Channel Picker) + Bookmarks on 1 clean row */}
       <header className="yts-header">
         <div className="yts-header-row">
           <h1>ค้นคำพูดในคลิปบรรยาย</h1>
-          <button
-            type="button"
-            className={`yts-bookmark-link ${subView === "bookmarks" ? "active" : ""}`}
-            onClick={() => setSubView((v) => (v === "bookmarks" ? "search" : "bookmarks"))}
-          >
-            <i className={`ti ${subView === "bookmarks" ? "ti-bookmark-filled" : "ti-bookmark"}`} />
-            <span>บุ๊กมาร์ก{bookmarks.length > 0 ? ` (${bookmarks.length})` : ""}</span>
-          </button>
+          <div className="yts-header-actions">
+            {isIdle && channels.length > 1 && (
+              <YtsDropdown
+                value={selectedChannel}
+                options={compactChannelOptions}
+                placeholder="ทุกช่อง"
+                icon="ti-brand-youtube"
+                ariaLabel="เลือกช่อง YouTube"
+                active={selectedChannel !== "all"}
+                menuAlign="right"
+                onChange={handleSelectChannel}
+              />
+            )}
+            <button
+              type="button"
+              className={`yts-bookmark-link ${subView === "bookmarks" ? "active" : ""}`}
+              onClick={() => setSubView((v) => (v === "bookmarks" ? "search" : "bookmarks"))}
+            >
+              <i className={`ti ${subView === "bookmarks" ? "ti-bookmark-filled" : "ti-bookmark"}`} />
+              <span>บุ๊กมาร์ก{bookmarks.length > 0 ? ` (${bookmarks.length})` : ""}</span>
+            </button>
+          </div>
         </div>
 
         {isIdle && (
@@ -1540,24 +1554,10 @@ export default function YouTubeTranscriptSearch({
         </section>
       ) : (
         <>
-          {/* Clean Idle Discovery: 1 aligned header (เริ่มจากเรื่อง + channel picker) + balanced 3×2 starter grid */}
+          {/* Clean Idle Discovery: balanced 3×2 starter grid */}
           {isIdle && (
             <div className="yts-discovery">
-              <div className="yts-discovery-bar">
-                <span className="yts-starter-label">เริ่มจากเรื่อง</span>
-                {channels.length > 1 && (
-                  <YtsDropdown
-                    value={selectedChannel}
-                    options={channelDropdownOptions}
-                    placeholder="ทุกช่อง"
-                    icon="ti-brand-youtube"
-                    ariaLabel="เลือกช่อง YouTube"
-                    active={selectedChannel !== "all"}
-                    menuAlign="right"
-                    onChange={handleSelectChannel}
-                  />
-                )}
-              </div>
+              <span className="yts-starter-label">เริ่มจากเรื่อง</span>
 
               <div className="yts-starter-grid">
                 {BEGINNER_TOPICS.map((item) => (
