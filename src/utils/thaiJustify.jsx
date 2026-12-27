@@ -2,6 +2,11 @@ import { Fragment } from "react"
 
 const THAI_CHAR_RE = /[\u0E00-\u0E7F]/
 
+// Common Islamic/Arabic-Thai loanwords that ICU's built-in Thai dictionary often mis-segments
+// (e.g., splitting "จากอัลลอฮ์" into "จา | กอัลลอฮ์"). Pre-splitting keeps both adjacent Thai words and Islamic terms intact.
+const ISLAMIC_THAI_TERMS_RE =
+  /(อัลลอฮ์|อัลลอฮฺ|อัลกุรอาน|กุรอาน|เราะซูล|รอซูล|ซุนนะฮ์|ซุนนะฮฺ|หะดีษ|ฮะดีษ|อะกีดะฮ์|อะกีดะฮฺ|เตาฮีด|มันฮัจญ์|บิดอะฮ์|บิดอะฮฺ|ชิริก|กุฟรฺ|กุฟร์|นิฟาก|ตักฟีร|ตับดีอ์|ตัฎลีล|เศาะหาบะฮ์|เศาะฮาบะฮ์|ศอฮาบะฮ์|สะลัฟ|ซะลัฟ|ชัยค์|เชค|อิมาม|อิหม่าม|อุละมาอ์|อุลามาอ์|ชะรีอะฮ์|ชะรีอะฮฺ|ฟิกฮ์|ฟิกฮฺ|ดุอาอ์|ดุอาอฺ|ศอเฮียะฮ์|ศอฮีหฺ|อัชอะรี|อัชอารี|คอวาริจญ์|อิควานุลมุสลิมีน|อิควาน|กอดัร|ญิฮาด|อุมมะฮ์|ญะมาอะฮ์|มัซฮับ|ฟัตวา|กิยามะฮ์|อิสลาม|มุสลิมะฮ์|มุสลิม|มุอ์มิน|กาฟิร|มุนาฟิก|มุชริก|อิบาดะฮ์|อิบาดะฮฺ|ตักวา|อิคลาศ|เตาบัต|เราะห์มะฮ์|บะเราะกะฮ์|ฮิกมะฮ์|ฮุก่ม|หุก่ม|ฮะลาล|ฮะรอม|นะญิส|วะฮีย์|วะห์ยู|มลาอิกะฮ์|ชัยฏอน|อิบลีส|อาคิเราะฮ์|ดุนยา|ฮิจเราะฮ์|มักกะฮ์|มะดีนะฮ์|กิบละฮ์|มัสยิด|อาซาน|ซะกาต|ฮัจญ์|อุมเราะฮ์|เราะมะฎอน|ละหมาด|อิบนุ|อบู|อะบู)/g
+
 let cachedSegmenter = null
 function getThaiSegmenter() {
   if (cachedSegmenter !== null) return cachedSegmenter
@@ -20,9 +25,8 @@ function getThaiSegmenter() {
 
 /**
  * Splits a Thai text string into word segments using Intl.Segmenter('th')
- * and inserts invisible elastic word-boundary spaces (<span class="th-ws"> </span>)
- * between consecutive Thai words — replicating Microsoft Word's "Thai Distributed" (กระจายแบบไทย)
- * while keeping the trailing words glued together so no single word orphans on the last line.
+ * with pre-tokenization for Islamic-Thai loanwords so ICU never steals trailing consonants
+ * from preceding Thai words (e.g., "จากอัลลอฮ์" -> "จาก" + "อัลลอฮ์").
  */
 export function segmentThaiWords(text = "") {
   const s = String(text || "")
@@ -30,9 +34,19 @@ export function segmentThaiWords(text = "") {
   const seg = getThaiSegmenter()
   if (!seg) return [s]
 
+  const chunks = s.split(ISLAMIC_THAI_TERMS_RE)
   const parts = []
-  for (const item of seg.segment(s)) {
-    parts.push({ text: item.segment, isWord: Boolean(item.isWordLike) })
+  for (let i = 0; i < chunks.length; i++) {
+    const chunk = chunks[i]
+    if (!chunk) continue
+    // Odd indices are matched Islamic terms — keep intact as a single word token
+    if (i % 2 === 1) {
+      parts.push({ text: chunk, isWord: true })
+    } else {
+      for (const item of seg.segment(chunk)) {
+        parts.push({ text: item.segment, isWord: Boolean(item.isWordLike) })
+      }
+    }
   }
   return parts
 }

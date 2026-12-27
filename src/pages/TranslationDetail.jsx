@@ -331,7 +331,7 @@ export default function TranslationDetail({ item, go }) {
           text-align: justify;
           text-justify: inter-cluster;
           text-wrap: pretty;
-          word-break: normal;
+          word-break: keep-all;
           overflow-wrap: break-word;
           line-break: strict;
           hyphens: none;
