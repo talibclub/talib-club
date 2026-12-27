@@ -28,9 +28,8 @@ export default function Articles({ go, authState, ctx }) {
   }, [ctx?.search])
 
   const isLoggedIn = !!authState?.user;
-  const isStaff = ["staff", "admin", "owner"].includes(authState?.profile?.role);
   const isLocalhost = typeof window !== "undefined" && (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
-  const showTranslationsPreview = isLocalhost || isStaff;
+  const showTranslationsPreview = isLocalhost;
 
   const types = [{ id: "all", label: "ทั้งหมด" }, ...(taxonomy.articleTypes || [])]
   const categories = [{ id: "all", label: "ทั้งหมด" }, ...(taxonomy.articleCategories || [])]
