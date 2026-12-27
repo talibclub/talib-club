@@ -502,6 +502,8 @@ export default function YouTubeTranscriptSearch({
           signal: controller.signal,
         })
 
+        if (searchAbortRef.current !== controller) return
+
         const incoming = Array.isArray(data?.results) ? data.results : []
         if (append) {
           setResults((prev) => {
@@ -526,7 +528,7 @@ export default function YouTubeTranscriptSearch({
         setPage(Number(data?.page ?? nextPage))
         setHasMore(Boolean(data?.has_more))
       } catch (err) {
-        if (err?.name === "AbortError") return
+        if (err?.name === "AbortError" || searchAbortRef.current !== controller) return
         if (err?.code === "not_configured") {
           setApiConfigured(false)
         }
@@ -537,8 +539,10 @@ export default function YouTubeTranscriptSearch({
           setHasMore(false)
         }
       } finally {
-        setLoading(false)
-        setLoadingMore(false)
+        if (searchAbortRef.current === controller) {
+          setLoading(false)
+          setLoadingMore(false)
+        }
       }
     },
     [query, mode, selectedChannel, selectedVideoIds, selectedPlaylist, pushHistory, onSyncUrl]
