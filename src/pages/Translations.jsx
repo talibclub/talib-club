@@ -8,14 +8,6 @@ import { clampPage } from "../utils/pagination.js"
 
 const ITEMS_PER_PAGE = 12
 
-const TOPIC_TABS = [
-  { id: "all", label: "ทั้งหมด" },
-  { id: "aqeedah", label: "อะกีดะฮ์ & เตาฮีด" },
-  { id: "manhaj", label: "มันฮัจญ์ & คำชี้แจง" },
-  { id: "hadith", label: "หะดีษ & อัลอัลบานี" },
-  { id: "fiqh", label: "ฟิกฮ์ & ชะรีอะฮ์" },
-]
-
 const CATEGORY_LABELS = {
   aqeedah: "อะกีดะฮ์",
   manhaj: "มันฮัจญ์",
@@ -38,9 +30,11 @@ export default function Translations({ go, ctx }) {
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [showFilters, setShowFilters] = useState(false)
 
   const sourceFilter = ctx?.source || "all"
   const catFilter = ctx?.cat || "all"
+  const sortOrder = ctx?.sort || "newest"
   const requestedPage = parseInt(ctx?.page, 10) || 1
   const [search, setSearch] = useState(() => ctx?.search || "")
 
@@ -77,11 +71,12 @@ export default function Translations({ go, ctx }) {
     const next = {
       source: sourceFilter,
       cat: catFilter,
+      sort: sortOrder,
       search: patch.search !== undefined ? patch.search : search,
       page: requestedPage,
       ...patch,
     }
-    if (patch.source !== undefined || patch.cat !== undefined || patch.search !== undefined) {
+    if (patch.source !== undefined || patch.cat !== undefined || patch.sort !== undefined || patch.search !== undefined) {
       next.page = 1
     }
     go("translations", next, { replace: true, noScroll: true })
@@ -96,9 +91,14 @@ export default function Translations({ go, ctx }) {
     return map
   }, [items])
 
+  const availableCategories = useMemo(() => {
+    const set = new Set(items.map((i) => String(i.category || "").toLowerCase()).filter(Boolean))
+    return Array.from(set).sort()
+  }, [items])
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
-    return items.filter((item) => {
+    const list = items.filter((item) => {
       const sid = item.sourceId || detectSourceFromUrl(item.sourceUrl).id
       if (sourceFilter !== "all" && sid !== sourceFilter) return false
       if (catFilter !== "all" && String(item.category || "").toLowerCase() !== catFilter) return false
@@ -110,201 +110,153 @@ export default function Translations({ go, ctx }) {
         String(item.sourceDomain || "").toLowerCase().includes(q)
       )
     })
-  }, [items, sourceFilter, catFilter, search])
+    if (sortOrder === "title") {
+      return [...list].sort((a, b) => String(a.thaiTitle || a.englishTitle || "").localeCompare(String(b.thaiTitle || b.englishTitle || ""), "th"))
+    }
+    return list
+  }, [items, sourceFilter, catFilter, search, sortOrder])
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE))
   const currentPage = clampPage(requestedPage, totalPages)
   const pageItems = filtered.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE)
-
-  const featuredSources = useMemo(() => {
-    const withItems = TRANSLATION_SOURCES.filter((s) => sourceCounts[s.id] > 0)
-    const defaults = TRANSLATION_SOURCES.filter((s) =>
-      ["abuiyaad", "abukhadeejah", "spubs", "aqidah", "manhaj", "thealbaani", "madeenah"].includes(s.id)
-    )
-    const merged = [...withItems]
-    for (const d of defaults) {
-      if (!merged.some((x) => x.id === d.id)) merged.push(d)
-    }
-    return merged
-  }, [sourceCounts])
+  const activeFilterCount = (sourceFilter !== "all" ? 1 : 0) + (catFilter !== "all" ? 1 : 0) + (sortOrder !== "newest" ? 1 : 0)
 
   return (
-    <div style={{ maxWidth: 1040, margin: "0 auto", paddingBottom: 90 }}>
+    <div style={{ marginBottom: 40 }}>
       <SEOHead
-        title="คลังบทความแปลสะลัฟ | Talib Club"
-        description="คลังบทความวิชาการอิสลามแปลภาษาไทยแยกตามหมวดหมู่และแหล่งอ้างอิงสะลัฟ (Abu Iyaad, Abu Khadeejah, SPUBS และเครือข่าย)"
+        title="คลังบทความแปล | Talib Club"
+        description="รวมบทความวิชาการอิสลามแปลภาษาไทยจากแหล่งอ้างอิงสะลัฟ"
         canonical={`${BASE_URL}/translations`}
       />
 
-      {/* Editorial Hero Banner */}
-      <header
-        style={{
-          padding: "clamp(20px, 4vw, 28px)",
-          borderRadius: 16,
-          marginBottom: 22,
-          background: "linear-gradient(135deg, var(--teal-bg) 0%, var(--card) 70%)",
-          border: "1px solid var(--br)",
-          borderTop: "4px solid var(--teal)",
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 10 }}>
+      {/* Native Talib Club Page Header (exact match with Articles.jsx & Library.jsx) */}
+      <div style={{ marginBottom: 24 }}>
+        <div style={{ marginBottom: 10 }}>
           <button
             type="button"
+            className="btn btn-outline"
             onClick={() => go("articles")}
-            style={{ background: "none", border: "none", padding: 0, color: "var(--t2)", fontSize: 13, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 5 }}
+            style={{ padding: "5px 12px", fontSize: 12 }}
           >
-            <i className="ti ti-arrow-left" /> บทความ Talib Club
+            <i className="ti ti-arrow-left" style={{ marginRight: 4 }} /> บทความ Talib Club
           </button>
-          <span style={{ fontSize: 12, fontWeight: 600, color: "var(--teal)" }}>
-            {items.length.toLocaleString()} บทความในคลัง
-          </span>
         </div>
-
-        <h1 style={{ fontSize: "clamp(22px, 4vw, 28px)", fontWeight: 700, margin: "0 0 6px 0", color: "var(--text)" }}>
-          คลังบทความแปลสะลัฟ
-        </h1>
-        <p style={{ fontSize: 14, lineHeight: 1.65, color: "var(--t2)", margin: 0, maxWidth: 680 }}>
-          จัดหมวดหมู่ตามหัวข้อวิชาการและแหล่งที่มา — รองรับการอ่านภาษาไทยล้วน เทียบ 2 ภาษา พร้อมเชิงอรรถและเอกสาร PDF อ้างอิง
-        </p>
-      </header>
-
-      {/* Topic Category Tabs */}
-      <div style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 6, marginBottom: 16 }}>
-        {TOPIC_TABS.map((t) => {
-          const active = catFilter === t.id
-          return (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => updateFilters({ cat: t.id })}
-              style={{
-                whiteSpace: "nowrap",
-                border: active ? "1.5px solid var(--teal)" : "1px solid var(--br)",
-                background: active ? "var(--teal)" : "var(--card)",
-                color: active ? "#fff" : "var(--t2)",
-                borderRadius: 99,
-                padding: "7px 16px",
-                fontSize: 13,
-                fontWeight: active ? 600 : 500,
-                cursor: "pointer",
-              }}
-            >
-              {t.label}
-            </button>
-          )
-        })}
+        <h1 style={{ marginBottom: 8 }}>คลังบทความแปล</h1>
+        <p style={{ margin: 0 }}>บทความวิชาการอิสลามแปลภาษาไทยจากเครือข่าย Abu Iyaad, Abu Khadeejah และ SPUBS</p>
       </div>
 
-      {/* Source Directory Shelf (Horizontal scroll on mobile, clean grid on desktop) */}
-      <div style={{ marginBottom: 20 }}>
-        <div style={{ fontSize: 12, fontWeight: 600, color: "var(--t3)", marginBottom: 8 }}>
-          เลือกตามเว็บไซต์ต้นฉบับ
-        </div>
-        <div style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 4 }}>
-          <button
-            type="button"
-            onClick={() => updateFilters({ source: "all" })}
-            style={{
-              whiteSpace: "nowrap",
-              padding: "8px 14px",
-              borderRadius: 10,
-              border: sourceFilter === "all" ? "1.5px solid var(--teal)" : "1px solid var(--br)",
-              background: sourceFilter === "all" ? "var(--teal-bg)" : "var(--card)",
-              color: sourceFilter === "all" ? "var(--teal)" : "var(--t2)",
-              fontSize: 12.5,
-              fontWeight: 600,
-              cursor: "pointer",
+      {/* Native Talib Club Search + Filter Toggle Bar (exact match with Library.jsx) */}
+      <div style={{ display: "flex", gap: 8, marginBottom: showFilters ? 12 : 24 }}>
+        <div style={{ flex: 1, position: "relative" }}>
+          <i className="ti ti-search" style={{ position: "absolute", left: 16, top: "50%", transform: "translateY(-50%)", color: "var(--t3)", fontSize: 16 }} />
+          <input
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value)
+              updateFilters({ search: e.target.value })
             }}
-          >
-            ทุกแหล่ง ({items.length})
-          </button>
-          {featuredSources.map((s) => {
-            const active = sourceFilter === s.id
-            const cnt = sourceCounts[s.id] || 0
-            return (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => updateFilters({ source: s.id })}
-                style={{
-                  whiteSpace: "nowrap",
-                  padding: "8px 14px",
-                  borderRadius: 10,
-                  border: active ? `1.5px solid ${s.accent}` : "1px solid var(--br)",
-                  borderTop: `3px solid ${s.accent}`,
-                  background: active ? "var(--bg2)" : "var(--card)",
-                  color: "var(--text)",
-                  fontSize: 12.5,
-                  fontWeight: active ? 700 : 500,
-                  cursor: "pointer",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 6,
-                  opacity: cnt > 0 || active ? 1 : 0.65,
-                }}
-              >
-                <span>{s.shortLabel}</span>
-                <span style={{ fontSize: 11, color: "var(--t3)" }}>({cnt})</span>
-              </button>
-            )
-          })}
+            placeholder="ค้นหาชื่อบทความภาษาไทย, ภาษาอังกฤษ, หรือแหล่งที่มา..."
+            style={{ width: "100%", borderRadius: 24, padding: "12px 38px 12px 42px", background: "var(--bg2)", border: "1px solid transparent", fontSize: 14, outline: "none" }}
+          />
+          {search && (
+            <button
+              type="button"
+              aria-label="ล้างคำค้นหา"
+              onClick={() => { setSearch(""); updateFilters({ search: "" }) }}
+              style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", background: "var(--bg3)", border: "none", borderRadius: "50%", width: 22, height: 22, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "var(--t2)" }}
+            >
+              <i className="ti ti-x" style={{ fontSize: 13 }} />
+            </button>
+          )}
         </div>
-      </div>
-
-      {/* Search Bar */}
-      <div style={{ position: "relative", marginBottom: 22 }}>
-        <i className="ti ti-search" style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "var(--t3)", fontSize: 16 }} />
-        <input
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value)
-            updateFilters({ search: e.target.value })
-          }}
-          placeholder="ค้นหาชื่อเรื่องไทย, ชื่อภาษาอังกฤษ, หรือหัวข้อที่สนใจ..."
+        <button
+          type="button"
+          onClick={() => setShowFilters((v) => !v)}
           style={{
-            width: "100%",
-            padding: "11px 36px 11px 40px",
-            borderRadius: 12,
-            border: "1px solid var(--br)",
-            background: "var(--card)",
-            color: "var(--text)",
-            fontSize: 14,
-            outline: "none",
+            padding: "0 18px",
+            borderRadius: 24,
+            background: showFilters || activeFilterCount > 0 ? "var(--teal)" : "var(--bg2)",
+            color: showFilters || activeFilterCount > 0 ? "#fff" : "var(--text)",
+            border: "none",
+            cursor: "pointer",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 6,
           }}
-        />
-        {search && (
-          <button
-            type="button"
-            aria-label="ล้างคำค้นหา"
-            onClick={() => { setSearch(""); updateFilters({ search: "" }) }}
-            style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", background: "none", border: "none", cursor: "pointer", color: "var(--t3)", fontSize: 14 }}
-          >
-            ✕
-          </button>
-        )}
+          title="ตัวกรองเพิ่มเติม"
+        >
+          <i className="ti ti-filter" style={{ fontSize: 18 }} />
+          {activeFilterCount > 0 && <span style={{ fontSize: 11, fontWeight: 700 }}>{activeFilterCount}</span>}
+        </button>
       </div>
 
-      {/* 2-Column Responsive Magazine Grid */}
+      {/* Expandable Filter Panel (exact match with Library.jsx — zero horizontal scrollbars!) */}
+      {showFilters && (
+        <div style={{ background: "var(--bg2)", padding: 16, borderRadius: 16, marginBottom: 24, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 12, alignItems: "end" }}>
+          <label style={{ display: "grid", gap: 6 }}>
+            <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>แหล่งที่มา</span>
+            <select value={sourceFilter} onChange={(e) => updateFilters({ source: e.target.value })} style={{ background: "var(--card)", border: "1px solid var(--br)", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
+              <option value="all">-- ทุกเว็บไซต์ ({items.length}) --</option>
+              {TRANSLATION_SOURCES.filter((s) => sourceCounts[s.id] > 0).map((s) => (
+                <option key={s.id} value={s.id}>{s.label} ({sourceCounts[s.id]})</option>
+              ))}
+            </select>
+          </label>
+
+          <label style={{ display: "grid", gap: 6 }}>
+            <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>หมวดหมู่</span>
+            <select value={catFilter} onChange={(e) => updateFilters({ cat: e.target.value })} style={{ background: "var(--card)", border: "1px solid var(--br)", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
+              <option value="all">-- ทุกหมวดหมู่ --</option>
+              {availableCategories.map((c) => (
+                <option key={c} value={c}>{CATEGORY_LABELS[c] || c}</option>
+              ))}
+            </select>
+          </label>
+
+          <label style={{ display: "grid", gap: 6 }}>
+            <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>เรียงลำดับ</span>
+            <select value={sortOrder} onChange={(e) => updateFilters({ sort: e.target.value })} style={{ background: "var(--card)", border: "1px solid var(--br)", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
+              <option value="newest">เผยแพร่ล่าสุด</option>
+              <option value="title">เรียงตามตัวอักษร ก–ฮ</option>
+            </select>
+          </label>
+
+          {activeFilterCount > 0 && (
+            <button
+              type="button"
+              className="btn btn-outline"
+              onClick={() => updateFilters({ source: "all", cat: "all", sort: "newest" })}
+              style={{ padding: "8px 14px", fontSize: 12, borderRadius: 8 }}
+            >
+              <i className="ti ti-refresh" style={{ fontSize: 14 }} /> ล้างตัวกรอง
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Articles Grid — Native Talib Club Bookplate Cards (exact match with Library.jsx!) */}
       {loading ? (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 16 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: 16 }}>
           {[1, 2, 3, 4].map((n) => (
-            <div key={n} className="card" style={{ padding: 20, display: "grid", gap: 10 }}>
-              <div className="skeleton-shimmer" style={{ height: 12, width: "35%", borderRadius: 4 }} />
-              <div className="skeleton-shimmer" style={{ height: 20, width: "90%", borderRadius: 4 }} />
-              <div className="skeleton-shimmer" style={{ height: 34, width: "100%", borderRadius: 4 }} />
+            <div key={n} className="card" style={{ padding: 16, display: "flex", gap: 14 }}>
+              <div className="skeleton-shimmer" style={{ width: 72, height: 96, borderRadius: 8, flexShrink: 0 }} />
+              <div style={{ flex: 1, display: "grid", gap: 8 }}>
+                <div className="skeleton-shimmer" style={{ height: 12, width: "35%", borderRadius: 4 }} />
+                <div className="skeleton-shimmer" style={{ height: 16, width: "92%", borderRadius: 4 }} />
+                <div className="skeleton-shimmer" style={{ height: 12, width: "70%", borderRadius: 4 }} />
+              </div>
             </div>
           ))}
         </div>
       ) : error ? (
-        <div className="empty" style={{ padding: 40 }}>{error}</div>
+        <div className="empty">{error}</div>
       ) : filtered.length === 0 ? (
-        <div className="card" style={{ padding: "48px 20px", textAlign: "center", color: "var(--t3)", fontSize: 14 }}>
-          {items.length === 0
-            ? "ยังไม่มีบทความที่เผยแพร่ในคลังนี้"
-            : "ไม่พบบทความในหมวดหมู่หรือแหล่งที่มาที่เลือก"}
+        <div className="empty">
+          {items.length === 0 ? "ยังไม่มีบทความที่เผยแพร่ในคลังนี้" : "ไม่พบบทความที่ตรงกับเงื่อนไขที่เลือก"}
         </div>
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 16 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: 16 }}>
           {pageItems.map((item) => {
             const src = TRANSLATION_SOURCE_MAP[item.sourceId] || detectSourceFromUrl(item.sourceUrl)
             const catLabel = CATEGORY_LABELS[String(item.category || "").toLowerCase()] || item.category || "วิชาการ"
@@ -313,60 +265,77 @@ export default function Translations({ go, ctx }) {
             const hasAudio = Array.isArray(item.audioUrls) && item.audioUrls.length > 0
 
             return (
-              <article
+              <div
                 key={item.id}
                 className="card"
                 onClick={() => go("translation", { ...item })}
                 style={{
-                  cursor: "pointer",
-                  padding: "18px 20px",
-                  borderTop: `3px solid ${src.accent}`,
+                  padding: 16,
                   display: "flex",
-                  flexDirection: "column",
-                  justifyContent: "space-between",
-                  gap: 10,
+                  gap: 14,
+                  cursor: "pointer",
+                  alignItems: "stretch",
                 }}
               >
-                <div>
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, marginBottom: 8, fontSize: 11.5 }}>
-                    <span style={{ color: "var(--teal)", fontWeight: 600 }}>{src.domain}</span>
-                    <span style={{ color: "var(--acc)", fontWeight: 500 }}>{catLabel}</span>
+                {/* Clean Editorial Bookplate Monogram (replaces cover image tastefully) */}
+                <div
+                  style={{
+                    width: 68,
+                    minHeight: 92,
+                    borderRadius: 8,
+                    background: "var(--teal-bg)",
+                    border: ".5px solid var(--br2)",
+                    flexShrink: 0,
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    padding: 6,
+                    textAlign: "center",
+                  }}
+                >
+                  <i className="ti ti-book-2" style={{ fontSize: 22, color: "var(--teal)", marginBottom: 4 }} />
+                  <span style={{ fontSize: 9.5, fontWeight: 600, color: "var(--teal)", lineHeight: 1.2, wordBreak: "break-word" }}>
+                    {src.shortLabel}
+                  </span>
+                </div>
+
+                {/* Content */}
+                <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+                  <div style={{ display: "flex", gap: 5, flexWrap: "wrap", marginBottom: 6 }}>
+                    <span className="tag tag-teal" style={{ fontSize: 10 }}>{catLabel}</span>
+                    <span className="tag" style={{ fontSize: 10, background: "var(--bg2)", color: "var(--t2)" }}>{src.domain}</span>
+                    {hasPdf && <span className="tag tag-acc" style={{ fontSize: 10 }}>PDF</span>}
+                    {hasAudio && <span className="tag tag-acc" style={{ fontSize: 10 }}>เสียง</span>}
                   </div>
 
-                  <h2 style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.45, color: "var(--text)", margin: "0 0 6px 0", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+                  <div style={{ fontSize: 14.5, fontWeight: 600, color: "var(--text)", lineHeight: 1.42, marginBottom: 4, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
                     {item.thaiTitle || item.englishTitle}
-                  </h2>
+                  </div>
 
                   {item.englishTitle && item.thaiTitle && (
-                    <div style={{ fontSize: 12.5, color: "var(--t3)", lineHeight: 1.45, marginBottom: 8, fontStyle: "italic", display: "-webkit-box", WebkitLineClamp: 1, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+                    <div style={{ fontSize: 11.5, color: "var(--t3)", marginBottom: 6, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                       {item.englishTitle}
                     </div>
                   )}
 
                   {item.excerpt && (
-                    <p style={{ fontSize: 13.5, lineHeight: 1.7, color: "var(--t2)", margin: 0, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+                    <p style={{ fontSize: 12, lineHeight: 1.6, color: "var(--t2)", margin: "0 0 8px 0", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
                       {item.excerpt}
                     </p>
                   )}
-                </div>
 
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", paddingTop: 10, borderTop: "1px solid var(--br2)", fontSize: 11.5, color: "var(--t3)" }}>
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                    <span>{dateStr || src.shortLabel}</span>
-                    {hasPdf && <span style={{ color: "#dc2626", fontWeight: 600 }}>PDF</span>}
-                    {hasAudio && <span style={{ color: "var(--acc)", fontWeight: 600 }}>เสียง</span>}
-                  </span>
-                  <span style={{ color: "var(--teal)", fontWeight: 600 }}>อ่านต่อ →</span>
+                  <div style={{ marginTop: "auto", fontSize: 11, color: "var(--t3)" }}>
+                    {src.author}{dateStr ? ` · ${dateStr}` : ""}
+                  </div>
                 </div>
-              </article>
+              </div>
             )
           })}
         </div>
       )}
 
-      <div style={{ marginTop: 28 }}>
-        <PaginationBar currentPage={currentPage} totalPages={totalPages} onPageChange={(p) => updateFilters({ page: p })} />
-      </div>
+      <PaginationBar currentPage={currentPage} totalPages={totalPages} onPageChange={(p) => updateFilters({ page: p })} />
     </div>
   )
 }
