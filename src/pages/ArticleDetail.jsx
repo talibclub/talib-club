@@ -867,47 +867,29 @@ export default function ArticleDetail({ item, go, authState }) {
       {/* Floating Action Buttons */}
       {(showBackToTop || toc.length > 0) && createPortal(
         <div className="article-fab-stack">
-          {fabExpanded && (
-            <>
-              {showBackToTop && (
-                <button 
-                  className="btn btn-teal animate-fade-in-up"
-                  onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-                  title="กลับขึ้นบนสุด"
-                  aria-label="กลับขึ้นบนสุด"
-                  style={{ width: 46, height: 46, borderRadius: "50%", padding: 0, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "var(--shadow)" }}
-                >
-                  <i className="ti ti-arrow-up" style={{ fontSize: 22 }}></i>
-                </button>
-              )}
-
-              {toc.length > 0 && (
-                <button 
-                  className="btn btn-acc animate-fade-in-up"
-                  onClick={() => setShowFloatingTOC(true)}
-                  title="สารบัญเนื้อหา"
-                  aria-label="เปิดสารบัญเนื้อหา"
-                  style={{ width: 46, height: 46, borderRadius: "50%", padding: 0, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "var(--shadow)" }}
-                >
-                  <i className="ti ti-list" style={{ fontSize: 22 }}></i>
-                </button>
-              )}
-            </>
+          {showBackToTop && (
+            <button 
+              className="btn btn-teal animate-fade-in-up"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              title="กลับขึ้นบนสุด"
+              aria-label="กลับขึ้นบนสุด"
+              style={{ width: 46, height: 46, borderRadius: "50%", padding: 0, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "var(--shadow)" }}
+            >
+              <i className="ti ti-arrow-up" style={{ fontSize: 22 }}></i>
+            </button>
           )}
 
-          <button 
-            className="btn btn-outline hover-opacity"
-            onClick={() => {
-              if (fabExpanded) {
-                setShowFloatingTOC(false);
-              }
-              setFabExpanded(!fabExpanded);
-            }}
-            title={fabExpanded ? "ซ่อนเมนู" : "แสดงเมนู"}
-            style={{ width: 40, height: 40, borderRadius: "50%", padding: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "var(--bg)", border: "1px solid var(--br)", color: "var(--t3)", boxShadow: "0 4px 12px rgba(0,0,0,0.1)", marginTop: fabExpanded ? 4 : 0 }}
-          >
-            <i className={`ti ti-chevron-${fabExpanded ? "down" : "up"}`} style={{ fontSize: 18 }}></i>
-          </button>
+          {toc.length > 0 && (
+            <button 
+              className="btn btn-acc animate-fade-in-up"
+              onClick={() => setShowFloatingTOC(true)}
+              title="สารบัญเนื้อหา"
+              aria-label="เปิดสารบัญเนื้อหา"
+              style={{ width: 46, height: 46, borderRadius: "50%", padding: 0, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "var(--shadow)" }}
+            >
+              <i className="ti ti-list" style={{ fontSize: 22 }}></i>
+            </button>
+          )}
         </div>,
         document.body
       )}
