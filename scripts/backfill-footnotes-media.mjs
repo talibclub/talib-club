@@ -47,27 +47,46 @@ async function worker() {
     const item = targets[cursor++]
     try {
       const ext = await fetchArticleBlocks(item.url)
-      const fnBlocks = (ext.elements || []).filter((e) => e.tag === "footnote")
+      const extEls = ext.elements || []
+      const fnBlocks = extEls.filter((e) => e.tag === "footnote")
+      const imgEntries = extEls
+        .map((e, idx) => (e.tag === "img" ? { idx, el: e, prevEn: extEls[idx - 1]?.english || "" } : null))
+        .filter(Boolean)
       const pdfLinks = ext.pdfLinks || []
       const audioUrls = ext.audioUrls || []
 
-      if (fnBlocks.length === 0 && pdfLinks.length === 0 && audioUrls.length === 0) continue
+      if (fnBlocks.length === 0 && imgEntries.length === 0 && pdfLinks.length === 0 && audioUrls.length === 0) continue
 
       const existingParagraphs = (item.paragraphs || []).filter(
         (p) => !String(p.english || "").includes("Your browser does not support the audio")
       )
       const alreadyHasFn = existingParagraphs.some((p) => p.tag === "footnote")
-      let nextParagraphs = existingParagraphs
+      const alreadyHasImg = existingParagraphs.some((p) => p.tag === "img")
+      let nextParagraphs = [...existingParagraphs]
+
+      // Insert inline images right after their matching paragraph!
+      if (!alreadyHasImg && imgEntries.length > 0) {
+        let maxId = nextParagraphs.reduce((m, p) => Math.max(m, Number(p.id || 0)), 0)
+        for (const img of imgEntries) {
+          const needle = img.prevEn.slice(0, 45).trim()
+          const matchIdx = needle
+            ? nextParagraphs.findIndex((p) => String(p.english || "").includes(needle))
+            : -1
+          const imgBlock = { id: ++maxId, tag: "img", src: img.el.src, alt: img.el.alt || "", english: "", thai: "" }
+          if (matchIdx >= 0) nextParagraphs.splice(matchIdx + 1, 0, imgBlock)
+          else nextParagraphs.splice(Math.min(1, nextParagraphs.length), 0, imgBlock)
+        }
+      }
 
       if (!alreadyHasFn && fnBlocks.length > 0) {
-        let maxId = existingParagraphs.reduce((m, p) => Math.max(m, Number(p.id || 0)), 0)
+        let maxId = nextParagraphs.reduce((m, p) => Math.max(m, Number(p.id || 0)), 0)
         const appended = fnBlocks.map((f) => ({
           id: ++maxId,
           tag: "footnote",
           english: f.english,
           thai: f.english,
         }))
-        nextParagraphs = [...existingParagraphs, ...appended]
+        nextParagraphs = [...nextParagraphs, ...appended]
         withFn++
       }
 

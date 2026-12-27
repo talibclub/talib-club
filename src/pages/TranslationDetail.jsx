@@ -430,6 +430,28 @@ export default function TranslationDetail({ item, go }) {
               const prevText = idx > 0 ? String(body[idx - 1]?.thai || "") : ""
               const isInferredQuote = tag === "blockquote" || (tag === "p" && isQuoteIntro(prevText))
 
+              if (tag === "img" && p.src) {
+                return (
+                  <figure key={blockKey} style={{ margin: "10px 0", textAlign: "center" }}>
+                    <a href={p.src} target="_blank" rel="noopener noreferrer" title="คลิกเพื่อดูภาพขนาดเต็ม">
+                      <img
+                        src={p.src}
+                        alt={p.alt || data.thaiTitle || ""}
+                        loading="lazy"
+                        style={{
+                          maxWidth: "100%",
+                          maxHeight: 520,
+                          borderRadius: 10,
+                          border: "1px solid var(--br)",
+                          objectFit: "contain",
+                          background: "var(--card)",
+                        }}
+                      />
+                    </a>
+                    {p.alt && <figcaption style={{ fontSize: 12.5, color: "var(--t3)", marginTop: 6 }}>{p.alt}</figcaption>}
+                  </figure>
+                )
+              }
               if (tag === "h1" || tag === "h2") {
                 return (
                   <div key={blockKey} style={{ marginTop: 18 }}>
@@ -537,7 +559,15 @@ export default function TranslationDetail({ item, go }) {
           <div style={{ display: "grid", gap: 20 }}>
             {body.map((p, idx) => {
               const blockKey = `bi-${p.id ?? idx}`
-              const isHeading = String(p.tag || "").toLowerCase().startsWith("h")
+              const tag = String(p.tag || "p").toLowerCase()
+              if (tag === "img" && p.src) {
+                return (
+                  <figure key={blockKey} style={{ margin: "8px 0", textAlign: "center", paddingBottom: 16, borderBottom: "1px solid var(--br2)" }}>
+                    <img src={p.src} alt={p.alt || ""} loading="lazy" style={{ maxWidth: "100%", maxHeight: 420, borderRadius: 10, border: "1px solid var(--br)" }} />
+                  </figure>
+                )
+              }
+              const isHeading = tag.startsWith("h")
               return (
                 <div key={blockKey} style={{ paddingBottom: 18, borderBottom: "1px solid var(--br2)" }}>
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 22 }}>

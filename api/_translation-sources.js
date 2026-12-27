@@ -534,7 +534,11 @@ function extractPdfLinks(rawHtml, baseUrl) {
   return [...map.entries()].map(([url, title]) => ({ url, title }))
 }
 
-function extractElementsFromHtml(rawHtml) {
+function isDecorativeImgUrl(url = "") {
+  return /(divider|spacer|pixel|gravatar|avatar|pdf-?icon|print-?icon|icon-|button-|facebook|twitter|whatsapp|telegram|share|emoji|smilies)/i.test(url)
+}
+
+function extractElementsFromHtml(rawHtml, baseUrl = "") {
   const sanitized = rawHtml
     .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
     .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "")
@@ -544,6 +548,22 @@ function extractElementsFromHtml(rawHtml) {
     .replace(/<video\b[^>]*>[\s\S]*?<\/video>/gi, "")
     // Strip bloated Bootstrap popover attributes on footnote links while keeping "[1]"
     .replace(/<a\b[^>]*class=["'][^"']*\bref\b[^"']*["'][^>]*>([\s\S]*?)<\/a>/gi, "$1")
+    // Convert content <img> tags (quoted or unquoted src) into semantic <imgblock> tags in exact position
+    .replace(/<img\b([^>]*)>/gi, (_, attrs) => {
+      const srcMatch = attrs.match(/\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/i)
+      const rawSrc = srcMatch ? decodeEntities(srcMatch[1] || srcMatch[2] || srcMatch[3] || "").trim() : ""
+      if (!rawSrc || rawSrc.startsWith("data:") || isDecorativeImgUrl(rawSrc)) return ""
+      let absSrc = rawSrc
+      try {
+        absSrc = baseUrl ? new URL(rawSrc, baseUrl).href : (rawSrc.startsWith("//") ? "https:" + rawSrc : rawSrc)
+      } catch {
+        return ""
+      }
+      if (!/^https?:\/\//i.test(absSrc)) return ""
+      const altMatch = attrs.match(/\balt\s*=\s*(?:"([^"]*)"|'([^']*)')/i)
+      const alt = altMatch ? cleanText(altMatch[1] || altMatch[2] || "") : ""
+      return `\n<imgblock>${absSrc}|||${alt}</imgblock>\n`
+    })
     // Convert footnote spans (<span class="refitem">) into semantic <footnote> blocks
     .replace(/<span\b[^>]*class=["'][^"']*\brefitem\b[^"']*["'][^>]*>([\s\S]*?)<\/span>/gi, "<footnote>$1</footnote>")
     // Preserve Abu Iyaad quote boxes (<div class="quote">...</div>) as semantic <blockquote> blocks
@@ -559,11 +579,18 @@ function extractElementsFromHtml(rawHtml) {
 
   const repaired = repairParagraphs(sanitized)
   const elements = []
-  const regex = /<(p|h1|h2|h3|h4|h5|li|blockquote|footnote)\b[^>]*>([\s\S]*?)<\/\1>/gi
+  const regex = /<(p|h1|h2|h3|h4|h5|li|blockquote|footnote|imgblock)\b[^>]*>([\s\S]*?)<\/\1>/gi
   let match
   let index = 0
   while ((match = regex.exec(repaired))) {
     const tag = match[1].toLowerCase()
+    if (tag === "imgblock") {
+      const [src, alt = ""] = String(match[2] || "").split("|||")
+      if (src && /^https?:\/\//i.test(src.trim())) {
+        elements.push({ id: index++, tag: "img", src: src.trim(), alt: alt.trim(), english: "", thai: "" })
+      }
+      continue
+    }
     const text = cleanText(match[2])
     if (!text || text.length < 4) continue
     if (
@@ -625,7 +652,7 @@ export async function fetchArticleBlocks(url) {
           const arr = await wpRes.json()
           if (Array.isArray(arr) && arr[0]?.content?.rendered) {
             const rawWpHtml = arr[0].content.rendered
-            const elements = extractElementsFromHtml(rawWpHtml)
+            const elements = extractElementsFromHtml(rawWpHtml, url)
             const audioUrls = extractAudioUrls(rawWpHtml, url)
             const pdfLinks = extractPdfLinks(rawWpHtml, url)
             if (elements.length > 0) {
@@ -687,7 +714,7 @@ export async function fetchArticleBlocks(url) {
     throw new Error("Could not locate main article content on page")
   }
 
-  const elements = extractElementsFromHtml(contentHtml)
+  const elements = extractElementsFromHtml(contentHtml, url)
   const audioUrls = extractAudioUrls(contentHtml, url)
   const pdfLinks = extractPdfLinks(contentHtml, url)
   if (elements.length === 0) {
