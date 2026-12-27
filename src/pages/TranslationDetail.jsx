@@ -180,10 +180,32 @@ export default function TranslationDetail({ item, go }) {
     const leadLabel = labelMatch ? labelMatch[1] : null
     const contentStr = labelMatch ? labelMatch[2] : restText
 
-    // Split by footnotes [1] and Arabic runs
-    const tokens = contentStr.split(/(\[\d+\]|[\u0600-\u06FF][\u0600-\u06FF\s\u064B-\u065F\u0670ﷺ]*[\u0600-\u06FFﷺ])/g)
+    // Split by URLs (https://... / http://...), footnotes [1], and Arabic runs
+    const tokens = contentStr.split(/(https?:\/\/[^\s<>"{}|\\^`[\]]+|\[\d+\]|[\u0600-\u06FF][\u0600-\u06FF\s\u064B-\u065F\u0670ﷺ]*[\u0600-\u06FFﷺ])/g)
     const nodes = tokens.map((part, idx) => {
       if (!part) return null
+      if (/^https?:\/\//i.test(part)) {
+        const cleanUrl = part.replace(/[.,;:!?)}\]]+$/, "")
+        const trailing = part.slice(cleanUrl.length)
+        return (
+          <span key={idx}>
+            <a
+              href={cleanUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                color: "var(--teal)",
+                textDecoration: "underline",
+                textUnderlineOffset: "3px",
+                wordBreak: "break-all",
+              }}
+            >
+              {cleanUrl}
+            </a>
+            {trailing}
+          </span>
+        )
+      }
       const fm = part.match(/^\[(\d+)\]$/)
       if (fm) {
         const num = Number(fm[1])
@@ -291,7 +313,7 @@ export default function TranslationDetail({ item, go }) {
       >
         <div>
           <strong style={{ color: "var(--teal)", marginRight: 6 }}>เชิงอรรถ [{fn.num}]:</strong>
-          {fn.thai.replace(/^\d+\.\s*/, "")}
+          {renderRichInline(sanitizeArticleText(fn.thai.replace(/^\d+\.\s*/, "")), `pop-${fn.num}`, true)}
         </div>
         <button
           type="button"
@@ -731,7 +753,7 @@ export default function TranslationDetail({ item, go }) {
                   >
                     {fn.num}
                   </span>
-                  {renderThaiDistributed(sanitizeArticleText(fn.thai.replace(/^\d+\.\s*/, "")), `fn-${fn.num}`)}
+                  {renderRichInline(sanitizeArticleText(fn.thai.replace(/^\d+\.\s*/, "")), `fn-${fn.num}`, true)}
                 </li>
               ))}
             </ol>
