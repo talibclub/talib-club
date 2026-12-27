@@ -304,6 +304,7 @@ export default function StaffTranslation({ authState, go }) {
         paragraphs: workspaceParagraphs,
         paragraphCount: workspaceParagraphs.length,
         audioUrls: Array.isArray(activeWorkspaceItem.audioUrls) ? activeWorkspaceItem.audioUrls : [],
+        pdfLinks: Array.isArray(activeWorkspaceItem.pdfLinks) ? activeWorkspaceItem.pdfLinks : [],
         reviewStatus,
         translator: translatorName,
         publishedDateStr,

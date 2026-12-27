@@ -512,6 +512,28 @@ function extractAudioUrls(rawHtml, baseUrl) {
   return [...urls]
 }
 
+function extractPdfLinks(rawHtml, baseUrl) {
+  const map = new Map()
+  const aRegex = /<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi
+  let m
+  while ((m = aRegex.exec(rawHtml))) {
+    const rawHref = decodeEntities(m[1]).trim()
+    const linkText = cleanText(m[2])
+    const isPdf = /\.pdf(\?|$)/i.test(rawHref) || (/\/d\/[a-z0-9_-]+$/i.test(rawHref) && /pdf|view file|download/i.test(linkText))
+    if (!isPdf) continue
+    try {
+      const abs = new URL(rawHref, baseUrl).href
+      if (!/^https?:\/\//i.test(abs)) continue
+      const existing = map.get(abs)
+      const label = (linkText && !/^view pdf file$/i.test(linkText)) ? linkText : (existing || "เปิดไฟล์ PDF ต้นฉบับ")
+      map.set(abs, label)
+    } catch {
+      // ignore invalid URL
+    }
+  }
+  return [...map.entries()].map(([url, title]) => ({ url, title }))
+}
+
 function extractElementsFromHtml(rawHtml) {
   const sanitized = rawHtml
     .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
@@ -522,14 +544,14 @@ function extractElementsFromHtml(rawHtml) {
     .replace(/<video\b[^>]*>[\s\S]*?<\/video>/gi, "")
     // Strip bloated Bootstrap popover attributes on footnote links while keeping "[1]"
     .replace(/<a\b[^>]*class=["'][^"']*\bref\b[^"']*["'][^>]*>([\s\S]*?)<\/a>/gi, "$1")
-    // Convert footnote spans (<span class="refitem">) into real <p> blocks so footnotes are never dropped
-    .replace(/<span\b[^>]*class=["'][^"']*\brefitem\b[^"']*["'][^>]*>([\s\S]*?)<\/span>/gi, "<p>$1</p>")
+    // Convert footnote spans (<span class="refitem">) into semantic <footnote> blocks
+    .replace(/<span\b[^>]*class=["'][^"']*\brefitem\b[^"']*["'][^>]*>([\s\S]*?)<\/span>/gi, "<footnote>$1</footnote>")
     // Ensure quote divs without an opening <p> wrap their first bare text paragraph cleanly
     .replace(/<div\b[^>]*class=["'][^"']*\bquote\b[^"']*["'][^>]*>\s*(?!<p\b|<blockquote\b|<h[1-6]\b)/gi, "<div class=\"quote\"><p>")
 
   const repaired = repairParagraphs(sanitized)
   const elements = []
-  const regex = /<(p|h1|h2|h3|h4|h5|li|blockquote)\b[^>]*>([\s\S]*?)<\/\1>/gi
+  const regex = /<(p|h1|h2|h3|h4|h5|li|blockquote|footnote)\b[^>]*>([\s\S]*?)<\/\1>/gi
   let match
   let index = 0
   while ((match = regex.exec(repaired))) {
@@ -597,12 +619,14 @@ export async function fetchArticleBlocks(url) {
             const rawWpHtml = arr[0].content.rendered
             const elements = extractElementsFromHtml(rawWpHtml)
             const audioUrls = extractAudioUrls(rawWpHtml, url)
+            const pdfLinks = extractPdfLinks(rawWpHtml, url)
             if (elements.length > 0) {
               return {
                 title: cleanText(arr[0].title?.rendered || ""),
                 source,
                 elements,
                 audioUrls,
+                pdfLinks,
               }
             }
           }
@@ -657,11 +681,12 @@ export async function fetchArticleBlocks(url) {
 
   const elements = extractElementsFromHtml(contentHtml)
   const audioUrls = extractAudioUrls(contentHtml, url)
+  const pdfLinks = extractPdfLinks(contentHtml, url)
   if (elements.length === 0) {
     throw new Error("No translatable text blocks found inside article")
   }
 
-  return { title: pageTitle, source, elements, audioUrls }
+  return { title: pageTitle, source, elements, audioUrls, pdfLinks }
 }
 
 // --- 3. Academic Salafi English -> Thai AI Translator (with chunking!) ---
