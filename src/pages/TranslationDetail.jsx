@@ -158,14 +158,14 @@ export default function TranslationDetail({ item, go }) {
             }}
             title={hasFn ? `ดูเชิงอรรถ [${num}]` : undefined}
             style={{
-              border: "none",
+              border: "1px solid var(--teal)",
               borderRadius: 4,
-              padding: "1px 5px",
-              fontSize: "0.72em",
+              padding: "1px 6px",
+              fontSize: "0.74em",
               fontWeight: 700,
               cursor: hasFn ? "pointer" : "default",
-              background: isOpen ? src.accent : `${src.accent}1f`,
-              color: isOpen ? "#fff" : src.accent,
+              background: isOpen ? "var(--teal)" : "var(--teal-bg)",
+              color: isOpen ? "#fff" : "var(--teal)",
               verticalAlign: "super",
             }}
           >
