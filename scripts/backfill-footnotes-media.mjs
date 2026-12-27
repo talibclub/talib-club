@@ -61,11 +61,12 @@ async function worker() {
         (p) => !String(p.english || "").includes("Your browser does not support the audio")
       )
       const alreadyHasFn = existingParagraphs.some((p) => p.tag === "footnote")
-      const alreadyHasImg = existingParagraphs.some((p) => p.tag === "img")
+      const existingImgCount = existingParagraphs.filter((p) => p.tag === "img").length
       let nextParagraphs = [...existingParagraphs]
 
-      // Insert inline images right after their matching paragraph!
-      if (!alreadyHasImg && imgEntries.length > 0) {
+      // Insert or refresh ALL inline images (including floated images inside <p>) right after their matching paragraph!
+      if (imgEntries.length > existingImgCount) {
+        nextParagraphs = nextParagraphs.filter((p) => p.tag !== "img")
         let maxId = nextParagraphs.reduce((m, p) => Math.max(m, Number(p.id || 0)), 0)
         for (const img of imgEntries) {
           const needle = img.prevEn.slice(0, 45).trim()
