@@ -447,7 +447,7 @@ function repairParagraphs(html) {
           if (pOpen) result.push("</p>")
           pOpen = true
           result.push("<p>")
-        } else if (["div", "blockquote", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "hr", "br"].includes(tagName)) {
+        } else if (["div", "blockquote", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "hr", "br", "imgblock", "footnote"].includes(tagName)) {
           if (pOpen) {
             result.push("</p>")
             pOpen = false
