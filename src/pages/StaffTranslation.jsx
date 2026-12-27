@@ -27,8 +27,10 @@ function docId(url) {
 
 function matchesStatus(item, filter) {
   if (filter === "all") return true
-  const status = item.status || STATUS.pending
-  return status === filter
+  if (filter === "published") return item.published === true
+  if (filter === STATUS.progress) return !item.published && ((Array.isArray(item.paragraphs) && item.paragraphs.length > 0) || item.status === STATUS.progress)
+  if (filter === STATUS.pending) return !item.published && (!Array.isArray(item.paragraphs) || item.paragraphs.length === 0) && (!item.status || item.status === STATUS.pending)
+  return (item.status || STATUS.pending) === filter
 }
 
 function getMyName(profile) {
@@ -345,22 +347,25 @@ export default function StaffTranslation({ authState, go }) {
     }
   }
 
-  async function unpublishFromArchive() {
-    if (!activeWorkspaceItem) return
+  async function unpublishFromArchive(targetItem = null) {
+    const target = targetItem || activeWorkspaceItem
+    if (!target) return
     if (!await confirmAction({ title: "ถอนการเผยแพร่", message: "ต้องการนำบทความนี้ออกจากหน้า /translations ชั่วคราวหรือไม่? (ต้นฉบับร่างในระบบแปลจะยังอยู่ครบ)" })) {
       return
     }
     setPublishing(true)
     try {
-      await deleteDoc(doc(db, PUBLIC_COLLECTION, activeWorkspaceItem.id))
-      await setDoc(doc(db, COLLECTION, activeWorkspaceItem.id), {
+      await deleteDoc(doc(db, PUBLIC_COLLECTION, target.id))
+      await setDoc(doc(db, COLLECTION, target.id), {
         published: false,
+        status: STATUS.progress,
         updatedAt: serverTimestamp(),
       }, { merge: true })
-      const updated = { ...activeWorkspaceItem, published: false }
-      setActiveWorkspaceItem(updated)
-      setItems(prev => prev.map(r => r.id === updated.id ? { ...r, published: false } : r))
-      notifySuccess("นำออกจากคลังบทความแปลแล้ว")
+      setItems(prev => prev.map(r => r.id === target.id ? { ...r, published: false, status: STATUS.progress } : r))
+      if (activeWorkspaceItem?.id === target.id) {
+        setActiveWorkspaceItem(prev => prev ? { ...prev, published: false, status: STATUS.progress } : prev)
+      }
+      notifySuccess("ถอนการเผยแพร่ออกจากหน้า /translations แล้ว")
     } catch (err) {
       notifyError("ถอนการเผยแพร่ไม่สำเร็จ: " + (err.message || err))
     } finally {
@@ -505,12 +510,9 @@ export default function StaffTranslation({ authState, go }) {
 
   // สถิติ
   const total = items.length
-  const completed = items.filter(i => i.status === STATUS.completed).length
-  const inProgress = items.filter(i => i.status === STATUS.progress).length
-  const pending = items.filter(i => !i.status || i.status === STATUS.pending).length
-  const completedPct = total ? Math.round((completed / total) * 100) : 0
-  const inProgressPct = total ? Math.round((inProgress / total) * 100) : 0
-  const pendingPct = total ? Math.round((pending / total) * 100) : 0
+  const publishedCount = items.filter(i => i.published === true).length
+  const readyCount = items.filter(i => !i.published && ((Array.isArray(i.paragraphs) && i.paragraphs.length > 0) || i.status === STATUS.progress)).length
+  const pending = items.filter(i => !i.published && (!Array.isArray(i.paragraphs) || i.paragraphs.length === 0) && (!i.status || i.status === STATUS.pending)).length
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -620,44 +622,25 @@ export default function StaffTranslation({ authState, go }) {
 
         {/* Screen Area (Hidden when printing) */}
         <div className="no-print">
-          {/* Header */}
-          <div className="staff-section-head" style={{ marginBottom: "20px" }}>
-            <div>
-              <button className="btn btn-outline" onClick={closeWorkspace} aria-label="กลับหน้าหลัก">
-                <i className="ti ti-arrow-left" /> <span className="btn-label">กลับหน้าหลัก</span>
-              </button>
-              <h1 style={{ marginTop: "10px" }}>พื้นที่แปลภาษา</h1>
-              <p style={{ marginTop: "4px" }}>บทความ: <a href={activeWorkspaceItem.url} target="_blank" rel="noreferrer" style={{ color: "var(--teal)" }}>{activeWorkspaceItem.title} <i className="ti ti-external-link" /></a></p>
-              <div style={{ display: "flex", gap: "8px", marginTop: "8px", alignItems: "center" }}>
-                {activeWorkspaceItem.assignee ? (
-                  <span className="badge badge-teal" style={{ fontSize: "11px", display: "inline-flex", alignItems: "center", gap: "4px" }}>
-                    <i className="ti ti-user" /> ผู้รับงาน: {activeWorkspaceItem.assignee}
-                  </span>
-                ) : (
-                  <span className="badge" style={{ background: "rgba(245,158,11,0.08)", color: "#bd7a13", border: "0.5px solid rgba(245,158,11,0.2)", fontSize: "11px", display: "inline-flex", alignItems: "center", gap: "4px", padding: "3px 10px", borderRadius: "12px" }}>
-                    <i className="ti ti-info-circle" /> ยังไม่มีผู้รับงาน (จะรับงานให้อัตโนมัติเมื่อกดบันทึกร่าง)
-                  </span>
-                )}
-              </div>
-            </div>
-            
-            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-              <button className="btn btn-outline" onClick={() => saveWorkspace(false)} aria-label="บันทึกร่าง">
-                <i className="ti ti-device-floppy" style={{ marginRight: "4px" }} /> <span className="btn-label">บันทึกร่าง</span>
-              </button>
-              <button className="btn btn-outline" onClick={() => saveWorkspace(true)} style={{ display: "inline-flex", alignItems: "center", gap: "4px", borderColor: "var(--teal)", color: "var(--teal)" }} aria-label="บันทึกเสร็จสมบูรณ์">
-                <i className="ti ti-checkbox" /> <span className="btn-label">บันทึกเสร็จสมบูรณ์</span>
+          {/* Balanced Workspace Top Bar */}
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginBottom: 16, paddingBottom: 14, borderBottom: "1px solid var(--br2)" }}>
+            <button className="btn btn-outline" onClick={closeWorkspace} style={{ padding: "7px 14px", fontSize: 13 }}>
+              <i className="ti ti-arrow-left" style={{ marginRight: 5 }} /> กลับหน้ารายการ
+            </button>
+
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+              <button className="btn btn-outline" onClick={() => saveWorkspace(false)} style={{ padding: "7px 14px", fontSize: 13 }}>
+                <i className="ti ti-device-floppy" style={{ marginRight: 5 }} /> บันทึกร่าง
               </button>
               {workspaceParagraphs.length > 0 && (
                 <button
                   className="btn btn-teal"
                   disabled={publishing}
                   onClick={() => publishToArchive("reviewed")}
-                  style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}
-                  aria-label="เผยแพร่ขึ้นคลังบทความแปล"
+                  style={{ padding: "7px 16px", fontSize: 13, display: "inline-flex", alignItems: "center", gap: 6 }}
                 >
                   <i className={`ti ${publishing ? "ti-loader-2 spin" : "ti-world-upload"}`} />
-                  <span className="btn-label">{activeWorkspaceItem.published ? "อัปเดตหน้าเผยแพร่" : "เผยแพร่ขึ้น /translations"}</span>
+                  {activeWorkspaceItem.published ? "อัปเดตหน้าเผยแพร่" : "เผยแพร่ขึ้น /translations"}
                 </button>
               )}
               {activeWorkspaceItem.published && (
@@ -665,26 +648,38 @@ export default function StaffTranslation({ authState, go }) {
                   <button
                     className="btn btn-outline"
                     onClick={() => go("translation", { id: activeWorkspaceItem.id })}
-                    style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}
+                    style={{ padding: "7px 12px", fontSize: 12.5 }}
                   >
-                    <i className="ti ti-external-link" /> <span className="btn-label">เปิดดูหน้าสาธารณะ</span>
+                    <i className="ti ti-external-link" style={{ marginRight: 4 }} /> ดูหน้าจริง
                   </button>
                   <button
                     className="btn btn-outline"
                     disabled={publishing}
-                    onClick={unpublishFromArchive}
-                    style={{ display: "inline-flex", alignItems: "center", gap: "4px", color: "#ef4444", borderColor: "rgba(239,68,68,0.3)" }}
+                    onClick={() => unpublishFromArchive()}
+                    style={{ padding: "7px 12px", fontSize: 12.5, color: "#ef4444", borderColor: "rgba(239,68,68,0.35)" }}
                   >
-                    <i className="ti ti-eye-off" /> <span className="btn-label">ถอนเผยแพร่</span>
+                    <i className="ti ti-eye-off" style={{ marginRight: 4 }} /> ถอนเผยแพร่
                   </button>
                 </>
               )}
               {workspaceParagraphs.length > 0 && (
-                <button className="btn" style={{ background: "var(--acc)", color: "var(--bg)", display: "inline-flex", alignItems: "center", gap: "4px" }} onClick={() => window.print()} aria-label="พิมพ์ PDF (เทียบไทย-อังกฤษ)">
-                  <i className="ti ti-printer" /> <span className="btn-label">พิมพ์ PDF</span>
+                <button
+                  className="btn btn-outline"
+                  onClick={() => window.print()}
+                  title="พิมพ์ PDF (เทียบไทย-อังกฤษ)"
+                  style={{ padding: "7px 10px", fontSize: 13 }}
+                >
+                  <i className="ti ti-printer" />
                 </button>
               )}
             </div>
+          </div>
+
+          <div style={{ marginBottom: 16 }}>
+            <h2 style={{ fontSize: 18, margin: "0 0 4px 0" }}>{activeWorkspaceItem.title}</h2>
+            <a href={activeWorkspaceItem.url} target="_blank" rel="noreferrer" style={{ fontSize: 12.5, color: "var(--teal)" }}>
+              {activeWorkspaceItem.url} <i className="ti ti-external-link" />
+            </a>
           </div>
 
           <div className="card" style={{ padding: "clamp(12px, 3vw, 20px)", marginBottom: "20px" }}>
@@ -860,8 +855,8 @@ export default function StaffTranslation({ authState, go }) {
       {!loading && (
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
           {[
-            { id: STATUS.progress, label: "พร้อมตรวจทาน", count: inProgress, color: "#3b73c4" },
-            { id: STATUS.completed, label: "เสร็จสมบูรณ์ / เผยแพร่", count: completed, color: "var(--teal)" },
+            { id: STATUS.progress, label: "พร้อมตรวจทาน", count: readyCount, color: "#3b73c4" },
+            { id: "published", label: "เผยแพร่แล้ว", count: publishedCount, color: "var(--teal)" },
             { id: STATUS.pending, label: "ยังไม่แปล", count: pending, color: "#bd7a13" },
             { id: "all", label: "ทั้งหมด", count: total, color: "var(--t2)" },
           ].map(t => {
@@ -955,166 +950,70 @@ export default function StaffTranslation({ authState, go }) {
             <i className="ti ti-search-off" style={{ fontSize: 28, color: "var(--t3)" }} />
             <p style={{ marginTop: 10 }}>{items.length === 0 ? "ยังไม่มีข้อมูล กดกวาดข้อมูลจากเว็บเพื่อเริ่มต้น" : "ไม่พบบทความตามเงื่อนไขที่เลือก"}</p>
           </div>
-        ) : paginatedItems.map(item => (
-          <div key={item.id} style={{
-            display: "grid",
-            gridTemplateColumns: "minmax(0,1fr) auto",
-            gap: "12px",
-            alignItems: "start",
-            padding: "14px",
-            borderTop: ".5px solid var(--br2)"
-          }}>
-            {/* ข้อมูล */}
-            <div>
-              <a href={item.url} target="_blank" rel="noreferrer"
-                style={{ fontSize: "13px", fontWeight: 500, color: "var(--text)", display: "block", marginBottom: "3px" }}>
-                {item.title}
-              </a>
-
-              {item.thaiTitle ? (
-                <div style={{ fontSize: "13px", color: "var(--teal)", marginBottom: "5px" }}>
-                  {item.thaiTitle}
+        ) : paginatedItems.map(item => {
+          const src = TRANSLATION_SOURCE_MAP[item.sourceId] || detectSourceFromUrl(item.url)
+          const hasTranslation = Array.isArray(item.paragraphs) && item.paragraphs.length > 0
+          return (
+            <div key={item.id} style={{
+              display: "flex",
+              flexWrap: "wrap",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: "12px",
+              padding: "14px 16px",
+              borderTop: ".5px solid var(--br2)"
+            }}>
+              {/* Left: Title + Quiet Metadata */}
+              <div style={{ flex: "1 1 320px", minWidth: 0 }}>
+                <div style={{ fontSize: 14, fontWeight: 600, color: "var(--text)", lineHeight: 1.45, marginBottom: 3 }}>
+                  {item.thaiTitle || item.title}
                 </div>
-              ) : (
-                <div style={{ fontSize: "11px", color: "var(--t3)", marginBottom: "5px", fontStyle: "italic" }}>
-                  ยังไม่มีหัวข้อภาษาไทย
+                {item.thaiTitle && (
+                  <div style={{ fontSize: 12, color: "var(--t3)", lineHeight: 1.4, marginBottom: 6, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {item.title}
+                  </div>
+                )}
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", fontSize: 11.5, color: "var(--t3)" }}>
+                  <span style={{ color: "var(--teal)", fontWeight: 500 }}>{src.domain}</span>
+                  {hasTranslation && <span>· แปลครบ {item.paragraphs.length} ย่อหน้า</span>}
+                  {item.published && <span style={{ color: "var(--teal)", fontWeight: 600 }}>· เผยแพร่อยู่</span>}
+                  {item.assignee && <span>· {item.assignee}</span>}
                 </div>
-              )}
-
-              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
-                {(() => {
-                  const src = TRANSLATION_SOURCE_MAP[item.sourceId] || detectSourceFromUrl(item.url)
-                  return (
-                    <span className="tag" style={{ fontSize: "10px", background: `${src.accent}18`, color: src.accent, border: `1px solid ${src.accent}35` }}>
-                      {src.domain}
-                    </span>
-                  )
-                })()}
-                {Array.isArray(item.paragraphs) && item.paragraphs.length > 0 && (
-                  <span className="badge" style={{ fontSize: "10px", background: "rgba(59,115,196,0.1)", color: "#3b73c4", padding: "2px 8px", borderRadius: 99 }}>
-                    <i className="ti ti-file-text" style={{ fontSize: "10px", marginRight: 3 }} />แปลครบ {item.paragraphs.length} ย่อหน้า
-                  </span>
-                )}
-                {item.published && (
-                  <span className="badge" style={{ fontSize: "10px", background: "rgba(15,110,86,0.12)", color: "var(--teal)", padding: "2px 8px", borderRadius: 99 }}>
-                    <i className="ti ti-world" style={{ fontSize: "10px", marginRight: 3 }} />เผยแพร่แล้ว
-                  </span>
-                )}
-                {item.assignee && (
-                  <span className="badge badge-teal" style={{ fontSize: "11px" }}>
-                    <i className="ti ti-user" style={{ fontSize: "11px" }} /> {item.assignee}
-                  </span>
-                )}
-                {item.note && (
-                  <span style={{ fontSize: "11px", color: "var(--t3)", fontStyle: "italic" }}>
-                    {item.note}
-                  </span>
-                )}
               </div>
-            </div>
 
-            {/* Controls */}
-            <div style={{ display: "flex", flexDirection: "column", gap: "8px", alignItems: "flex-end" }}>
-              {/* Status Badge */}
-              {item.status === STATUS.completed ? (
-                <span className="badge" style={{ background: "rgba(16,185,129,0.08)", color: "var(--teal)", border: "0.5px solid rgba(16,185,129,0.2)", fontSize: "11px", padding: "3px 10px", borderRadius: "12px" }}>
-                  <i className="ti ti-circle-check" style={{ marginRight: 4 }} />แปลเสร็จแล้ว
-                </span>
-              ) : item.status === STATUS.progress ? (
-                <span className="badge" style={{ background: "rgba(59,115,196,0.08)", color: "#3b73c4", border: "0.5px solid rgba(59,115,196,0.2)", fontSize: "11px", padding: "3px 10px", borderRadius: "12px" }}>
-                  <i className="ti ti-hourglass-low" style={{ marginRight: 4 }} />กำลังแปล
-                </span>
-              ) : (
-                <span className="badge" style={{ background: "rgba(245,158,11,0.08)", color: "#bd7a13", border: "0.5px solid rgba(245,158,11,0.2)", fontSize: "11px", padding: "3px 10px", borderRadius: "12px" }}>
-                  <i className="ti ti-dots" style={{ marginRight: 4 }} />ยังไม่แปล
-                </span>
-              )}
-
-              {/* Action Buttons Row */}
-              <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
-                {/* 1. Claim/Unclaim */}
-                {!item.assignee && item.status !== STATUS.completed && (
-                  <button className="btn btn-teal" style={{ padding: "5px 12px", fontSize: "12px", height: "30px", display: "inline-flex", alignItems: "center" }}
-                    onClick={() => claimItem(item)}>
-                    รับงาน
+              {/* Right: Clean Balanced Action Buttons */}
+              <div style={{ display: "flex", gap: 6, alignItems: "center", flexShrink: 0 }}>
+                <button
+                  className={hasTranslation ? "btn btn-teal" : "btn btn-outline"}
+                  style={{ padding: "6px 14px", fontSize: 12.5, height: 32, display: "inline-flex", alignItems: "center", gap: 5 }}
+                  onClick={() => openWorkspace(item)}
+                >
+                  <i className={`ti ${hasTranslation ? "ti-eye" : "ti-cpu"}`} />
+                  {hasTranslation ? "เปิดอ่าน / ตรวจทาน" : "เปิดแปล"}
+                </button>
+                {item.published && (
+                  <button
+                    className="btn btn-outline"
+                    disabled={publishing}
+                    onClick={() => unpublishFromArchive(item)}
+                    title="ถอนการเผยแพร่ออกจากหน้า /translations"
+                    style={{ padding: "6px 10px", fontSize: 12, height: 32, color: "#ef4444", borderColor: "rgba(239,68,68,0.35)" }}
+                  >
+                    ถอนเผยแพร่
                   </button>
                 )}
-                {item.assignee && item.assignee === myName && item.status !== STATUS.completed && (
-                  <button className="btn btn-outline" style={{ padding: "5px 12px", fontSize: "12px", height: "30px", color: "#ef4444", borderColor: "rgba(239,68,68,0.2)", background: "rgba(239,68,68,0.02)", display: "inline-flex", alignItems: "center" }}
-                    onClick={() => unclaimItem(item)}>
-                    ยกเลิกรับงาน
-                  </button>
-                )}
-
-                {/* 2. Edit metadata */}
-                <button className="btn btn-outline" style={{ padding: "5px 8px", fontSize: "12px", height: "30px", display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+                <button
+                  className="btn btn-outline"
                   onClick={() => setEditItem(item)}
-                  title="แก้ไขรายละเอียดบทความ"
+                  title="แก้ไขชื่อ/หมายเหตุ"
+                  style={{ padding: "6px 9px", fontSize: 13, height: 32, display: "inline-flex", alignItems: "center", justifyContent: "center" }}
                 >
                   <i className="ti ti-settings" />
                 </button>
-
-                {/* 3. Workspace / AI translate */}
-                {item.status === STATUS.completed ? (
-                  <button 
-                    className="btn btn-outline" 
-                    style={{ 
-                      padding: "5px 12px", 
-                      fontSize: "12px", 
-                      height: "30px",
-                      color: "var(--teal)", 
-                      borderColor: "rgba(15,110,86,0.3)",
-                      background: "rgba(15,110,86,0.05)",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "4px"
-                    }}
-                    onClick={() => openWorkspace(item)}
-                  >
-                    <i className="ti ti-eye" /> ดู/แก้ไขคำแปล
-                  </button>
-                ) : item.status === STATUS.progress ? (
-                  (!item.assignee || item.assignee === myName) ? (
-                    <button 
-                      className="btn btn-teal"
-                      style={{ padding: "5px 12px", fontSize: "12px", height: "30px", display: "inline-flex", alignItems: "center", gap: "4px" }}
-                      onClick={() => openWorkspace(item)}
-                    >
-                      <i className="ti ti-eye" /> เปิดอ่าน / ตรวจทาน
-                    </button>
-                  ) : (
-                    <button 
-                      className="btn" 
-                      disabled 
-                      style={{ 
-                        padding: "5px 12px", 
-                        fontSize: "12px", 
-                        height: "30px", 
-                        background: "var(--br2)", 
-                        color: "var(--t3)", 
-                        border: "none", 
-                        cursor: "not-allowed",
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: "4px"
-                      }}
-                      title={`งานนี้กำลังแปลโดย ${item.assignee}`}
-                    >
-                      <i className="ti ti-lock" /> อยู่ระหว่างแปล ({item.assignee})
-                    </button>
-                  )
-                ) : (
-                  <button 
-                    className="btn translation-btn-pending" 
-                    onClick={() => openWorkspace(item)}
-                  >
-                    <i className="ti ti-cpu" /> เปิดพื้นที่แปล
-                  </button>
-                )}
               </div>
             </div>
-          </div>
-        ))}
+          )
+        })}
       </div>
 
       {/* Pagination Controls */}
