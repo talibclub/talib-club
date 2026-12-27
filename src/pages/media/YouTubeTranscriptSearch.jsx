@@ -1540,12 +1540,12 @@ export default function YouTubeTranscriptSearch({
         </section>
       ) : (
         <>
-          {/* Discovery chips + subtle channel picker ONLY when idle */}
+          {/* Clean Idle Discovery: 1 aligned header (เริ่มจากเรื่อง + channel picker) + balanced 3×2 starter grid */}
           {isIdle && (
             <div className="yts-discovery">
-              {channels.length > 1 && (
-                <div className="yts-idle-channel-row">
-                  <span className="yts-history-label">ช่อง:</span>
+              <div className="yts-discovery-bar">
+                <span className="yts-starter-label">เริ่มจากเรื่อง</span>
+                {channels.length > 1 && (
                   <YtsDropdown
                     value={selectedChannel}
                     options={channelDropdownOptions}
@@ -1553,49 +1553,29 @@ export default function YouTubeTranscriptSearch({
                     icon="ti-brand-youtube"
                     ariaLabel="เลือกช่อง YouTube"
                     active={selectedChannel !== "all"}
+                    menuAlign="right"
                     onChange={handleSelectChannel}
                   />
-                </div>
-              )}
+                )}
+              </div>
 
-              {!hasSearched && (
-                <div className="yts-starter-row">
-                  <span className="yts-starter-label">เริ่มจากเรื่อง:</span>
-                  <div className="yts-starter-chips">
-                    {BEGINNER_TOPICS.map((item) => (
-                      <button
-                        key={item.label}
-                        type="button"
-                        className="yts-starter-btn"
-                        onClick={() => {
-                          setQuery(item.query)
-                          setMode(item.mode)
-                          runSearch({
-                            overrideQuery: item.query,
-                            overrideMode: item.mode,
-                            skipAutoDetect: true,
-                          })
-                        }}
-                      >
-                        {item.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <div className="yts-chip-row">
-                {(activeModeObj.examples || []).map((topic) => (
+              <div className="yts-starter-grid">
+                {BEGINNER_TOPICS.map((item) => (
                   <button
-                    key={topic}
+                    key={item.label}
                     type="button"
-                    className="yts-topic-chip"
+                    className="yts-starter-btn"
                     onClick={() => {
-                      setQuery(topic)
-                      runSearch({ overrideQuery: topic })
+                      setQuery(item.query)
+                      setMode(item.mode)
+                      runSearch({
+                        overrideQuery: item.query,
+                        overrideMode: item.mode,
+                        skipAutoDetect: true,
+                      })
                     }}
                   >
-                    {topic}
+                    {item.label}
                   </button>
                 ))}
               </div>
