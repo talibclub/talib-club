@@ -544,10 +544,16 @@ function extractElementsFromHtml(rawHtml, baseUrl = "") {
     .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "")
     .replace(/<nav\b[^>]*>[\s\S]*?<\/nav>/gi, "")
     .replace(/<footer\b[^>]*>[\s\S]*?<\/footer>/gi, "")
+    // Strip ColdFusion & HTML comments (including stray <!--- or --->)
+    .replace(/<!---[\s\S]*?--->/g, "")
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<!---?|---?>/g, "")
     .replace(/<audio\b[^>]*>[\s\S]*?<\/audio>/gi, "")
     .replace(/<video\b[^>]*>[\s\S]*?<\/video>/gi, "")
-    // Strip bloated Bootstrap popover attributes on footnote links while keeping "[1]"
+    // Strip bloated Bootstrap popover attributes on footnote links (even when data-content contains nested <a> tags)
+    .replace(/<a\b[^>]*class=["'][^"']*\bref\b[^"']*["'][\s\S]*?title=["']Footnote["'][^>]*>([\s\S]*?)<\/a>/gi, "$1")
     .replace(/<a\b[^>]*class=["'][^"']*\bref\b[^"']*["'][^>]*>([\s\S]*?)<\/a>/gi, "$1")
+    .replace(/["']?\s*title=["']Footnote["']\s*>/gi, "")
     // Convert content <img> tags (quoted or unquoted src) into semantic <imgblock> tags in exact position
     .replace(/<img\b([^>]*)>/gi, (_, attrs) => {
       const srcMatch = attrs.match(/\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/i)

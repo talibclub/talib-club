@@ -56,8 +56,20 @@ function isMostlyArabic(text = "") {
 const THAI_BODY_FONT = "'THSarabunPSK', 'TH Sarabun New', 'Sarabun', sans-serif"
 const HEADING_FONT = "'Prompt', 'Kanit', sans-serif"
 
+function sanitizeArticleText(text = "") {
+  return String(text || "")
+    .replace(/<!---[\s\S]*?--->/g, "")
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<!---?|---?>/g, "")
+    // Remove leaked Bootstrap/AbuIyaad popover attribute fragments (e.g. `" title="Footnote">`)
+    .replace(/["']?\s*(?:title|data-content|data-original-title|data-toggle|class)\s*=\s*["'][^"']*["']\s*>?/gi, "")
+    .replace(/<\/?(?:a|span|div|p|br|font|strong|em|b|i)\b[^>]*>/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .trim()
+}
+
 function formatThaiProseText(text = "") {
-  const s = String(text || "")
+  const s = sanitizeArticleText(text)
   // Bind footnote markers [1] and short trailing words to the previous word so they never orphan alone on the last line
   return s
     .replace(/\s+(\[\d+\])/g, "\u2060$1")
@@ -464,7 +476,9 @@ export default function TranslationDetail({ item, go }) {
               const blockKey = `b-${p.id ?? idx}`
               const tag = String(p.tag || "p").toLowerCase()
               const rawText = p.thai || p.english || ""
-              const text = tag.startsWith("h") || isMostlyArabic(rawText) ? rawText : formatThaiProseText(rawText)
+              const cleanedRaw = tag === "img" ? rawText : sanitizeArticleText(rawText)
+              if (tag !== "img" && !cleanedRaw) return null
+              const text = tag.startsWith("h") || isMostlyArabic(cleanedRaw) ? cleanedRaw : formatThaiProseText(cleanedRaw)
               const prevText = idx > 0 ? String(body[idx - 1]?.thai || "") : ""
               const isInferredQuote = tag === "blockquote" || (tag === "p" && isQuoteIntro(prevText))
 
@@ -717,7 +731,7 @@ export default function TranslationDetail({ item, go }) {
                   >
                     {fn.num}
                   </span>
-                  {renderThaiDistributed(fn.thai.replace(/^\d+\.\s*/, ""), `fn-${fn.num}`)}
+                  {renderThaiDistributed(sanitizeArticleText(fn.thai.replace(/^\d+\.\s*/, "")), `fn-${fn.num}`)}
                 </li>
               ))}
             </ol>
