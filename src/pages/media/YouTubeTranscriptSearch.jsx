@@ -50,6 +50,27 @@ const SEARCH_MODES = [
   },
 ]
 
+const BEGINNER_TOPICS = [
+  { label: "ใจไม่สงบ / บททดสอบ", query: "บททดสอบ ใจไม่สงบ ความเครียด", mode: "ai" },
+  { label: "การเงิน / ดอกเบี้ย", query: "ดอกเบี้ย", mode: "smart" },
+  { label: "ครอบครัว / แต่งงาน", query: "แต่งงาน ครอบครัว", mode: "smart" },
+  { label: "ละหมาด / มือใหม่", query: "การละหมาด", mode: "smart" },
+  { label: "สงสัยเรื่องพระเจ้า", query: "พิสูจน์การมีอยู่ของพระเจ้า", mode: "ai" },
+  { label: "แนะนำหนังสือ", query: "แนะนำหนังสือ", mode: "smart" },
+]
+
+const AI_AUTO_DETECT_REGEX =
+  /(ทำไม|อย่างไร|ยังไง|ผิดไหม|ได้ไหม|คืออะไร|ต้องทำไง|แบบไหน|จำได้ว่า|คลิปไหน|เคยพูด)/
+
+function shouldAutoSwitchToAi(q) {
+  const text = String(q || "").trim()
+  return text.length >= 28 || AI_AUTO_DETECT_REGEX.test(text)
+}
+
+function getPlaylistKey(pl, index = 0) {
+  return String(pl?.playlist_id || pl?.id || pl?.title || index)
+}
+
 const HISTORY_PREFIX = "talib_yt_search_history_v2:"
 const MAX_HISTORY = 6
 
@@ -97,6 +118,11 @@ export default function YouTubeTranscriptSearch({
   const [hasMore, setHasMore] = useState(false)
   const [aiHint, setAiHint] = useState("")
   const [expandedQueries, setExpandedQueries] = useState([])
+  const [refineSuggestions, setRefineSuggestions] = useState([])
+  const [aiCluesOpen, setAiCluesOpen] = useState(false)
+  const [relatedPlaylists, setRelatedPlaylists] = useState([])
+  const [selectedPlaylist, setSelectedPlaylist] = useState(null)
+  const [activeInlineClip, setActiveInlineClip] = useState(null)
   const [resultCounts, setResultCounts] = useState(null)
   const [resultFilter, setResultFilter] = useState("all") // "all" | "title" | "transcript"
   const [suggestedMode, setSuggestedMode] = useState(null)
@@ -279,13 +305,28 @@ export default function YouTubeTranscriptSearch({
   }
 
   const runSearch = useCallback(
-    async ({ overrideQuery, overrideMode, overrideChannel, nextPage = 1, append = false } = {}) => {
+    async ({
+      overrideQuery,
+      overrideMode,
+      overrideChannel,
+      overrideVideoIds,
+      overridePlaylist,
+      skipAutoDetect = false,
+      nextPage = 1,
+      append = false,
+    } = {}) => {
       const q = String(overrideQuery !== undefined ? overrideQuery : query).trim()
-      const m = overrideMode || mode
+      let m = overrideMode || mode
       const ch = overrideChannel !== undefined ? overrideChannel : selectedChannel
       if (!q) {
         toast.error("กรุณาพิมพ์คำที่ต้องการค้นหา")
         return
+      }
+
+      if (!append && !skipAutoDetect && m !== "ai" && shouldAutoSwitchToAi(q)) {
+        m = "ai"
+        setMode("ai")
+        toast("สลับเป็นโหมด AI อัตโนมัติเพื่อค้นหาจากประโยคให้แม่นยำขึ้น", { icon: "✨" })
       }
 
       if (searchAbortRef.current) {
@@ -293,6 +334,22 @@ export default function YouTubeTranscriptSearch({
       }
       const controller = new AbortController()
       searchAbortRef.current = controller
+
+      const isPlaylistUpdate = overridePlaylist !== undefined
+      const effectivePlaylist = append
+        ? selectedPlaylist
+        : isPlaylistUpdate
+          ? overridePlaylist
+          : null
+
+      const effectiveVideoIds =
+        overrideVideoIds !== undefined
+          ? overrideVideoIds
+          : effectivePlaylist?.video_ids?.length
+            ? effectivePlaylist.video_ids
+            : overrideChannel !== undefined && overrideChannel !== selectedChannel
+              ? []
+              : selectedVideoIds
 
       setSubView("search")
       setFilterOpen(false)
@@ -302,11 +359,17 @@ export default function YouTubeTranscriptSearch({
       } else {
         setLoading(true)
         setHasSearched(true)
+        setActiveInlineClip(null)
+        setAiCluesOpen(false)
         setExpandedClipsMap({})
         setResultFilter("all")
         setResultCounts(null)
         setSuggestedMode(null)
         setSuggestedReason(null)
+        setSelectedPlaylist(effectivePlaylist)
+        if (!isPlaylistUpdate) {
+          setRelatedPlaylists([])
+        }
         setLastSearchedQuery(q)
         setLastSearchedMode(m)
         pushHistory(q)
@@ -318,7 +381,7 @@ export default function YouTubeTranscriptSearch({
           query: q,
           mode: m,
           channelName: ch,
-          videoIds: overrideChannel !== undefined && overrideChannel !== selectedChannel ? [] : selectedVideoIds,
+          videoIds: effectiveVideoIds,
           page: nextPage,
           pageSize: 20,
           signal: controller.signal,
@@ -335,6 +398,11 @@ export default function YouTubeTranscriptSearch({
           setResults(incoming)
           setAiHint(data?.ai_hint || "")
           setExpandedQueries(Array.isArray(data?.expanded_queries) ? data.expanded_queries : [])
+          setRefineSuggestions(Array.isArray(data?.refine_suggestions) ? data.refine_suggestions : [])
+          const incomingPlaylists = Array.isArray(data?.related_playlists) ? data.related_playlists : []
+          if (!effectivePlaylist || incomingPlaylists.length > 0) {
+            setRelatedPlaylists(incomingPlaylists)
+          }
           setResultCounts(data?.result_counts || null)
           setSuggestedMode(data?.suggested_mode || null)
           setSuggestedReason(data?.suggested_reason || null)
@@ -358,7 +426,7 @@ export default function YouTubeTranscriptSearch({
         setLoadingMore(false)
       }
     },
-    [query, mode, selectedChannel, selectedVideoIds, pushHistory, onSyncUrl]
+    [query, mode, selectedChannel, selectedVideoIds, selectedPlaylist, pushHistory, onSyncUrl]
   )
 
   useEffect(() => {
@@ -375,12 +443,73 @@ export default function YouTubeTranscriptSearch({
     setError(null)
     setAiHint("")
     setExpandedQueries([])
+    setRefineSuggestions([])
+    setAiCluesOpen(false)
+    setRelatedPlaylists([])
+    setSelectedPlaylist(null)
+    setActiveInlineClip(null)
     setResultCounts(null)
     setResultFilter("all")
     setSuggestedMode(null)
     setSuggestedReason(null)
     setLastSearchedQuery("")
     onSyncUrl?.({ q: "", mode, channel: selectedChannel })
+  }
+
+  const handleToggleInlineClip = ({ key, videoId, start }) => {
+    setActiveInlineClip((prev) =>
+      prev && prev.key === key ? null : { key, videoId, start: Math.max(0, Math.floor(Number(start) || 0)) }
+    )
+  }
+
+  const handleSelectPlaylist = (playlistKey) => {
+    if (!playlistKey) {
+      if (selectedPlaylist) {
+        runSearch({
+          overrideQuery: lastSearchedQuery || query.trim(),
+          overrideMode: lastSearchedMode,
+          overrideVideoIds: selectedVideoIds,
+          overridePlaylist: null,
+          skipAutoDetect: true,
+        })
+      }
+      return
+    }
+    const found = relatedPlaylists.find((pl, idx) => getPlaylistKey(pl, idx) === playlistKey)
+    if (!found) return
+    const ids = Array.isArray(found.video_ids) ? found.video_ids : []
+    runSearch({
+      overrideQuery: lastSearchedQuery || query.trim(),
+      overrideMode: lastSearchedMode,
+      overrideVideoIds: ids,
+      overridePlaylist: { ...found, _key: playlistKey },
+      skipAutoDetect: true,
+    })
+  }
+
+  const handleClearPlaylist = () => {
+    if (!selectedPlaylist) return
+    runSearch({
+      overrideQuery: lastSearchedQuery || query.trim(),
+      overrideMode: lastSearchedMode,
+      overrideVideoIds: selectedVideoIds,
+      overridePlaylist: null,
+      skipAutoDetect: true,
+    })
+  }
+
+  const handleApplyRefineHint = (hint) => {
+    const cleanHint = String(hint || "").trim()
+    if (!cleanHint) return
+    const base = String(lastSearchedQuery || query).trim()
+    const nextQuery = base ? `${base} ${cleanHint}` : cleanHint
+    setQuery(nextQuery)
+    setMode("ai")
+    runSearch({
+      overrideQuery: nextQuery,
+      overrideMode: "ai",
+      skipAutoDetect: true,
+    })
   }
 
   const handleLoadAllClipMatches = async (resultItem) => {
@@ -415,6 +544,7 @@ export default function YouTubeTranscriptSearch({
 
   const handleOpenTranscript = async ({ videoId, title, start = null }) => {
     setPlayerState(null)
+    setActiveInlineClip(null)
     const cached = transcriptCacheRef.current[videoId]
     if (cached) {
       setTranscriptModal({
@@ -456,6 +586,7 @@ export default function YouTubeTranscriptSearch({
   }
 
   const handleOpenPlayer = ({ videoId, title, start, timestamp, text, matches = [] }) => {
+    setActiveInlineClip(null)
     setTranscriptModal((prev) => (prev.open ? { ...prev, open: false } : prev))
     setPlayerState({
       videoId,
@@ -677,79 +808,121 @@ export default function YouTubeTranscriptSearch({
               const ts = m.timestamp || formatSeconds(startSec)
               const saved = isBookmarked(item.video_id, startSec)
               const parts = splitHighlightParts(m.text, highlightTerms)
+              const inlineKey = `${item.video_id}:${startSec}:${idx}`
+              const isInlineOpen = activeInlineClip?.key === inlineKey
 
               return (
-                <div key={`${startSec}-${idx}`} className="yts-match-row">
-                  <button
-                    type="button"
-                    className="yts-time-pill clickable"
-                    onClick={() =>
-                      handleOpenPlayer({
-                        videoId: item.video_id,
-                        title: item.title,
-                        start: startSec,
-                        timestamp: ts,
-                        text: m.text,
-                        matches,
-                      })
-                    }
-                    title="กดเพื่อเล่นคลิปตรงวินาทีนี้"
-                  >
-                    <i className="ti ti-player-play" /> {ts}
-                  </button>
-
-                  <div
-                    className="yts-match-text"
-                    onClick={() =>
-                      handleOpenPlayer({
-                        videoId: item.video_id,
-                        title: item.title,
-                        start: startSec,
-                        timestamp: ts,
-                        text: m.text,
-                        matches,
-                      })
-                    }
-                  >
-                    {parts.map((p, i) =>
-                      p.match ? (
-                        <mark key={i} className="yts-mark">
-                          {p.text}
-                        </mark>
-                      ) : (
-                        <span key={i}>{p.text}</span>
-                      )
-                    )}
-                  </div>
-
-                  <div className="yts-line-actions">
+                <div key={`${startSec}-${idx}`} className="yts-match-entry">
+                  <div className={`yts-match-row ${isInlineOpen ? "is-playing" : ""}`}>
                     <button
                       type="button"
-                      className={`yts-mini-icon-btn ${saved ? "saved" : ""}`}
+                      className="yts-time-pill clickable"
                       onClick={() =>
-                        toggleBookmark({
+                        handleOpenPlayer({
                           videoId: item.video_id,
-                          videoTitle: item.title,
-                          text: m.text,
+                          title: item.title,
                           start: startSec,
                           timestamp: ts,
+                          text: m.text,
+                          matches,
                         })
                       }
-                      title={saved ? "ลบออกจากบุ๊กมาร์ก" : "บันทึกช่วงเวลานี้"}
-                      aria-label="บันทึกช่วงเวลา"
+                      title="กดเพื่อเปิดหน้าต่างเล่นคลิปเต็ม"
                     >
-                      <i className={`ti ${saved ? "ti-bookmark-filled" : "ti-bookmark"}`} />
+                      <i className="ti ti-player-play" /> {ts}
                     </button>
+
+                    <div
+                      className="yts-match-text"
+                      onClick={() =>
+                        handleToggleInlineClip({
+                          key: inlineKey,
+                          videoId: item.video_id,
+                          start: startSec,
+                        })
+                      }
+                    >
+                      {parts.map((p, i) =>
+                        p.match ? (
+                          <mark key={i} className="yts-mark">
+                            {p.text}
+                          </mark>
+                        ) : (
+                          <span key={i}>{p.text}</span>
+                        )
+                      )}
+                    </div>
+
                     <button
                       type="button"
-                      className="yts-mini-icon-btn"
-                      onClick={() => copyMatchLink(item.video_id, item.title, m)}
-                      title="คัดลอกข้อความและลิงก์"
-                      aria-label="คัดลอก"
+                      className={`yts-inline-play-btn ${isInlineOpen ? "active" : ""}`}
+                      onClick={() =>
+                        handleToggleInlineClip({
+                          key: inlineKey,
+                          videoId: item.video_id,
+                          start: startSec,
+                        })
+                      }
+                      title={isInlineOpen ? "ปิดคลิป" : "ฟังช่วงนี้แบบย่อใต้บรรทัด"}
                     >
-                      <i className="ti ti-copy" />
+                      <i className={`ti ${isInlineOpen ? "ti-player-stop-filled" : "ti-headphones"}`} />
+                      <span>{isInlineOpen ? "ปิดคลิป" : "ฟังช่วงนี้"}</span>
                     </button>
+
+                    <div className="yts-line-actions">
+                      <button
+                        type="button"
+                        className={`yts-mini-icon-btn ${saved ? "saved" : ""}`}
+                        onClick={() =>
+                          toggleBookmark({
+                            videoId: item.video_id,
+                            videoTitle: item.title,
+                            text: m.text,
+                            start: startSec,
+                            timestamp: ts,
+                          })
+                        }
+                        title={saved ? "ลบออกจากบุ๊กมาร์ก" : "บันทึกช่วงเวลานี้"}
+                        aria-label="บันทึกช่วงเวลา"
+                      >
+                        <i className={`ti ${saved ? "ti-bookmark-filled" : "ti-bookmark"}`} />
+                      </button>
+                      <button
+                        type="button"
+                        className="yts-mini-icon-btn"
+                        onClick={() => copyMatchLink(item.video_id, item.title, m)}
+                        title="คัดลอกข้อความและลิงก์"
+                        aria-label="คัดลอก"
+                      >
+                        <i className="ti ti-copy" />
+                      </button>
+                    </div>
                   </div>
+
+                  {isInlineOpen && (
+                    <div className="yts-inline-player">
+                      <div className="yts-inline-player-bar">
+                        <span className="yts-inline-player-label">
+                          <i className="ti ti-brand-youtube" /> กำลังเล่นช่วง {ts}
+                        </span>
+                        <button
+                          type="button"
+                          className="yts-inline-close-btn"
+                          onClick={() => setActiveInlineClip(null)}
+                        >
+                          <i className="ti ti-x" /> ปิดคลิป
+                        </button>
+                      </div>
+                      <div className="yts-inline-player-frame">
+                        <iframe
+                          src={`https://www.youtube.com/embed/${encodeURIComponent(item.video_id)}?start=${startSec}&autoplay=1&rel=0`}
+                          title={`${item.title || item.video_id} (${ts})`}
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                          allowFullScreen
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
               )
             })}
@@ -862,7 +1035,11 @@ export default function YouTubeTranscriptSearch({
                 onClick={() => {
                   setMode(m.id)
                   if (hasSearched && (lastSearchedQuery || query.trim())) {
-                    runSearch({ overrideQuery: query.trim() || lastSearchedQuery, overrideMode: m.id })
+                    runSearch({
+                      overrideQuery: query.trim() || lastSearchedQuery,
+                      overrideMode: m.id,
+                      skipAutoDetect: true,
+                    })
                   }
                 }}
               >
@@ -1242,6 +1419,32 @@ export default function YouTubeTranscriptSearch({
                 </div>
               )}
 
+              {!hasSearched && (
+                <div className="yts-starter-row">
+                  <span className="yts-starter-label">เริ่มจากเรื่อง:</span>
+                  <div className="yts-starter-chips">
+                    {BEGINNER_TOPICS.map((item) => (
+                      <button
+                        key={item.label}
+                        type="button"
+                        className="yts-starter-btn"
+                        onClick={() => {
+                          setQuery(item.query)
+                          setMode(item.mode)
+                          runSearch({
+                            overrideQuery: item.query,
+                            overrideMode: item.mode,
+                            skipAutoDetect: true,
+                          })
+                        }}
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="yts-chip-row">
                 {(activeModeObj.examples || []).map((topic) => (
                   <button
@@ -1351,6 +1554,48 @@ export default function YouTubeTranscriptSearch({
                   ))}
               </div>
 
+              {/* Series Dropdown from data.related_playlists */}
+              {relatedPlaylists.length > 0 && (
+                <div className="yts-series-bar">
+                  <div className="yts-series-select-wrap">
+                    <i className="ti ti-playlist yts-series-icon" />
+                    <select
+                      className="yts-series-select"
+                      value={selectedPlaylist?._key || ""}
+                      onChange={(e) => handleSelectPlaylist(e.target.value)}
+                      aria-label="เลือกชุดซีรีส์"
+                    >
+                      <option value="">
+                        เลือกชุดซีรีส์ (ทั้งหมด {relatedPlaylists.length} ชุด)...
+                      </option>
+                      {relatedPlaylists.map((pl, idx) => {
+                        const key = getPlaylistKey(pl, idx)
+                        return (
+                          <option key={key} value={key}>
+                            {pl.title} ({Number(pl.match_count || 0)} คลิป)
+                          </option>
+                        )
+                      })}
+                    </select>
+                  </div>
+
+                  {selectedPlaylist && (
+                    <span className="yts-series-active-chip">
+                      <span className="yts-series-chip-text">{selectedPlaylist.title}</span>
+                      <button
+                        type="button"
+                        className="yts-series-chip-clear"
+                        onClick={handleClearPlaylist}
+                        aria-label="ล้างตัวกรองชุดซีรีส์"
+                        title="ล้างตัวกรองชุดซีรีส์"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  )}
+                </div>
+              )}
+
               <div className="yts-results-meta">
                 <span>
                   พบ <strong>{totalVideos.toLocaleString()}</strong> คลิป
@@ -1362,7 +1607,11 @@ export default function YouTubeTranscriptSearch({
                     title={resolvedSuggestion.reason || undefined}
                     onClick={() => {
                       setMode(suggestedModeObj.id)
-                      runSearch({ overrideQuery: lastSearchedQuery, overrideMode: suggestedModeObj.id })
+                      runSearch({
+                        overrideQuery: lastSearchedQuery,
+                        overrideMode: suggestedModeObj.id,
+                        skipAutoDetect: true,
+                      })
                     }}
                   >
                     ลองแบบ “{suggestedModeObj.label}” →
@@ -1370,10 +1619,61 @@ export default function YouTubeTranscriptSearch({
                 )}
               </div>
 
-              {aiHint && (
-                <div className="yts-ai-hint">
-                  <i className="ti ti-sparkles" />
-                  <span>{aiHint}</span>
+              {(aiHint || expandedQueries.length > 0 || refineSuggestions.length > 0) && (
+                <div className="yts-ai-hint-box">
+                  <div className="yts-ai-hint-row">
+                    <div className="yts-ai-hint-summary">
+                      <i className="ti ti-sparkles" />
+                      <span title={aiHint || undefined}>
+                        {aiHint || "AI ขยายคำค้นหาให้แล้ว"}
+                      </span>
+                    </div>
+                    {(expandedQueries.length > 0 || refineSuggestions.length > 0) && (
+                      <button
+                        type="button"
+                        className="yts-ai-toggle-btn"
+                        aria-expanded={aiCluesOpen}
+                        onClick={() => setAiCluesOpen((v) => !v)}
+                      >
+                        {aiCluesOpen ? "ซ่อนเบาะแส ▲" : "เพิ่มเบาะแส ▼"}
+                      </button>
+                    )}
+                  </div>
+
+                  {aiCluesOpen && (expandedQueries.length > 0 || refineSuggestions.length > 0) && (
+                    <div className="yts-ai-clues-panel">
+                      {expandedQueries.length > 0 && (
+                        <div className="yts-ai-clues-group">
+                          <span className="yts-ai-clues-label">คำค้นที่ขยายเพิ่ม:</span>
+                          <div className="yts-ai-clues-chips">
+                            {expandedQueries.map((eq, i) => (
+                              <span key={`${eq}-${i}`} className="yts-expanded-tag">
+                                {eq}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {refineSuggestions.length > 0 && (
+                        <div className="yts-ai-clues-group">
+                          <span className="yts-ai-clues-label">เพิ่มเบาะแสเพื่อเจาะจงขึ้น:</span>
+                          <div className="yts-ai-clues-chips">
+                            {refineSuggestions.map((hint, i) => (
+                              <button
+                                key={`${hint}-${i}`}
+                                type="button"
+                                className="yts-refine-btn"
+                                onClick={() => handleApplyRefineHint(hint)}
+                              >
+                                + {hint}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -1389,7 +1689,11 @@ export default function YouTubeTranscriptSearch({
                       className="yts-fallback-btn"
                       onClick={() => {
                         setMode(suggestedModeObj.id)
-                        runSearch({ overrideQuery: lastSearchedQuery, overrideMode: suggestedModeObj.id })
+                        runSearch({
+                          overrideQuery: lastSearchedQuery,
+                          overrideMode: suggestedModeObj.id,
+                          skipAutoDetect: true,
+                        })
                       }}
                     >
                       <i className={`ti ${suggestedModeObj.icon}`} /> ลองค้นแบบ “{suggestedModeObj.label}”
