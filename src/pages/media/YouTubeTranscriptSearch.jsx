@@ -51,12 +51,12 @@ const SEARCH_MODES = [
 ]
 
 const BEGINNER_TOPICS = [
-  { label: "ใจไม่สงบ / บททดสอบ", query: "บททดสอบ ใจไม่สงบ ความเครียด", mode: "ai" },
-  { label: "การเงิน / ดอกเบี้ย", query: "ดอกเบี้ย", mode: "smart" },
-  { label: "ครอบครัว / แต่งงาน", query: "แต่งงาน ครอบครัว", mode: "smart" },
-  { label: "ละหมาด / มือใหม่", query: "การละหมาด", mode: "smart" },
-  { label: "สงสัยเรื่องพระเจ้า", query: "พิสูจน์การมีอยู่ของพระเจ้า", mode: "ai" },
-  { label: "แนะนำหนังสือ", query: "แนะนำหนังสือ", mode: "smart" },
+  { label: "ใจไม่สงบ / บททดสอบ", sub: "ความเครียดและบททดสอบ", icon: "ti-heart-handshake", tone: "teal", query: "บททดสอบ ใจไม่สงบ ความเครียด", mode: "ai" },
+  { label: "การเงิน / ดอกเบี้ย", sub: "หุก่มการเงินและริบา", icon: "ti-coins", tone: "amber", query: "ดอกเบี้ย", mode: "smart" },
+  { label: "ครอบครัว / แต่งงาน", sub: "ชีวิตคู่และการครองเรือน", icon: "ti-home-heart", tone: "rose", query: "แต่งงาน ครอบครัว", mode: "smart" },
+  { label: "ละหมาด / มือใหม่", sub: "พื้นฐานและวิธีปฏิบัติ", icon: "ti-sparkles", tone: "teal", query: "การละหมาด", mode: "smart" },
+  { label: "สงสัยเรื่องพระเจ้า", sub: "หลักฐานการมีอยู่ของอัลลอฮ์", icon: "ti-bulb", tone: "indigo", query: "พิสูจน์การมีอยู่ของพระเจ้า", mode: "ai" },
+  { label: "แนะนำหนังสือ", sub: "ตำราและแนวทางการอ่าน", icon: "ti-book-2", tone: "emerald", query: "แนะนำหนังสือ", mode: "smart" },
 ]
 
 const AI_AUTO_DETECT_REGEX =
@@ -1564,7 +1564,7 @@ export default function YouTubeTranscriptSearch({
                   <button
                     key={item.label}
                     type="button"
-                    className="yts-starter-btn"
+                    className={`yts-starter-card tone-${item.tone}`}
                     onClick={() => {
                       setQuery(item.query)
                       setMode(item.mode)
@@ -1575,7 +1575,14 @@ export default function YouTubeTranscriptSearch({
                       })
                     }}
                   >
-                    {item.label}
+                    <span className="yts-starter-icon">
+                      <i className={`ti ${item.icon}`} />
+                    </span>
+                    <span className="yts-starter-copy">
+                      <span className="yts-starter-title">{item.label}</span>
+                      <span className="yts-starter-sub">{item.sub}</span>
+                    </span>
+                    <i className="ti ti-arrow-up-right yts-starter-arrow" />
                   </button>
                 ))}
               </div>
