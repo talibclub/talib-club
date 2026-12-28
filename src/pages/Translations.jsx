@@ -129,21 +129,37 @@ export default function Translations({ go, ctx }) {
         canonical={`${BASE_URL}/translations`}
       />
 
-      {/* Native Talib Club Page Header (exact match with Articles.jsx & Library.jsx) */}
-      <div style={{ marginBottom: 24 }}>
-        <div style={{ marginBottom: 10 }}>
+      {/* Unified Editorial Page Header matching Articles.jsx */}
+      <div style={{ marginBottom: 16 }}>
+        <h1 style={{ marginBottom: 8 }}>บทความ</h1>
+        <p style={{ margin: 0 }}>บทความวิชาการอิสลามแปลภาษาไทยจากแหล่งอ้างอิงสะลัฟ (Abu Iyaad, Abu Khadeejah และ SPUBS)</p>
+      </div>
+
+      {/* Editorial Underline Tabs */}
+      <nav className="articles-editorial-tabs" aria-label="หมวดคลังบทความ">
+        <div className="articles-editorial-tab-group" role="tablist">
           <button
             type="button"
-            className="btn btn-outline"
+            role="tab"
+            aria-selected="false"
+            className="articles-editorial-tab"
             onClick={() => go("articles")}
-            style={{ padding: "5px 12px", fontSize: 12 }}
           >
-            <i className="ti ti-arrow-left" style={{ marginRight: 4 }} /> บทความ Talib Club
+            บทความ Talib Club
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected="true"
+            className="articles-editorial-tab active"
+          >
+            คลังบทความแปล
           </button>
         </div>
-        <h1 style={{ marginBottom: 8 }}>คลังบทความแปล</h1>
-        <p style={{ margin: 0 }}>บทความวิชาการอิสลามแปลภาษาไทยจากเครือข่าย Abu Iyaad, Abu Khadeejah และ SPUBS</p>
-      </div>
+        {!loading && items.length > 0 && (
+          <span className="articles-editorial-count">{items.length.toLocaleString()} เรื่อง</span>
+        )}
+      </nav>
 
       {/* Native Talib Club Search + Filter Toggle Bar (exact match with Library.jsx) */}
       <div style={{ display: "flex", gap: 8, marginBottom: showFilters ? 12 : 24 }}>

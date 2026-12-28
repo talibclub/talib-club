@@ -872,7 +872,7 @@ export default function Nav({ page, go, theme, setTheme, authState, readingSessi
 
 function isNavActive(page, id) {
   if (page === id) return true
-  if (id === "articles" && page === "article") return true
+  if (id === "articles" && (page === "article" || page === "translations" || page === "translation")) return true
   if (id === "library" && page === "library-detail") return true
   if (id === "media" && page === "media-detail") return true
   if (id === "openhouse" && page === "openhouse-campus") return true

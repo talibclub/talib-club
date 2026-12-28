@@ -698,22 +698,39 @@ export async function fetchArticleBlocks(url) {
     if (articleTag) contentHtml = articleTag[1]
   }
 
-  // SPUBS ColdFusion fallback: pick the richest <td ...> content cell
-  if (!contentHtml && source.engine === "spubs") {
-    const tdRegex = /<td\b[^>]*>([\s\S]*?)<\/td>/gi
-    let best = ""
-    let bestLen = 0
-    let m
-    while ((m = tdRegex.exec(html))) {
-      const candidate = m[1]
-      if (/<table\b/i.test(candidate)) continue
-      const len = cleanText(candidate).length
-      if (len > bestLen) {
-        bestLen = len
-        best = candidate
+  // SPUBS ColdFusion fallback (shariah.ws, aqidah.com, tawhidfirst.com, manhaj.com, spubs.com, etc.)
+  if (!contentHtml) {
+    // Pattern 1: Content starts right after the AddThis toolbar table
+    const addThisIdx = html.search(/<!--\s*AddThis Button END\s*-->/i)
+    if (addThisIdx !== -1) {
+      const afterAddThis = html.slice(addThisIdx)
+      const tableEnd = afterAddThis.search(/<\/table>/i)
+      if (tableEnd !== -1) {
+        let slice = afterAddThis.slice(tableEnd + 8)
+        const stopIdx = slice.search(
+          /(?:<!--\s*End\s+(?:Article|Content)|<div[^>]*class=["'][^"']*(?:related|footer|comments)[^"']*["']|Related\s+Articles\s*:|<\/body>)/i
+        )
+        if (stopIdx > 200) slice = slice.slice(0, stopIdx)
+        if (cleanText(slice).length > 150) contentHtml = slice
       }
     }
-    if (bestLen > 200) contentHtml = best
+    // Pattern 2: Fallback to richest <td> content cell (allowing inner layout tables only if no clean cell found)
+    if (!contentHtml) {
+      const tdRegex = /<td\b[^>]*>([\s\S]*?)<\/td>/gi
+      let best = ""
+      let bestLen = 0
+      let m
+      while ((m = tdRegex.exec(html))) {
+        const candidate = m[1]
+        if (/<table\b/i.test(candidate)) continue
+        const len = cleanText(candidate).length
+        if (len > bestLen) {
+          bestLen = len
+          best = candidate
+        }
+      }
+      if (bestLen > 200) contentHtml = best
+    }
   }
 
   if (!contentHtml) {

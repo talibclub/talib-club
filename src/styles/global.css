@@ -3118,3 +3118,95 @@ body.dark .reader-btn.on {
   animation: skeletonShimmer 1.5s infinite;
 }
 
+
+
+/* Editorial Underline Tabs for Articles / Translations */
+.articles-editorial-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--br);
+  margin-bottom: 24px;
+}
+
+.articles-editorial-tab-group {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.articles-editorial-tab-group::-webkit-scrollbar {
+  display: none;
+}
+
+.articles-editorial-tab {
+  position: relative;
+  border: none;
+  background: transparent;
+  padding: 10px 2px 12px;
+  font-family: inherit;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--t3);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.16s ease;
+}
+
+.articles-editorial-tab:hover {
+  color: var(--text);
+}
+
+.articles-editorial-tab.active {
+  color: var(--teal);
+  font-weight: 600;
+}
+
+.articles-editorial-tab.active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--teal);
+  border-radius: 2px 2px 0 0;
+}
+
+.articles-editorial-saved-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: none;
+  background: transparent;
+  padding: 6px 8px;
+  border-radius: 8px;
+  color: var(--t2);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.articles-editorial-saved-link i {
+  color: var(--teal);
+  font-size: 14px;
+}
+
+.articles-editorial-saved-link:hover {
+  color: var(--teal);
+  background: var(--teal-bg);
+}
+
+.articles-editorial-count {
+  font-size: 12.5px;
+  color: var(--t3);
+  white-space: nowrap;
+  flex-shrink: 0;
+}

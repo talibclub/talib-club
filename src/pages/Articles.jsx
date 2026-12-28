@@ -28,8 +28,6 @@ export default function Articles({ go, authState, ctx }) {
   }, [ctx?.search])
 
   const isLoggedIn = !!authState?.user;
-  const isLocalhost = typeof window !== "undefined" && (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
-  const showTranslationsPreview = isLocalhost;
 
   const types = [{ id: "all", label: "ทั้งหมด" }, ...(taxonomy.articleTypes || [])]
   const categories = [{ id: "all", label: "ทั้งหมด" }, ...(taxonomy.articleCategories || [])]
@@ -183,48 +181,44 @@ export default function Articles({ go, authState, ctx }) {
         description="รวมบทความวิชาการอิสลามแนวทางสะลัฟ ครอบคลุมอากีดะฮ์ ฟิกฮ์ ซีเราะฮ์ ฮะดีษ ตัฟซีร และสังคมศาสตร์อิสลาม"
         canonical={`${BASE_URL}/articles`}
       />
-      {/* แสดงปุ่มสลับคลังบทความแปลเฉพาะบน Localhost หรือทีม Staff (ยังไม่เปิดสาธารณะบนเว็บจริงจนกว่าจะแปลพร้อม) */}
-      {showTranslationsPreview && (
-        <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap" }}>
-          <button
-            type="button"
-            className="btn btn-teal"
-            style={{ borderRadius: 99, padding: "7px 16px", fontSize: 13 }}
-          >
-            <i className="ti ti-file-text" style={{ marginRight: 6 }} />
-            บทความ Talib Club
-          </button>
-          <button
-            type="button"
-            className="btn btn-outline"
-            onClick={() => go("translations")}
-            style={{ borderRadius: 99, padding: "7px 16px", fontSize: 13 }}
-          >
-            <i className="ti ti-language" style={{ marginRight: 6 }} />
-            คลังบทความแปล (พรีวิว)
-          </button>
-        </div>
-      )}
-
-      <div style={{ marginBottom: 28 }}>
+      <div style={{ marginBottom: 16 }}>
         <h1 style={{ marginBottom: 8 }}>บทความ</h1>
         <p>คลังบทความวิชาการอิสลาม จัดหมวดหมู่และซีรีส์ให้ค้นหาง่าย</p>
         <ContentStatusBanner loading={loading} error={error} isUsingFallback={isUsingFallback} />
       </div>
 
-      {/* ปุ่มลัดเข้าดูคลังส่วนตัว (โชว์เฉพาะคนล็อกอิน) */}
-      {isLoggedIn && (
-        <div style={{ marginBottom: 24 }}>
+      {/* Editorial Underline Tabs (native publication IA) */}
+      <nav className="articles-editorial-tabs" aria-label="หมวดคลังบทความ">
+        <div className="articles-editorial-tab-group" role="tablist">
           <button
-            onClick={() => go("member", { view: "saved-articles" })}
-            className="btn btn-outline"
-            style={{ padding: "8px 16px", borderRadius: 8, display: "inline-flex", alignItems: "center", gap: 8, fontSize: 13 }}
+            type="button"
+            role="tab"
+            aria-selected="true"
+            className="articles-editorial-tab active"
           >
-            <i className="ti ti-bookmark-filled" style={{ color: "var(--teal)" }}></i>
-            เปิดดูบทความที่บันทึกไว้ในคลังส่วนตัว
+            บทความ Talib Club
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected="false"
+            className="articles-editorial-tab"
+            onClick={() => go("translations")}
+          >
+            คลังบทความแปล
           </button>
         </div>
-      )}
+        {isLoggedIn && (
+          <button
+            type="button"
+            onClick={() => go("member", { view: "saved-articles" })}
+            className="articles-editorial-saved-link"
+          >
+            <i className="ti ti-bookmark-filled" />
+            <span>ที่บันทึกไว้</span>
+          </button>
+        )}
+      </nav>
 
       {selectedSeries ? (
         <div>
