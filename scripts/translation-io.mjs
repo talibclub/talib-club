@@ -116,6 +116,7 @@ async function cmdFetch() {
     elements: extracted.elements || [],
     audioUrls: extracted.audioUrls || [],
     pdfLinks: extracted.pdfLinks || [],
+    footnotes: extracted.footnotes || [],
   }
   const text = JSON.stringify(payload, null, 2)
   if (out) {
@@ -157,6 +158,7 @@ async function cmdSave() {
 
   const audioUrls = Array.isArray(data.audioUrls) ? data.audioUrls : (Array.isArray(prev.audioUrls) ? prev.audioUrls : [])
   const pdfLinks = Array.isArray(data.pdfLinks) ? data.pdfLinks : (Array.isArray(prev.pdfLinks) ? prev.pdfLinks : [])
+  const footnotes = Array.isArray(data.footnotes) ? data.footnotes : (Array.isArray(prev.footnotes) ? prev.footnotes : [])
 
   await ref.set(
     {
@@ -164,6 +166,7 @@ async function cmdSave() {
       paragraphs: translations,
       ...(audioUrls.length > 0 ? { audioUrls } : {}),
       ...(pdfLinks.length > 0 ? { pdfLinks } : {}),
+      ...(footnotes.length > 0 ? { footnotes } : {}),
       status: "In progress",
       aiDraft: true,
       aiProvider: String(data.aiProvider || "antigravity-scholar"),
