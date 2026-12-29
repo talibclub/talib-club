@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { collection, doc, getDoc, getDocs, orderBy, query } from "firebase/firestore"
 import { db } from "../lib/firebase.js"
 import { TRANSLATION_SOURCES, TRANSLATION_SOURCE_MAP, detectSourceFromUrl } from "../data/translationSources.js"
@@ -33,6 +33,69 @@ function formatDateTh(item) {
   if (!ts) return ""
   const d = new Date(ts)
   return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear() + 543}`
+}
+
+function FilterDropdown({ label, value, options, onChange }) {
+  const [open, setOpen] = useState(false)
+  const wrapRef = useRef(null)
+  const selected = options.find((o) => o.value === value) || options[0]
+
+  useEffect(() => {
+    if (!open) return
+    const handleOutside = (e) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false)
+    }
+    const handleKey = (e) => {
+      if (e.key === "Escape") setOpen(false)
+    }
+    document.addEventListener("mousedown", handleOutside)
+    document.addEventListener("keydown", handleKey)
+    return () => {
+      document.removeEventListener("mousedown", handleOutside)
+      document.removeEventListener("keydown", handleKey)
+    }
+  }, [open])
+
+  return (
+    <div className="tr-dd" ref={wrapRef}>
+      <span className="tr-dd-label">{label}</span>
+      <button
+        type="button"
+        className={`tr-dd-trigger ${open ? "is-open" : ""}`}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span className="tr-dd-text">{selected?.label}</span>
+        <i className={`ti ti-chevron-down tr-dd-chevron ${open ? "is-open" : ""}`} />
+      </button>
+      {open && (
+        <ul className="tr-dd-menu" role="listbox" aria-label={label}>
+          {options.map((opt) => {
+            const active = opt.value === value
+            return (
+              <li key={opt.value} role="option" aria-selected={active}>
+                <button
+                  type="button"
+                  className={`tr-dd-option ${active ? "is-active" : ""}`}
+                  onClick={() => {
+                    onChange(opt.value)
+                    setOpen(false)
+                  }}
+                >
+                  <span className="tr-dd-option-label">{opt.label}</span>
+                  {opt.count !== undefined && (
+                    <span className="tr-dd-option-count">{opt.count.toLocaleString()}</span>
+                  )}
+                  {active && <i className="ti ti-check tr-dd-check" />}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
+  )
 }
 
 function normalizeStaffIndexItem(raw) {
@@ -408,62 +471,309 @@ export default function Translations({ go, ctx, authState }) {
         </button>
       </div>
 
-      {/* Expandable Filter Panel (exact match with Library.jsx — zero horizontal scrollbars!) */}
+      {/* Expandable Filter Panel — Professional custom dropdowns (no double arrows or wrapping) */}
       {showFilters && (
-        <div style={{ background: "var(--bg2)", padding: 16, borderRadius: 16, marginBottom: 24, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 12, alignItems: "end" }}>
-          <label style={{ display: "grid", gap: 6 }}>
-            <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>แหล่งที่มา</span>
-            <select className="filter-select" value={sourceFilter} onChange={(e) => updateFilters({ source: e.target.value })} style={{ width: "100%" }}>
-              <option value="all">-- ทุกเว็บไซต์ ({items.length}) --</option>
-              {TRANSLATION_SOURCES.filter((s) => sourceCounts[s.id] > 0).map((s) => (
-                <option key={s.id} value={s.id}>{s.label} ({sourceCounts[s.id]})</option>
-              ))}
-            </select>
-          </label>
+        <div className="tr-filter-panel">
+          <div className="tr-filter-grid">
+            <FilterDropdown
+              label="แหล่งที่มา"
+              value={sourceFilter}
+              onChange={(val) => updateFilters({ source: val })}
+              options={[
+                { value: "all", label: "ทุกเว็บไซต์", count: items.length },
+                ...TRANSLATION_SOURCES.filter((s) => sourceCounts[s.id] > 0).map((s) => ({
+                  value: s.id,
+                  label: s.label,
+                  count: sourceCounts[s.id],
+                })),
+              ]}
+            />
 
-          <label style={{ display: "grid", gap: 6 }}>
-            <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>หมวดหมู่</span>
-            <select className="filter-select" value={catFilter} onChange={(e) => updateFilters({ cat: e.target.value })} style={{ width: "100%" }}>
-              <option value="all">-- ทุกหมวดหมู่ --</option>
-              {availableCategories.map((c) => (
-                <option key={c} value={c}>{CATEGORY_LABELS[c] || c}</option>
-              ))}
-            </select>
-          </label>
+            <FilterDropdown
+              label="หมวดหมู่"
+              value={catFilter}
+              onChange={(val) => updateFilters({ cat: val })}
+              options={[
+                { value: "all", label: "ทุกหมวดหมู่" },
+                ...availableCategories.map((c) => ({
+                  value: c,
+                  label: CATEGORY_LABELS[c] || c,
+                })),
+              ]}
+            />
 
-          <label style={{ display: "grid", gap: 6 }}>
-            <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>เรียงลำดับ</span>
-            <select className="filter-select" value={sortOrder} onChange={(e) => updateFilters({ sort: e.target.value })} style={{ width: "100%" }}>
-              <option value="newest">เผยแพร่ล่าสุด</option>
-              <option value="title">เรียงตามตัวอักษร ก–ฮ</option>
-            </select>
-          </label>
+            <FilterDropdown
+              label="เรียงลำดับ"
+              value={sortOrder}
+              onChange={(val) => updateFilters({ sort: val })}
+              options={[
+                { value: "newest", label: "เผยแพร่ล่าสุด" },
+                { value: "title", label: "เรียงตามตัวอักษร ก–ฮ" },
+              ]}
+            />
 
-          {isStaff && (
-            <label style={{ display: "grid", gap: 6 }}>
-              <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>สิทธิ์การเข้าถึง (ทีมงาน)</span>
-              <select className="filter-select" value={visibilityFilter} onChange={(e) => updateFilters({ visibility: e.target.value })} style={{ width: "100%" }}>
-                <option value="all">ทั้งหมด ({items.length.toLocaleString()})</option>
-                <option value="public">เผยแพร่สาธารณะ ({(items.length - staffOnlyCount).toLocaleString()})</option>
-                <option value="staff">เฉพาะทีมงาน / แปล AI ({staffOnlyCount.toLocaleString()})</option>
-              </select>
-            </label>
-          )}
+            {isStaff && (
+              <FilterDropdown
+                label="สิทธิ์การเข้าถึง (ทีมงาน)"
+                value={visibilityFilter}
+                onChange={(val) => updateFilters({ visibility: val })}
+                options={[
+                  { value: "all", label: "ทั้งหมด", count: items.length },
+                  { value: "public", label: "เผยแพร่สาธารณะ", count: items.length - staffOnlyCount },
+                  { value: "staff", label: "เฉพาะทีมงาน / แปล AI", count: staffOnlyCount },
+                ]}
+              />
+            )}
+          </div>
 
           {activeFilterCount > 0 && (
-            <button
-              type="button"
-              className="btn btn-outline"
-              onClick={() => updateFilters({ source: "all", cat: "all", sort: "newest", visibility: "all" })}
-              style={{ padding: "8px 14px", fontSize: 12, borderRadius: 10, height: 38 }}
-            >
-              <i className="ti ti-refresh" style={{ fontSize: 14 }} /> ล้างตัวกรอง
-            </button>
+            <div className="tr-filter-footer">
+              <span className="tr-filter-summary">แสดง {entries.length.toLocaleString()} รายการ</span>
+              <button
+                type="button"
+                className="tr-filter-reset"
+                onClick={() => updateFilters({ source: "all", cat: "all", sort: "newest", visibility: "all" })}
+              >
+                <i className="ti ti-rotate-2" style={{ fontSize: 13 }} /> ล้างตัวกรองทั้งหมด
+              </button>
+            </div>
           )}
         </div>
       )}
 
+      {/* Active filter chips (visible even when panel is collapsed) */}
+      {!showFilters && activeFilterCount > 0 && (
+        <div className="tr-active-chips">
+          {sourceFilter !== "all" && (
+            <button type="button" className="tr-chip" onClick={() => updateFilters({ source: "all" })}>
+              <span>{TRANSLATION_SOURCE_MAP[sourceFilter]?.label || sourceFilter}</span>
+              <i className="ti ti-x" />
+            </button>
+          )}
+          {catFilter !== "all" && (
+            <button type="button" className="tr-chip" onClick={() => updateFilters({ cat: "all" })}>
+              <span>{CATEGORY_LABELS[catFilter] || catFilter}</span>
+              <i className="ti ti-x" />
+            </button>
+          )}
+          {sortOrder !== "newest" && (
+            <button type="button" className="tr-chip" onClick={() => updateFilters({ sort: "newest" })}>
+              <span>เรียง ก–ฮ</span>
+              <i className="ti ti-x" />
+            </button>
+          )}
+          {isStaff && visibilityFilter !== "all" && (
+            <button type="button" className="tr-chip" onClick={() => updateFilters({ visibility: "all" })}>
+              <span>{visibilityFilter === "public" ? "เผยแพร่สาธารณะ" : "เฉพาะทีมงาน / แปล AI"}</span>
+              <i className="ti ti-x" />
+            </button>
+          )}
+          <button
+            type="button"
+            className="tr-chip-clear"
+            onClick={() => updateFilters({ source: "all", cat: "all", sort: "newest", visibility: "all" })}
+          >
+            ล้างทั้งหมด
+          </button>
+        </div>
+      )}
+
       <style>{`
+        .tr-filter-panel {
+          background: var(--card);
+          border: 1px solid var(--br);
+          border-radius: 16px;
+          padding: 16px 18px;
+          margin-bottom: 20px;
+          box-shadow: 0 4px 18px rgba(0, 0, 0, 0.03);
+        }
+        .tr-filter-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+          gap: 12px;
+        }
+        .tr-filter-footer {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          margin-top: 12px;
+          padding-top: 12px;
+          border-top: 1px solid var(--br2);
+        }
+        .tr-filter-summary {
+          font-size: 12px;
+          color: var(--t3);
+        }
+        .tr-filter-reset {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          border: none;
+          background: transparent;
+          color: var(--teal);
+          font-family: inherit;
+          font-size: 12.5px;
+          font-weight: 500;
+          cursor: pointer;
+          padding: 4px 8px;
+          border-radius: 8px;
+          transition: background-color 0.15s ease;
+        }
+        .tr-filter-reset:hover {
+          background: var(--teal-bg);
+        }
+        .tr-dd {
+          position: relative;
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+          min-width: 0;
+        }
+        .tr-dd-label {
+          font-size: 11.5px;
+          font-weight: 600;
+          color: var(--t2);
+          letter-spacing: 0.01em;
+        }
+        .tr-dd-trigger {
+          width: 100%;
+          height: 40px;
+          padding: 0 12px;
+          border-radius: 10px;
+          border: 1px solid var(--br);
+          background: var(--bg2);
+          color: var(--text);
+          font-family: inherit;
+          font-size: 13px;
+          font-weight: 500;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          cursor: pointer;
+          text-align: left;
+          transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .tr-dd-trigger:hover {
+          border-color: var(--teal);
+          background: var(--card);
+        }
+        .tr-dd-trigger.is-open {
+          border-color: var(--teal);
+          background: var(--card);
+          box-shadow: 0 0 0 3px var(--teal-bg);
+        }
+        .tr-dd-text {
+          flex: 1;
+          min-width: 0;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        .tr-dd-chevron {
+          font-size: 15px;
+          color: var(--t3);
+          flex-shrink: 0;
+          transition: transform 0.18s ease, color 0.18s ease;
+        }
+        .tr-dd-chevron.is-open {
+          transform: rotate(180deg);
+          color: var(--teal);
+        }
+        .tr-dd-menu {
+          position: absolute;
+          top: calc(100% + 6px);
+          left: 0;
+          right: 0;
+          z-index: 60;
+          list-style: none;
+          margin: 0;
+          padding: 6px;
+          background: var(--card);
+          border: 1px solid var(--br);
+          border-radius: 12px;
+          box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+          max-height: 260px;
+          overflow-y: auto;
+        }
+        .tr-dd-option {
+          width: 100%;
+          border: none;
+          background: transparent;
+          color: var(--text);
+          font-family: inherit;
+          font-size: 13px;
+          padding: 8px 10px;
+          border-radius: 8px;
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          cursor: pointer;
+          text-align: left;
+          transition: background-color 0.12s ease, color 0.12s ease;
+        }
+        .tr-dd-option:hover {
+          background: var(--bg2);
+        }
+        .tr-dd-option.is-active {
+          background: var(--teal-bg);
+          color: var(--teal);
+          font-weight: 600;
+        }
+        .tr-dd-option-label {
+          flex: 1;
+          min-width: 0;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        .tr-dd-option-count {
+          font-size: 11.5px;
+          color: var(--t3);
+          font-variant-numeric: tabular-nums;
+          flex-shrink: 0;
+        }
+        .tr-dd-option.is-active .tr-dd-option-count {
+          color: var(--teal);
+          opacity: 0.85;
+        }
+        .tr-dd-check {
+          font-size: 14px;
+          color: var(--teal);
+          flex-shrink: 0;
+        }
+        .tr-active-chips {
+          display: flex;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 6px;
+          margin: -10px 0 18px 0;
+        }
+        .tr-chip {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          border: 1px solid var(--teal);
+          background: var(--teal-bg);
+          color: var(--teal);
+          font-family: inherit;
+          font-size: 12px;
+          font-weight: 500;
+          padding: 4px 10px;
+          border-radius: 99px;
+          cursor: pointer;
+        }
+        .tr-chip-clear {
+          border: none;
+          background: transparent;
+          color: var(--t3);
+          font-family: inherit;
+          font-size: 12px;
+          cursor: pointer;
+          padding: 4px 6px;
+          text-decoration: underline;
+        }
         .tr-editorial-list {
           background: var(--card);
           border: 1px solid var(--br);
@@ -471,47 +781,66 @@ export default function Translations({ go, ctx, authState }) {
           overflow: hidden;
         }
         .tr-item {
-          padding: 20px 22px;
+          padding: 20px 24px;
           border-top: 1px solid var(--br2);
           cursor: pointer;
-          transition: background-color 0.18s ease;
+          transition: background-color 0.16s ease;
         }
         .tr-item:first-child {
           border-top: 0;
         }
         .tr-item:hover {
-          background: var(--bg2);
+          background: color-mix(in srgb, var(--bg2) 60%, var(--card));
         }
         .tr-item.is-series {
           border-left: 3px solid var(--teal);
-          padding-left: 19px;
+          padding-left: 21px;
         }
         .tr-meta {
           display: flex;
           align-items: center;
           flex-wrap: wrap;
-          gap: 6px;
+          gap: 7px;
           font-size: 12px;
           color: var(--t3);
-          margin-bottom: 6px;
+          margin-bottom: 8px;
+        }
+        .tr-meta-series-pill {
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          padding: 2px 9px;
+          border-radius: 99px;
+          background: var(--teal-bg);
+          color: var(--teal);
+          font-size: 11.5px;
+          font-weight: 600;
         }
         .tr-meta-cat {
           color: var(--teal);
           font-weight: 600;
         }
+        .tr-meta-dot {
+          opacity: 0.55;
+        }
         .tr-meta-lock {
-          color: #a16207;
-          font-weight: 500;
           display: inline-flex;
           align-items: center;
-          gap: 3px;
+          gap: 4px;
+          padding: 2px 8px;
+          border-radius: 99px;
+          background: rgba(189, 122, 19, 0.11);
+          color: #a16207;
+          font-size: 11px;
+          font-weight: 500;
         }
         .tr-title {
-          font-size: clamp(16px, 2.2vw, 18px);
+          font-size: clamp(16px, 2.2vw, 18.5px);
           font-weight: 700;
           color: var(--text);
           line-height: 1.45;
           margin: 0 0 4px 0;
+          transition: color 0.16s ease;
         }
         .tr-item:hover .tr-title {
           color: var(--teal);
@@ -521,7 +850,7 @@ export default function Translations({ go, ctx, authState }) {
           color: var(--t3);
           font-style: italic;
           line-height: 1.45;
-          margin-bottom: 8px;
+          margin-bottom: 10px;
         }
         .tr-excerpt {
           font-size: 13.5px;
@@ -536,46 +865,78 @@ export default function Translations({ go, ctx, authState }) {
         .tr-series-eps {
           display: flex;
           flex-direction: column;
-          gap: 4px;
-          margin-top: 10px;
-          padding-left: 12px;
-          border-left: 2px solid var(--br);
+          margin-top: 12px;
+          background: var(--bg2);
+          border: 1px solid var(--br2);
+          border-radius: 10px;
+          overflow: hidden;
         }
         .tr-series-ep {
           display: flex;
-          align-items: baseline;
-          gap: 8px;
-          padding: 4px 8px;
-          border-radius: 6px;
+          align-items: center;
+          gap: 10px;
+          padding: 9px 12px;
           font-size: 13px;
           color: var(--t2);
-          transition: background-color 0.15s ease, color 0.15s ease;
+          border-top: 1px solid var(--br2);
+          transition: background-color 0.14s ease, color 0.14s ease;
+        }
+        .tr-series-ep:first-child {
+          border-top: 0;
         }
         .tr-series-ep:hover {
           background: var(--teal-bg);
           color: var(--teal);
         }
         .tr-series-ep-num {
-          font-size: 11.5px;
+          font-size: 11px;
           font-weight: 700;
           color: var(--teal);
+          background: var(--card);
+          border: 1px solid var(--br);
+          padding: 2px 7px;
+          border-radius: 6px;
           flex-shrink: 0;
+          white-space: nowrap;
+        }
+        .tr-series-ep:hover .tr-series-ep-num {
+          border-color: var(--teal);
         }
         .tr-series-ep-title {
+          flex: 1;
+          min-width: 0;
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
         }
+        .tr-series-ep-arrow {
+          font-size: 14px;
+          color: var(--t3);
+          opacity: 0.6;
+          flex-shrink: 0;
+          transition: transform 0.14s ease, opacity 0.14s ease;
+        }
+        .tr-series-ep:hover .tr-series-ep-arrow {
+          transform: translateX(2px);
+          opacity: 1;
+          color: var(--teal);
+        }
         .tr-series-foot {
-          display: flex;
+          display: inline-flex;
           align-items: center;
-          justify-content: space-between;
+          gap: 4px;
           margin-top: 12px;
           font-size: 12.5px;
           font-weight: 600;
           color: var(--teal);
         }
         @media (max-width: 600px) {
+          .tr-filter-panel {
+            padding: 14px;
+          }
+          .tr-filter-grid {
+            grid-template-columns: 1fr;
+          }
           .tr-item {
             padding: 16px 15px;
           }
@@ -616,21 +977,18 @@ export default function Translations({ go, ctx, authState }) {
                   onClick={() => updateFilters({ series: s.id })}
                 >
                   <div className="tr-meta">
-                    <span className="tr-meta-cat">
-                      <i className="ti ti-stack-2" style={{ marginRight: 4 }} />
+                    <span className="tr-meta-series-pill">
+                      <i className="ti ti-stack-2" style={{ fontSize: 12 }} />
                       ซีรีส์ · {s.parts.length} ตอน
                     </span>
-                    <span>·</span>
+                    <span className="tr-meta-dot">•</span>
                     <span>{catLabel}</span>
-                    <span>·</span>
+                    <span className="tr-meta-dot">•</span>
                     <span>{src.domain}</span>
                     {s.hasStaffOnly && (
-                      <>
-                        <span>·</span>
-                        <span className="tr-meta-lock">
-                          <i className="ti ti-lock" style={{ fontSize: 11 }} /> เฉพาะทีมงาน
-                        </span>
-                      </>
+                      <span className="tr-meta-lock">
+                        <i className="ti ti-lock" style={{ fontSize: 11 }} /> เฉพาะทีมงาน
+                      </span>
                     )}
                   </div>
 
@@ -649,12 +1007,14 @@ export default function Translations({ go, ctx, authState }) {
                       >
                         <span className="tr-series-ep-num">ตอนที่ {part._partNumber}</span>
                         <span className="tr-series-ep-title">{getPartDisplayTitle(part, s.titleTh)}</span>
+                        <i className="ti ti-chevron-right tr-series-ep-arrow" />
                       </div>
                     ))}
                   </div>
 
                   <div className="tr-series-foot">
-                    <span>ดูครบทั้ง {s.parts.length} ตอน →</span>
+                    <span>ดูครบทั้ง {s.parts.length} ตอน</span>
+                    <i className="ti ti-arrow-right" style={{ fontSize: 14 }} />
                   </div>
                 </article>
               )

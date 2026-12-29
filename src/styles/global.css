@@ -746,6 +746,14 @@ hr {
   width: 100%;
 }
 
+/* Home secondary articles: show 4 cards (2x2) on 2-column tablet layout;
+   keep 3 cards on 3-column desktop and 1-column mobile so rows stay balanced. */
+@media (max-width: 767px), (min-width: 1025px) {
+  .home-secondary-grid > :nth-child(n + 4) {
+    display: none !important;
+  }
+}
+
 .grid-auto {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -2696,7 +2704,13 @@ button.dashboard-card:hover {
   background-repeat: no-repeat;
   background-position: right 10px center;
   background-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.filter-select::picker-icon {
+  display: none;
 }
 
 /* ━━━ Staff Translation Center — Clean Grid Layout ━━━ */

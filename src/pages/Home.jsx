@@ -81,9 +81,9 @@ export default function Home({ go, authState, readingSessions = [], onOpenSearch
     }).length
   }, [books])
 
-  const recentArticles = useMemo(() => (articles || []).filter(a => !a.deleted).slice(0, 4), [articles])
+  const recentArticles = useMemo(() => (articles || []).filter(a => !a.deleted).slice(0, 5), [articles])
   const featuredArticle = recentArticles[0] || null
-  const secondaryArticles = recentArticles.slice(1, 4)
+  const secondaryArticles = recentArticles.slice(1, 5)
 
   const newBooks = useMemo(() => {
     const normalizeYr = (yr) => {
@@ -346,7 +346,7 @@ export default function Home({ go, authState, readingSessions = [], onOpenSearch
             )}
 
             {secondaryArticles.length > 0 && (
-              <div className="grid-art" style={{ marginTop: 16 }}>
+              <div className="grid-art home-secondary-grid" style={{ marginTop: 16 }}>
                 {secondaryArticles.map(a => (
                   <ArticleCard
                     key={a.id}
