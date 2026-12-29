@@ -5,6 +5,7 @@ import { TRANSLATION_SOURCES, TRANSLATION_SOURCE_MAP, detectSourceFromUrl } from
 import PaginationBar from "../components/PaginationBar.jsx"
 import SEOHead, { BASE_URL } from "../components/SEOHead.jsx"
 import { clampPage } from "../utils/pagination.js"
+import { groupTranslationEntries } from "../utils/translationSeries.js"
 
 const ITEMS_PER_PAGE = 12
 
@@ -74,6 +75,7 @@ export default function Translations({ go, ctx, authState }) {
   const catFilter = ctx?.cat || "all"
   const sortOrder = ctx?.sort || "newest"
   const visibilityFilter = isStaff ? (ctx?.visibility || "all") : "public"
+  const selectedSeriesId = ctx?.series || ""
   const requestedPage = parseInt(ctx?.page, 10) || 1
   const [search, setSearch] = useState(() => ctx?.search || "")
 
@@ -137,6 +139,7 @@ export default function Translations({ go, ctx, authState }) {
       cat: catFilter,
       sort: sortOrder,
       visibility: visibilityFilter,
+      series: selectedSeriesId,
       search: patch.search !== undefined ? patch.search : search,
       page: requestedPage,
       ...patch,
@@ -149,7 +152,9 @@ export default function Translations({ go, ctx, authState }) {
       patch.search !== undefined
     ) {
       next.page = 1
+      next.series = ""
     }
+    if (!next.series) delete next.series
     go("translations", next, { replace: true, noScroll: true })
   }
 
@@ -189,10 +194,16 @@ export default function Translations({ go, ctx, authState }) {
     return list
   }, [items, sourceFilter, catFilter, search, sortOrder, isStaff, visibilityFilter])
 
+  const { entries, seriesMap } = useMemo(
+    () => groupTranslationEntries(filtered, sortOrder),
+    [filtered, sortOrder]
+  )
+  const selectedSeries = selectedSeriesId ? seriesMap.get(selectedSeriesId) || null : null
+
   const staffOnlyCount = useMemo(() => items.filter((i) => i._staffOnly).length, [items])
-  const totalPages = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE))
+  const totalPages = Math.max(1, Math.ceil(entries.length / ITEMS_PER_PAGE))
   const currentPage = clampPage(requestedPage, totalPages)
-  const pageItems = filtered.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE)
+  const pageEntries = entries.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE)
   const activeFilterCount =
     (sourceFilter !== "all" ? 1 : 0) +
     (catFilter !== "all" ? 1 : 0) +
@@ -239,6 +250,99 @@ export default function Translations({ go, ctx, authState }) {
         )}
       </nav>
 
+      {/* Series Detail View (when a series is selected) */}
+      {selectedSeries ? (
+        <div>
+          <button
+            type="button"
+            className="btn btn-outline"
+            style={{ marginBottom: 16, display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, padding: "6px 14px", borderRadius: 10 }}
+            onClick={() => updateFilters({ series: "" })}
+          >
+            <i className="ti ti-arrow-left" /> กลับคลังบทความแปล
+          </button>
+
+          <div className="card" style={{ padding: 20, marginBottom: 20, background: "var(--teal-bg)", borderTop: "3px solid var(--teal)" }}>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", marginBottom: 8 }}>
+              <span className="tag tag-teal" style={{ fontSize: 11 }}>
+                <i className="ti ti-stack-2" style={{ marginRight: 4 }} />ซีรีส์ · {selectedSeries.parts.length} ตอน
+              </span>
+              <span className="tag" style={{ fontSize: 11, background: "var(--card)", color: "var(--t2)" }}>{selectedSeries.sourceDomain}</span>
+              {selectedSeries.hasStaffOnly && (
+                <span className="tag" style={{ fontSize: 11, background: "rgba(189, 122, 19, 0.14)", color: "#a16207", display: "inline-flex", alignItems: "center", gap: 3 }}>
+                  <i className="ti ti-lock" style={{ fontSize: 10 }} /> {selectedSeries.allStaffOnly ? "เฉพาะทีมงาน" : "มีตอนเฉพาะทีมงาน"}
+                </span>
+              )}
+            </div>
+            <h2 style={{ fontSize: "clamp(17px, 2.8vw, 21px)", fontWeight: 700, color: "var(--text)", margin: "0 0 6px 0", lineHeight: 1.4 }}>
+              {selectedSeries.titleTh}
+            </h2>
+            {selectedSeries.titleEn && (
+              <div style={{ fontSize: 13, color: "var(--t2)", fontStyle: "italic" }}>{selectedSeries.titleEn}</div>
+            )}
+          </div>
+
+          <div className="tc-stagger-grid" style={{ display: "grid", gap: 10 }}>
+            {selectedSeries.parts.map((part) => {
+              const dateStr = formatDateTh(part)
+              const hasPdf = Array.isArray(part.pdfLinks) && part.pdfLinks.length > 0
+              const hasAudio = Array.isArray(part.audioUrls) && part.audioUrls.length > 0
+              return (
+                <div
+                  key={part.id}
+                  className="card tc-motion-card"
+                  onClick={() => go("translation", { ...part, _series: selectedSeries })}
+                  style={{ padding: "14px 16px", display: "flex", alignItems: "center", gap: 14, cursor: "pointer" }}
+                >
+                  <div
+                    style={{
+                      width: 48,
+                      height: 48,
+                      borderRadius: 10,
+                      background: "var(--teal-bg)",
+                      color: "var(--teal)",
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      flexShrink: 0,
+                      fontWeight: 700,
+                      lineHeight: 1.1,
+                    }}
+                  >
+                    <span style={{ fontSize: 9.5, fontWeight: 500, opacity: 0.85 }}>ตอนที่</span>
+                    <span style={{ fontSize: 16 }}>{part._partNumber}</span>
+                  </div>
+
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 14.5, fontWeight: 600, color: "var(--text)", lineHeight: 1.42, marginBottom: 3 }}>
+                      {part.thaiTitle || part.englishTitle}
+                    </div>
+                    {part.englishTitle && part.thaiTitle && (
+                      <div style={{ fontSize: 11.5, color: "var(--t3)", marginBottom: 5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        {part.englishTitle}
+                      </div>
+                    )}
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", fontSize: 11, color: "var(--t3)" }}>
+                      {part._staffOnly && (
+                        <span className="tag" style={{ fontSize: 10, background: "rgba(189, 122, 19, 0.13)", color: "#a16207", display: "inline-flex", alignItems: "center", gap: 3 }}>
+                          <i className="ti ti-lock" style={{ fontSize: 10 }} /> เฉพาะทีมงาน
+                        </span>
+                      )}
+                      {hasPdf && <span className="tag tag-acc" style={{ fontSize: 10 }}>PDF</span>}
+                      {hasAudio && <span className="tag tag-acc" style={{ fontSize: 10 }}>เสียง</span>}
+                      {dateStr && <span>{dateStr}</span>}
+                    </div>
+                  </div>
+
+                  <i className="ti ti-chevron-right" style={{ fontSize: 18, color: "var(--t3)", flexShrink: 0 }} />
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      ) : (
+        <>
       {/* Native Talib Club Search + Filter Toggle Bar (exact match with Library.jsx) */}
       <div style={{ display: "flex", gap: 8, marginBottom: showFilters ? 12 : 24 }}>
         <div style={{ flex: 1, position: "relative" }}>
@@ -356,13 +460,109 @@ export default function Translations({ go, ctx, authState }) {
         </div>
       ) : error ? (
         <div className="empty">{error}</div>
-      ) : filtered.length === 0 ? (
+      ) : entries.length === 0 ? (
         <div className="empty">
           {items.length === 0 ? "ยังไม่มีบทความที่เผยแพร่ในคลังนี้" : "ไม่พบบทความที่ตรงกับเงื่อนไขที่เลือก"}
         </div>
       ) : (
         <div className="tc-stagger-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: 16 }}>
-          {pageItems.map((item) => {
+          {pageEntries.map((entry) => {
+            if (entry.kind === "series") {
+              const s = entry.series
+              const src = TRANSLATION_SOURCE_MAP[s.sourceId] || detectSourceFromUrl(s.parts[0]?.sourceUrl)
+              const catLabel = CATEGORY_LABELS[String(s.category || "").toLowerCase()] || s.category || "วิชาการ"
+              return (
+                <div
+                  key={entry.id}
+                  className="card tc-motion-card"
+                  style={{
+                    padding: 16,
+                    display: "flex",
+                    flexDirection: "column",
+                    justifyContent: "space-between",
+                    borderTop: "3px solid var(--teal)",
+                  }}
+                >
+                  <div>
+                    <div
+                      style={{ cursor: "pointer", marginBottom: 12 }}
+                      onClick={() => updateFilters({ series: s.id })}
+                    >
+                      <div style={{ display: "flex", gap: 5, flexWrap: "wrap", marginBottom: 8 }}>
+                        <span className="tag tag-teal" style={{ fontSize: 10, display: "inline-flex", alignItems: "center", gap: 3 }}>
+                          <i className="ti ti-stack-2" style={{ fontSize: 11 }} /> ซีรีส์ · {s.parts.length} ตอน
+                        </span>
+                        <span className="tag" style={{ fontSize: 10, background: "var(--bg2)", color: "var(--t2)" }}>{catLabel}</span>
+                        <span className="tag" style={{ fontSize: 10, background: "var(--bg2)", color: "var(--t2)" }}>{src.domain}</span>
+                        {s.hasStaffOnly && (
+                          <span className="tag" style={{ fontSize: 10, background: "rgba(189, 122, 19, 0.13)", color: "#a16207", display: "inline-flex", alignItems: "center", gap: 3 }}>
+                            <i className="ti ti-lock" style={{ fontSize: 10 }} /> เฉพาะทีมงาน
+                          </span>
+                        )}
+                      </div>
+
+                      <div style={{ fontSize: 14.5, fontWeight: 700, color: "var(--text)", lineHeight: 1.4, marginBottom: 4, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+                        {s.titleTh}
+                      </div>
+                      {s.titleEn && (
+                        <div style={{ fontSize: 11.5, color: "var(--t3)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          {s.titleEn}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Preview of first 3 parts */}
+                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                      {s.parts.slice(0, 3).map((part) => (
+                        <div
+                          key={part.id}
+                          onClick={() => go("translation", { ...part, _series: s })}
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 8,
+                            padding: "7px 10px",
+                            borderRadius: 8,
+                            background: "var(--bg2)",
+                            cursor: "pointer",
+                          }}
+                        >
+                          <span style={{ fontSize: 10.5, color: "var(--teal)", fontWeight: 600, background: "var(--teal-bg)", padding: "1px 7px", borderRadius: 5, flexShrink: 0 }}>
+                            ตอน {part._partNumber}
+                          </span>
+                          <span style={{ fontSize: 12, color: "var(--text)", lineHeight: 1.35, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                            {part.thaiTitle || part.englishTitle}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => updateFilters({ series: s.id })}
+                    className="btn btn-outline"
+                    style={{
+                      width: "100%",
+                      marginTop: 12,
+                      height: 34,
+                      borderRadius: 10,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: 6,
+                      fontSize: 12,
+                      borderColor: "rgba(15,110,86,0.28)",
+                      color: "var(--teal)",
+                    }}
+                  >
+                    ดูทุกตอน ({s.parts.length} ตอน) <i className="ti ti-arrow-right" style={{ fontSize: 13 }} />
+                  </button>
+                </div>
+              )
+            }
+
+            const item = entry.item
             const src = TRANSLATION_SOURCE_MAP[item.sourceId] || detectSourceFromUrl(item.sourceUrl)
             const catLabel = CATEGORY_LABELS[String(item.category || "").toLowerCase()] || item.category || "วิชาการ"
             const dateStr = formatDateTh(item)
@@ -446,6 +646,8 @@ export default function Translations({ go, ctx, authState }) {
       )}
 
       <PaginationBar currentPage={currentPage} totalPages={totalPages} onPageChange={(p) => updateFilters({ page: p })} />
+        </>
+      )}
     </div>
   )
 }

@@ -839,6 +839,72 @@ export default function TranslationDetail({ item, go, authState }) {
             </ol>
           </section>
         )}
+
+        {/* Series Prev / Next Navigator (when opened from a grouped series) */}
+        {data._series && Array.isArray(data._series.parts) && data._series.parts.length > 1 && (() => {
+          const parts = data._series.parts
+          const idx = parts.findIndex((p) => p.id === data.id)
+          const prevPart = idx > 0 ? parts[idx - 1] : null
+          const nextPart = idx >= 0 && idx < parts.length - 1 ? parts[idx + 1] : null
+          return (
+            <section
+              className="no-print"
+              style={{
+                marginTop: 32,
+                padding: "18px 20px",
+                borderRadius: 14,
+                background: "var(--card)",
+                border: "1px solid var(--br)",
+                borderTop: "3px solid var(--teal)",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+                <div style={{ fontSize: 13.5, fontWeight: 700, color: "var(--teal)", display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  <i className="ti ti-stack-2" style={{ fontSize: 16 }} />
+                  <span>ซีรีส์เดียวกัน ({idx >= 0 ? `ตอนที่ ${idx + 1}/${parts.length}` : `${parts.length} ตอน`})</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => go("translations", { series: data._series.id })}
+                  style={{ background: "none", border: "none", color: "var(--teal)", fontSize: 12, fontWeight: 600, cursor: "pointer", padding: 0 }}
+                >
+                  ดูทุกตอน →
+                </button>
+              </div>
+              <div style={{ fontSize: 13, color: "var(--t2)", marginBottom: 14, lineHeight: 1.45 }}>
+                {data._series.titleTh}
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: prevPart && nextPart ? "1fr 1fr" : "1fr", gap: 8 }}>
+                {prevPart && (
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    onClick={() => go("translation", { ...prevPart, _series: data._series })}
+                    style={{ height: 38, borderRadius: 10, justifyContent: "flex-start", padding: "0 12px", fontSize: 12.5, overflow: "hidden" }}
+                  >
+                    <i className="ti ti-arrow-left" style={{ flexShrink: 0 }} />
+                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      ตอนที่ {prevPart._partNumber}: {prevPart.thaiTitle || prevPart.englishTitle}
+                    </span>
+                  </button>
+                )}
+                {nextPart && (
+                  <button
+                    type="button"
+                    className="btn btn-teal"
+                    onClick={() => go("translation", { ...nextPart, _series: data._series })}
+                    style={{ height: 38, borderRadius: 10, justifyContent: "flex-end", padding: "0 12px", fontSize: 12.5, overflow: "hidden" }}
+                  >
+                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      ตอนที่ {nextPart._partNumber}: {nextPart.thaiTitle || nextPart.englishTitle}
+                    </span>
+                    <i className="ti ti-arrow-right" style={{ flexShrink: 0 }} />
+                  </button>
+                )}
+              </div>
+            </section>
+          )
+        })()}
       </article>
     </div>
   )
