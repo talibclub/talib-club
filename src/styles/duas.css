@@ -1045,3 +1045,36 @@ body.dark .dua-counter-pill.done {
   gap: 6px;
   flex-shrink: 0;
 }
+
+
+/* Adhkar & Duas Micro-Motion */
+@keyframes duaAudioPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(15, 110, 86, 0.28); }
+  50% { box-shadow: 0 0 0 5px rgba(15, 110, 86, 0); }
+}
+
+@keyframes adhkarCardIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.adhkar-reading-card {
+  animation: adhkarCardIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.adhkar-audio-btn.playing,
+.dua-audio-pill.playing {
+  animation: duaAudioPulse 1.8s ease-in-out infinite;
+}
+
+.adhkar-arrow-btn:active:not(:disabled),
+.adhkar-top-btn:active,
+.adhkar-peek-btn:active {
+  transform: scale(0.94);
+}

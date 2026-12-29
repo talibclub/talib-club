@@ -3210,3 +3210,140 @@ body.dark .reader-btn.on {
   white-space: nowrap;
   flex-shrink: 0;
 }
+
+
+/* ━━━ TALIB CLUB MICRO-MOTION SYSTEM (Refined, Tactile, 60fps) ━━━ */
+@keyframes tcRouteEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes tcTabUnderline {
+  from {
+    transform: scaleX(0.25);
+    opacity: 0.4;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes tcNavPop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.16); }
+  100% { transform: scale(1); }
+}
+
+@keyframes tcPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.tc-route-view {
+  animation: tcRouteEnter 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.sanctuary-main .tc-route-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+/* Smooth underline reveal on active editorial tabs */
+.articles-editorial-tab.active::after {
+  transform-origin: center;
+  animation: tcTabUnderline 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Tactile press feedback across buttons, pills, tabs & nav items */
+.btn,
+.filter-pill,
+.reader-btn,
+.articles-editorial-tab,
+.mobile-bottom-nav button,
+.mobile-bottom-nav a,
+.yts-seg-btn,
+.yts-starter-card,
+.yts-bar-submit,
+.yts-filter-pill,
+.yts-dd-trigger,
+.adhkar-audio-btn,
+.dua-audio-pill,
+.dua-counter-pill {
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+              background-color 0.16s ease,
+              border-color 0.16s ease,
+              color 0.16s ease,
+              box-shadow 0.18s ease;
+}
+
+.btn:active:not(:disabled),
+.filter-pill:active,
+.reader-btn:active,
+.yts-seg-btn:active,
+.yts-starter-card:active,
+.yts-bar-submit:active:not(:disabled),
+.yts-filter-pill:active,
+.yts-dd-trigger:active,
+.adhkar-audio-btn:active,
+.dua-audio-pill:active,
+.dua-counter-pill:active {
+  transform: scale(0.965);
+}
+
+/* Mobile bottom nav icon micro-pop on active selection */
+.mobile-bottom-nav .active i,
+.mobile-bottom-nav [aria-current="page"] i {
+  animation: tcNavPop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Calm hover lift on interactive cards (desktop pointer only) */
+@media (hover: hover) {
+  .card,
+  .article-card,
+  .book-card,
+  .media-card,
+  .scholar-card {
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+                border-color 0.2s ease;
+  }
+
+  .article-card:hover,
+  .book-card:hover,
+  .media-card:hover,
+  .scholar-card:hover {
+    transform: translateY(-2px);
+  }
+}
+
+/* Crisp popover & modal entry */
+.modal-content,
+.yts-modal,
+.adhkar-popover-panel {
+  animation: tcPopIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Respect accessibility reduced-motion preference */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

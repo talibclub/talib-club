@@ -371,8 +371,9 @@ export default function App() {
       )}
       <main className={page === "duas" ? "sanctuary-main" : `${WIDE_PAGES.has(page) ? "wide" : ""} fade-in-active`}>
         <PageErrorBoundary resetKey={`${page}:${JSON.stringify(ctx || {})}`} go={go}>
-          <Suspense fallback={<LoadingState message="กำลังโหลดหน้าเว็บ..." />}>
-            <Routes>
+          <div key={location.pathname} className="tc-route-view">
+            <Suspense fallback={<LoadingState message="กำลังโหลดหน้าเว็บ..." />}>
+              <Routes>
               <Route path="/" element={<Home go={go} authState={authState} readingSessions={readingSessions} onOpenSearch={() => setSearchOpen(true)} />} />
               <Route path="/articles" element={<Articles go={go} authState={authState} ctx={ctx} />} />
               <Route path="/article" element={<ArticleDetail item={ctx} go={go} authState={authState} />} />
@@ -451,8 +452,9 @@ export default function App() {
                 </RequireLogin>
               } />
               <Route path="*" element={<NotFound go={go} />} />
-            </Routes>
-          </Suspense>
+              </Routes>
+            </Suspense>
+          </div>
         </PageErrorBoundary>
       </main>
       {showFooter && <SiteFooter go={go} onOpenFeedback={() => setFeedbackOpen(true)} />}
