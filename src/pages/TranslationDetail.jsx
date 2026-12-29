@@ -76,7 +76,8 @@ function formatThaiProseText(text = "") {
     .replace(/\s+([^\s]{1,12})$/, "\u00A0$1")
 }
 
-export default function TranslationDetail({ item, go }) {
+export default function TranslationDetail({ item, go, authState }) {
+  const isStaff = Boolean(authState?.isStaff)
   const [data, setData] = useState(item || null)
   const [loading, setLoading] = useState(!item?.paragraphs)
   const [mode, setMode] = useState("thai") // "thai" | "bilingual"
@@ -462,7 +463,9 @@ export default function TranslationDetail({ item, go }) {
 
         <div style={{ fontSize: 12.5, color: "var(--t3)", paddingTop: 12, borderTop: "1px solid var(--br2)", display: "flex", gap: 10, flexWrap: "wrap" }}>
           <span>ผู้เขียน: <strong style={{ color: "var(--text)" }}>{src.author}</strong></span>
-          {data.translator && <span>· ตรวจทาน: <strong style={{ color: "var(--teal)" }}>{data.translator}</strong></span>}
+          {isStaff && data.translator && (
+            <span className="no-print">· ตรวจทาน (เห็นเฉพาะทีมงาน): <strong style={{ color: "var(--teal)" }}>{data.translator}</strong></span>
+          )}
         </div>
       </header>
 
