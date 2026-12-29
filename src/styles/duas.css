@@ -988,7 +988,7 @@ body.dark .dua-counter-pill.done {
 .adhkar-card-head-actions {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   flex-shrink: 0;
 }
 
@@ -996,15 +996,16 @@ body.dark .dua-counter-pill.done {
 .dua-audio-pill {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 5px 11px;
+  gap: 4px;
+  padding: 4px 9px;
   border-radius: 999px;
-  border: 1px solid var(--br);
-  background: var(--bg2);
-  color: var(--teal);
+  border: 0.5px solid var(--br);
+  background: transparent;
+  color: var(--t2);
   font-family: inherit;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.2;
   cursor: pointer;
   white-space: nowrap;
   transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
@@ -1014,18 +1015,28 @@ body.dark .dua-counter-pill.done {
 .dua-audio-pill:hover {
   border-color: var(--teal);
   background: var(--teal-bg);
+  color: var(--teal);
 }
 
 .adhkar-audio-btn.playing,
 .dua-audio-pill.playing {
-  background: var(--teal);
+  background: var(--teal-bg);
   border-color: var(--teal);
-  color: #ffffff;
+  color: var(--teal);
+  font-weight: 600;
 }
 
-body.dark .adhkar-audio-btn.playing,
-body.dark .dua-audio-pill.playing {
-  color: #06281f;
+@media (max-width: 520px) {
+  .adhkar-card-head-actions {
+    gap: 4px;
+  }
+
+  .adhkar-audio-btn,
+  .dua-audio-pill {
+    padding: 4px 7px;
+    font-size: 11px;
+    gap: 3px;
+  }
 }
 
 .dua-ed-footer-actions {
