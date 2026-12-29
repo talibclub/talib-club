@@ -2529,9 +2529,86 @@ button.dashboard-card:hover {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 8px;
+  gap: 12px 16px;
   margin-top: 36px;
   flex-wrap: wrap;
+}
+
+.pagination-row {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pagination-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 4px 3px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--br);
+  background: var(--card);
+}
+
+.pagination-jump-label,
+.pagination-jump-total {
+  font-size: 12.5px;
+  color: var(--t3);
+  white-space: nowrap;
+}
+
+.pagination-jump-input {
+  width: 52px;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 8px;
+  border: 1px solid var(--br2);
+  background: var(--bg2);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  -moz-appearance: textfield;
+}
+
+.pagination-jump-input::-webkit-outer-spin-button,
+.pagination-jump-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.pagination-jump-input:focus {
+  outline: none;
+  border-color: var(--teal);
+  background: var(--card);
+  box-shadow: 0 0 0 2px var(--teal-bg);
+}
+
+.pagination-jump-btn {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: none;
+  background: var(--teal);
+  color: #fff;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.pagination-jump-btn:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.pagination-jump-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
 }
 
 .pagination-btn {
