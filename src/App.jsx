@@ -379,7 +379,7 @@ export default function App() {
               <Route path="/article" element={<ArticleDetail item={ctx} go={go} authState={authState} />} />
               <Route path="/article/:id" element={<ArticleDetail item={ctx} go={go} authState={authState} />} />
               <Route path="/article/:id/:slug" element={<ArticleDetail item={ctx} go={go} authState={authState} />} />
-              <Route path="/translations" element={<Translations go={go} ctx={ctx} />} />
+              <Route path="/translations" element={<Translations go={go} ctx={ctx} authState={authState} />} />
               <Route path="/translation" element={<TranslationDetail item={ctx} go={go} authState={authState} />} />
               <Route path="/translation/:id" element={<TranslationDetail item={ctx} go={go} authState={authState} />} />
               <Route path="/library" element={<Library go={go} authState={authState} ctx={ctx} />} />

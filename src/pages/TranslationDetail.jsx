@@ -88,7 +88,11 @@ export default function TranslationDetail({ item, go, authState }) {
 
   useEffect(() => {
     if (item?.paragraphs && item.paragraphs.length > 0) {
-      setData(item)
+      if (item._staffOnly && !isStaff) {
+        setData(null)
+      } else {
+        setData(item)
+      }
       setLoading(false)
       return
     }
@@ -98,23 +102,48 @@ export default function TranslationDetail({ item, go, authState }) {
     }
     let active = true
     setLoading(true)
-    getDoc(doc(db, "content_translations", targetId))
-      .then((snap) => {
+    async function loadDoc() {
+      try {
+        const pubSnap = await getDoc(doc(db, "content_translations", targetId))
         if (!active) return
-        if (snap.exists() && !snap.data()?.deleted) {
-          setData({ id: snap.id, ...snap.data() })
-        } else {
-          setData(null)
+        if (pubSnap.exists() && !pubSnap.data()?.deleted) {
+          setData({ id: pubSnap.id, ...pubSnap.data(), _staffOnly: false })
+          setLoading(false)
+          return
         }
-        setLoading(false)
-      })
-      .catch((err) => {
+        if (isStaff) {
+          const staffSnap = await getDoc(doc(db, "translation_abuiyaad", targetId))
+          if (!active) return
+          if (staffSnap.exists() && !staffSnap.data()?.deleted) {
+            const raw = staffSnap.data()
+            if (Array.isArray(raw.paragraphs) && raw.paragraphs.length > 0) {
+              const src = TRANSLATION_SOURCE_MAP[raw.sourceId] || detectSourceFromUrl(raw.sourceUrl || raw.url)
+              setData({
+                ...raw,
+                id: staffSnap.id,
+                englishTitle: raw.englishTitle || raw.title || "",
+                sourceUrl: raw.sourceUrl || raw.url || "",
+                sourceId: raw.sourceId || src.id,
+                sourceDomain: raw.sourceDomain || src.domain,
+                _staffOnly: true,
+              })
+              setLoading(false)
+              return
+            }
+          }
+        }
+        setData(null)
+      } catch (err) {
         if (!active) return
         console.error("Failed to load translation detail:", err)
-        setLoading(false)
-      })
+        setData(null)
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+    loadDoc()
     return () => { active = false }
-  }, [targetId, item])
+  }, [targetId, item, isStaff])
 
   const { body, footnotes } = useMemo(
     () => splitBodyAndFootnotes(Array.isArray(data?.paragraphs) ? data.paragraphs : []),
@@ -382,7 +411,7 @@ export default function TranslationDetail({ item, go, authState }) {
           justifyContent: "space-between",
           gap: 10,
           flexWrap: "wrap",
-          marginBottom: 18,
+          marginBottom: data._staffOnly ? 12 : 18,
           fontSize: 13,
         }}
       >
@@ -421,6 +450,54 @@ export default function TranslationDetail({ item, go, authState }) {
           </button>
         </div>
       </div>
+
+      {/* Staff-Only AI Draft Lock Banner */}
+      {isStaff && data._staffOnly && (
+        <div
+          className="no-print"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: 10,
+            padding: "10px 14px",
+            marginBottom: 16,
+            borderRadius: 12,
+            background: "rgba(189, 122, 19, 0.1)",
+            border: "1px solid rgba(189, 122, 19, 0.3)",
+            color: "#92400e",
+            fontSize: 12.5,
+          }}
+        >
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 7, fontWeight: 500 }}>
+            <i className="ti ti-lock" style={{ fontSize: 15 }} />
+            <span>ฉบับแปล AI — ปิดกันไว้ให้เฉพาะทีมงานอ่านได้เท่านั้น (ยังไม่เผยแพร่สู่สาธารณะ)</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => go("staff-translation")}
+            style={{
+              height: 30,
+              padding: "0 12px",
+              borderRadius: 8,
+              border: "1px solid rgba(189, 122, 19, 0.4)",
+              background: "var(--card)",
+              color: "#92400e",
+              fontFamily: "inherit",
+              fontSize: 12,
+              fontWeight: 600,
+              cursor: "pointer",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 5,
+            }}
+          >
+            <i className="ti ti-edit" style={{ fontSize: 13 }} />
+            <span>ไปหน้าตรวจทาน / เผยแพร่</span>
+          </button>
+        </div>
+      )}
 
       {/* Warm Academic Header Banner (Emerald & Gold Accent — Talib Club × Abu Iyaad Style) */}
       <header

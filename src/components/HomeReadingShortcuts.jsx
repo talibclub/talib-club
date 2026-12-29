@@ -1,10 +1,28 @@
-import React from "react"
-import { useUserDoc } from "../lib/contentStore.js"
+import React, { useMemo } from "react"
+import { useContentCollection, useUserDoc } from "../lib/contentStore.js"
+import { visibleShelf } from "../utils/bookshelf.js"
+
+const SHELF_QUERY_OPTIONS = { live: false }
 
 export default function HomeReadingShortcuts({ uid, go, readingSessions = [] }) {
   const { item: lastRead, loading } = useUserDoc("quran_last_read", uid, `${uid}_last_read`)
-  // App already loads sessions newest first; reuse them without another query.
-  const lastBook = readingSessions.find(session => session.uid === uid && session.shelfItemId && !session.deleted)
+  const { items: shelfItems, loading: shelfLoading } = useContentCollection("bookshelf", [], uid, SHELF_QUERY_OPTIONS)
+
+  const activeShelfIds = useMemo(() => {
+    return new Set(visibleShelf(shelfItems).map((item) => String(item.id)))
+  }, [shelfItems])
+
+  // Only recommend a recent book if it still exists on the user's bookshelf (not deleted).
+  const lastBook = useMemo(() => {
+    if (shelfLoading) return null
+    return readingSessions.find(
+      (session) =>
+        session.uid === uid &&
+        session.shelfItemId &&
+        !session.deleted &&
+        activeShelfIds.has(String(session.shelfItemId))
+    )
+  }, [readingSessions, uid, shelfLoading, activeShelfIds])
 
   const actions = [
     ...(lastBook ? [{ key: "last-book", label: "อ่านหนังสือล่าสุดต่อ", primary: true, onClick: () => go("reader", { shelfItemId: lastBook.shelfItemId }) }] : []),

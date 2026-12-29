@@ -20,13 +20,51 @@ const CATEGORY_LABELS = {
 
 function formatDateTh(item) {
   if (item.publishedDateStr) return item.publishedDateStr
-  const ts = item.publishedAt?.seconds ? item.publishedAt.seconds * 1000 : 0
+  const ts = item.publishedAt?.seconds
+    ? item.publishedAt.seconds * 1000
+    : item.updatedAt?.seconds
+      ? item.updatedAt.seconds * 1000
+      : 0
   if (!ts) return ""
   const d = new Date(ts)
   return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear() + 543}`
 }
 
-export default function Translations({ go, ctx }) {
+function normalizeStaffDraft(raw) {
+  const src = TRANSLATION_SOURCE_MAP[raw.sourceId] || detectSourceFromUrl(raw.sourceUrl || raw.url)
+  const paragraphs = Array.isArray(raw.paragraphs) ? raw.paragraphs : []
+  const firstBody = paragraphs.find(
+    (p) =>
+      !String(p.tag || "").toLowerCase().startsWith("h") &&
+      String(p.tag || "").toLowerCase() !== "footnote" &&
+      (p.thai || p.english)
+  )
+  const excerpt =
+    raw.excerpt ||
+    String(firstBody?.thai || firstBody?.english || "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 180)
+  return {
+    ...raw,
+    id: raw.id,
+    thaiTitle: raw.thaiTitle || "",
+    englishTitle: raw.englishTitle || raw.title || "",
+    sourceUrl: raw.sourceUrl || raw.url || "",
+    sourceId: raw.sourceId || src.id,
+    sourceDomain: raw.sourceDomain || src.domain,
+    category: raw.category || src.category || "aqeedah",
+    excerpt,
+    paragraphs,
+    pdfLinks: Array.isArray(raw.pdfLinks) ? raw.pdfLinks : [],
+    audioUrls: Array.isArray(raw.audioUrls) ? raw.audioUrls : [],
+    publishedAt: raw.publishedAt || raw.updatedAt || raw.createdAt || null,
+    _staffOnly: true,
+  }
+}
+
+export default function Translations({ go, ctx, authState }) {
+  const isStaff = Boolean(authState?.isStaff)
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -35,6 +73,7 @@ export default function Translations({ go, ctx }) {
   const sourceFilter = ctx?.source || "all"
   const catFilter = ctx?.cat || "all"
   const sortOrder = ctx?.sort || "newest"
+  const visibilityFilter = isStaff ? (ctx?.visibility || "all") : "public"
   const requestedPage = parseInt(ctx?.page, 10) || 1
   const [search, setSearch] = useState(() => ctx?.search || "")
 
@@ -48,13 +87,38 @@ export default function Translations({ go, ctx }) {
       setLoading(true)
       setError(null)
       try {
-        const q = query(collection(db, "content_translations"), orderBy("publishedAt", "desc"))
-        const snap = await getDocs(q)
+        const publicPromise = getDocs(query(collection(db, "content_translations"), orderBy("publishedAt", "desc")))
+        const staffPromise = isStaff
+          ? getDocs(collection(db, "translation_abuiyaad")).catch((err) => {
+              console.warn("Cannot load staff-only AI drafts:", err)
+              return null
+            })
+          : Promise.resolve(null)
+
+        const [pubSnap, staffSnap] = await Promise.all([publicPromise, staffPromise])
         if (!active) return
-        const rows = snap.docs
-          .map((d) => ({ id: d.id, ...d.data() }))
+
+        const publicRows = pubSnap.docs
+          .map((d) => ({ id: d.id, ...d.data(), _staffOnly: false }))
           .filter((r) => !r.deleted)
-        setItems(rows)
+
+        if (!staffSnap) {
+          setItems(publicRows)
+          return
+        }
+
+        const publishedIds = new Set(publicRows.map((r) => r.id))
+        const staffDraftRows = staffSnap.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .filter((r) => !r.deleted && !publishedIds.has(r.id) && Array.isArray(r.paragraphs) && r.paragraphs.length > 0)
+          .map(normalizeStaffDraft)
+
+        const merged = [...publicRows, ...staffDraftRows].sort((a, b) => {
+          const ta = a.publishedAt?.seconds || a.updatedAt?.seconds || 0
+          const tb = b.publishedAt?.seconds || b.updatedAt?.seconds || 0
+          return tb - ta
+        })
+        setItems(merged)
       } catch (err) {
         if (!active) return
         console.error("Cannot load content_translations:", err)
@@ -65,18 +129,25 @@ export default function Translations({ go, ctx }) {
     }
     load()
     return () => { active = false }
-  }, [])
+  }, [isStaff])
 
   const updateFilters = (patch) => {
     const next = {
       source: sourceFilter,
       cat: catFilter,
       sort: sortOrder,
+      visibility: visibilityFilter,
       search: patch.search !== undefined ? patch.search : search,
       page: requestedPage,
       ...patch,
     }
-    if (patch.source !== undefined || patch.cat !== undefined || patch.sort !== undefined || patch.search !== undefined) {
+    if (
+      patch.source !== undefined ||
+      patch.cat !== undefined ||
+      patch.sort !== undefined ||
+      patch.visibility !== undefined ||
+      patch.search !== undefined
+    ) {
       next.page = 1
     }
     go("translations", next, { replace: true, noScroll: true })
@@ -99,6 +170,8 @@ export default function Translations({ go, ctx }) {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
     const list = items.filter((item) => {
+      if (isStaff && visibilityFilter === "public" && item._staffOnly) return false
+      if (isStaff && visibilityFilter === "staff" && !item._staffOnly) return false
       const sid = item.sourceId || detectSourceFromUrl(item.sourceUrl).id
       if (sourceFilter !== "all" && sid !== sourceFilter) return false
       if (catFilter !== "all" && String(item.category || "").toLowerCase() !== catFilter) return false
@@ -114,12 +187,17 @@ export default function Translations({ go, ctx }) {
       return [...list].sort((a, b) => String(a.thaiTitle || a.englishTitle || "").localeCompare(String(b.thaiTitle || b.englishTitle || ""), "th"))
     }
     return list
-  }, [items, sourceFilter, catFilter, search, sortOrder])
+  }, [items, sourceFilter, catFilter, search, sortOrder, isStaff, visibilityFilter])
 
+  const staffOnlyCount = useMemo(() => items.filter((i) => i._staffOnly).length, [items])
   const totalPages = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE))
   const currentPage = clampPage(requestedPage, totalPages)
   const pageItems = filtered.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE)
-  const activeFilterCount = (sourceFilter !== "all" ? 1 : 0) + (catFilter !== "all" ? 1 : 0) + (sortOrder !== "newest" ? 1 : 0)
+  const activeFilterCount =
+    (sourceFilter !== "all" ? 1 : 0) +
+    (catFilter !== "all" ? 1 : 0) +
+    (sortOrder !== "newest" ? 1 : 0) +
+    (isStaff && visibilityFilter !== "all" ? 1 : 0)
 
   return (
     <div style={{ marginBottom: 40 }}>
@@ -238,12 +316,23 @@ export default function Translations({ go, ctx }) {
             </select>
           </label>
 
+          {isStaff && (
+            <label style={{ display: "grid", gap: 6 }}>
+              <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>สิทธิ์การเข้าถึง (ทีมงาน)</span>
+              <select className="filter-select" value={visibilityFilter} onChange={(e) => updateFilters({ visibility: e.target.value })} style={{ width: "100%" }}>
+                <option value="all">ทั้งหมด ({items.length.toLocaleString()})</option>
+                <option value="public">เผยแพร่สาธารณะ ({(items.length - staffOnlyCount).toLocaleString()})</option>
+                <option value="staff">เฉพาะทีมงาน / แปล AI ({staffOnlyCount.toLocaleString()})</option>
+              </select>
+            </label>
+          )}
+
           {activeFilterCount > 0 && (
             <button
               type="button"
               className="btn btn-outline"
-              onClick={() => updateFilters({ source: "all", cat: "all", sort: "newest" })}
-              style={{ padding: "8px 14px", fontSize: 12, borderRadius: 8 }}
+              onClick={() => updateFilters({ source: "all", cat: "all", sort: "newest", visibility: "all" })}
+              style={{ padding: "8px 14px", fontSize: 12, borderRadius: 10, height: 38 }}
             >
               <i className="ti ti-refresh" style={{ fontSize: 14 }} /> ล้างตัวกรอง
             </button>
@@ -321,6 +410,11 @@ export default function Translations({ go, ctx }) {
                   <div style={{ display: "flex", gap: 5, flexWrap: "wrap", marginBottom: 6 }}>
                     <span className="tag tag-teal" style={{ fontSize: 10 }}>{catLabel}</span>
                     <span className="tag" style={{ fontSize: 10, background: "var(--bg2)", color: "var(--t2)" }}>{src.domain}</span>
+                    {item._staffOnly && (
+                      <span className="tag" style={{ fontSize: 10, background: "rgba(189, 122, 19, 0.13)", color: "#a16207", display: "inline-flex", alignItems: "center", gap: 3 }}>
+                        <i className="ti ti-lock" style={{ fontSize: 10 }} /> เฉพาะทีมงาน
+                      </span>
+                    )}
                     {hasPdf && <span className="tag tag-acc" style={{ fontSize: 10 }}>PDF</span>}
                     {hasAudio && <span className="tag tag-acc" style={{ fontSize: 10 }}>เสียง</span>}
                   </div>
