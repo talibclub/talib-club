@@ -93,13 +93,25 @@ export default function Duas({ go, theme, setTheme, authState }) {
   const { isInstalled } = usePWA()
   const isAndroid = detectDevicePlatform() === "android"
 
+  const todayKey = getTodayKey()
+  const storageKey = `talib_adhkar_progress_${todayKey}_${mode}`
+
   const autoAdvanceRef = useRef(null)
   const touchStartRef = useRef(null)
   const audioRef = useRef(null)
+  const audioTimerRef = useRef(null)
+  const audioSessionRef = useRef({ active: false, continuous: false, id: null, round: 0, totalRounds: 1 })
   const [playingId, setPlayingId] = useState(null)
   const [audioLoadingId, setAudioLoadingId] = useState(null)
+  const [isContinuousPlay, setIsContinuousPlay] = useState(false)
+  const [audioRoundInfo, setAudioRoundInfo] = useState(null) // { round, total }
 
   const stopAudio = useCallback(() => {
+    audioSessionRef.current = { active: false, continuous: false, id: null, round: 0, totalRounds: 1 }
+    if (audioTimerRef.current) {
+      clearTimeout(audioTimerRef.current)
+      audioTimerRef.current = null
+    }
     if (audioRef.current) {
       try {
         audioRef.current.pause()
@@ -112,55 +124,50 @@ export default function Duas({ go, theme, setTheme, authState }) {
     }
     setPlayingId(null)
     setAudioLoadingId(null)
+    setIsContinuousPlay(false)
+    setAudioRoundInfo(null)
   }, [])
 
-  const speakFallback = useCallback((id, arText) => {
-    if (typeof window === "undefined" || !window.speechSynthesis || !arText) {
-      toast.error("อุปกรณ์นี้ไม่รองรับการเล่นเสียงอ่าน")
-      setPlayingId(null)
-      setAudioLoadingId(null)
-      return
-    }
-    try {
-      window.speechSynthesis.cancel()
-      const utter = new window.SpeechSynthesisUtterance(String(arText))
-      utter.lang = "ar-SA"
-      utter.rate = 0.88
-      utter.onstart = () => {
-        setAudioLoadingId(null)
-        setPlayingId(id)
-      }
-      utter.onend = () => {
-        setPlayingId((cur) => (cur === id ? null : cur))
-      }
-      utter.onerror = () => {
-        setPlayingId((cur) => (cur === id ? null : cur))
-        setAudioLoadingId(null)
-      }
-      setAudioLoadingId(null)
-      setPlayingId(id)
-      window.speechSynthesis.speak(utter)
-    } catch {
-      toast.error("ไม่สามารถเล่นเสียงอ่านได้")
-      setPlayingId(null)
-      setAudioLoadingId(null)
-    }
-  }, [])
-
-  const togglePlayDua = useCallback((e, dua, arOverride) => {
-    e?.stopPropagation?.()
-    if (!dua?.id) return
-    if (playingId === dua.id || audioLoadingId === dua.id) {
-      stopAudio()
-      return
-    }
-    stopAudio()
+  const startPlayOneRound = useCallback((dua, arOverride, onRoundFinished) => {
     const url = getDuaAudioUrl(dua.id)
     const arText = arOverride || dua.ar || ""
+
+    const runTts = () => {
+      if (typeof window === "undefined" || !window.speechSynthesis || !arText) {
+        toast.error("อุปกรณ์นี้ไม่รองรับการเล่นเสียงอ่าน")
+        stopAudio()
+        return
+      }
+      try {
+        window.speechSynthesis.cancel()
+        const utter = new window.SpeechSynthesisUtterance(String(arText))
+        utter.lang = "ar-SA"
+        utter.rate = 0.88
+        utter.onstart = () => {
+          setAudioLoadingId(null)
+          setPlayingId(dua.id)
+        }
+        utter.onend = () => {
+          if (audioSessionRef.current.active && audioSessionRef.current.id === dua.id) {
+            onRoundFinished()
+          }
+        }
+        utter.onerror = () => {
+          stopAudio()
+        }
+        setAudioLoadingId(null)
+        setPlayingId(dua.id)
+        window.speechSynthesis.speak(utter)
+      } catch {
+        stopAudio()
+      }
+    }
+
     if (!url) {
-      speakFallback(dua.id, arText)
+      runTts()
       return
     }
+
     try {
       const audio = new window.Audio(url)
       audioRef.current = audio
@@ -173,31 +180,132 @@ export default function Duas({ go, theme, setTheme, authState }) {
       audio.onended = () => {
         if (audioRef.current !== audio) return
         audioRef.current = null
-        setPlayingId(null)
-        setAudioLoadingId(null)
+        if (audioSessionRef.current.active && audioSessionRef.current.id === dua.id) {
+          onRoundFinished()
+        }
       }
       audio.onerror = () => {
         if (audioRef.current !== audio) return
         audioRef.current = null
-        speakFallback(dua.id, arText)
+        runTts()
       }
       const playPromise = audio.play()
       if (playPromise && typeof playPromise.catch === "function") {
         playPromise.catch(() => {
           if (audioRef.current !== audio) return
           audioRef.current = null
-          speakFallback(dua.id, arText)
+          runTts()
         })
       }
     } catch {
-      speakFallback(dua.id, arText)
+      runTts()
     }
-  }, [playingId, audioLoadingId, stopAudio, speakFallback])
+  }, [stopAudio])
 
-  // Stop audio when changing adhkar card, switching mode, or leaving page
+  const incrementCountQuiet = useCallback((dua) => {
+    if (!dua?.id) return
+    setCounts((prev) => {
+      const cur = prev[dua.id] || 0
+      const target = dua.count || 1
+      if (cur >= target) return prev
+      const next = cur + 1
+      const updated = { ...prev, [dua.id]: next }
+      try { localStorage.setItem(storageKey, JSON.stringify(updated)) } catch { /* ignore */ }
+      return updated
+    })
+  }, [storageKey])
+
+  const playDhikrAt = useCallback((list, idx, continuous) => {
+    const dua = list[idx]
+    if (!dua) {
+      stopAudio()
+      if (continuous) toast.success("ฟังอัซการ์ครบทุกบทแล้ว อัลฮัมดุลิลลาฮ์")
+      return
+    }
+    const target = Math.max(1, Number(dua.count || 1))
+    // In continuous playlist mode, repeat exact count for <=10x adhkar (e.g. 3x, 7x) and 1x for 100x items so the playlist flows smoothly
+    const totalRounds = continuous ? (target <= 10 ? target : 1) : target
+    const arText = (mode === "evening" && dua.eveningAr) ? dua.eveningAr : (dua.ar || "")
+
+    const runRound = (roundNum) => {
+      audioSessionRef.current = { active: true, continuous, id: dua.id, round: roundNum, totalRounds }
+      setIsContinuousPlay(continuous)
+      setAudioRoundInfo(totalRounds > 1 ? { round: roundNum, total: totalRounds } : null)
+
+      startPlayOneRound(dua, arText, () => {
+        if (!audioSessionRef.current.active) return
+        if (mode === "morning" || mode === "evening") {
+          incrementCountQuiet(dua)
+        }
+        if (roundNum < totalRounds) {
+          audioTimerRef.current = setTimeout(() => {
+            if (audioSessionRef.current.active) runRound(roundNum + 1)
+          }, 500)
+        } else if (continuous) {
+          const nextIdx = idx + 1
+          if (nextIdx < list.length) {
+            audioTimerRef.current = setTimeout(() => {
+              if (!audioSessionRef.current.active) return
+              setFocusIdx(nextIdx)
+              playDhikrAt(list, nextIdx, true)
+            }, 700)
+          } else {
+            stopAudio()
+            toast.success("ฟังอัซการ์ครบทุกบทแล้ว อัลฮัมดุลิลลาฮ์")
+          }
+        } else {
+          stopAudio()
+        }
+      })
+    }
+
+    runRound(1)
+  }, [mode, startPlayOneRound, incrementCountQuiet, stopAudio])
+
+  const togglePlayDua = useCallback((e, dua, arOverride) => {
+    e?.stopPropagation?.()
+    if (!dua?.id) return
+    if (!isContinuousPlay && (playingId === dua.id || audioLoadingId === dua.id)) {
+      stopAudio()
+      return
+    }
+    stopAudio()
+    // For single dua in All Duas library (count=1) or single dhikr in Focus Mode (repeats exact count)
+    const arText = arOverride || dua.ar || ""
+    const target = (mode === "morning" || mode === "evening") ? Math.max(1, Number(dua.count || 1)) : 1
+    const runRound = (roundNum) => {
+      audioSessionRef.current = { active: true, continuous: false, id: dua.id, round: roundNum, totalRounds: target }
+      setIsContinuousPlay(false)
+      setAudioRoundInfo(target > 1 ? { round: roundNum, total: target } : null)
+      startPlayOneRound(dua, arText, () => {
+        if (!audioSessionRef.current.active) return
+        if (mode === "morning" || mode === "evening") incrementCountQuiet(dua)
+        if (roundNum < target) {
+          audioTimerRef.current = setTimeout(() => {
+            if (audioSessionRef.current.active) runRound(roundNum + 1)
+          }, 500)
+        } else {
+          stopAudio()
+        }
+      })
+    }
+    runRound(1)
+  }, [mode, playingId, audioLoadingId, isContinuousPlay, stopAudio, startPlayOneRound, incrementCountQuiet])
+
+  const togglePlayContinuous = useCallback((e, list, startIdx) => {
+    e?.stopPropagation?.()
+    if (isContinuousPlay) {
+      stopAudio()
+      return
+    }
+    stopAudio()
+    playDhikrAt(list, startIdx, true)
+  }, [isContinuousPlay, stopAudio, playDhikrAt])
+
+  // Stop audio when switching mode, edition, or leaving page
   useEffect(() => {
     stopAudio()
-  }, [mode, focusIdx, edition, stopAudio])
+  }, [mode, edition, stopAudio])
 
   useEffect(() => () => stopAudio(), [stopAudio])
 
@@ -206,9 +314,6 @@ export default function Duas({ go, theme, setTheme, authState }) {
     const t = setTimeout(() => setTapPulse(false), 240)
     return () => clearTimeout(t)
   }, [tapPulse])
-
-  const todayKey = getTodayKey()
-  const storageKey = `talib_adhkar_progress_${todayKey}_${mode}`
 
   const [counts, setCounts] = useState(() => {
     try {
@@ -639,22 +744,59 @@ export default function Duas({ go, theme, setTheme, authState }) {
                     <div className="adhkar-card-head-actions">
                       <button
                         type="button"
-                        className={`adhkar-audio-btn ${playingId === currentDua.id ? "playing" : ""}`}
+                        className={`adhkar-audio-btn ${!isContinuousPlay && playingId === currentDua.id ? "playing" : ""}`}
                         onClick={(e) => togglePlayDua(e, currentDua, arText)}
-                        title={playingId === currentDua.id ? "หยุดเสียงอ่าน" : "ฟังเสียงอ่านอาหรับ"}
-                        aria-label={playingId === currentDua.id ? "หยุดเสียงอ่าน" : "ฟังเสียงอ่านอาหรับ"}
+                        title={
+                          !isContinuousPlay && playingId === currentDua.id
+                            ? "หยุดเสียงอ่านบทนี้"
+                            : `ฟังเสียงอ่านบทนี้ (${currentDua.count || 1} ครั้ง)`
+                        }
+                        aria-label="ฟังเสียงอ่านบทนี้"
                       >
                         <i
                           className={`ti ${
-                            audioLoadingId === currentDua.id
+                            !isContinuousPlay && audioLoadingId === currentDua.id
                               ? "ti-loader-2 spin"
-                              : playingId === currentDua.id
+                              : !isContinuousPlay && playingId === currentDua.id
                                 ? "ti-player-stop-filled"
                                 : "ti-volume"
                           }`}
                           style={{ fontSize: 15 }}
                         />
-                        <span>{playingId === currentDua.id ? "หยุด" : "ฟังเสียง"}</span>
+                        <span>
+                          {!isContinuousPlay && playingId === currentDua.id
+                            ? audioRoundInfo
+                              ? `หยุด (${audioRoundInfo.round}/${audioRoundInfo.total})`
+                              : "หยุด"
+                            : currentDua.count > 1
+                              ? `ฟัง (${currentDua.count}×)`
+                              : "ฟังบทนี้"}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        className={`adhkar-audio-btn ${isContinuousPlay ? "playing" : ""}`}
+                        onClick={(e) => togglePlayContinuous(e, activeList, safeFocusIdx)}
+                        title={isContinuousPlay ? "หยุดฟังต่อเนื่อง" : "ฟังอัซการ์ต่อเนื่องยาวๆ จนจบ"}
+                        aria-label={isContinuousPlay ? "หยุดฟังต่อเนื่อง" : "ฟังต่อเนื่อง"}
+                      >
+                        <i
+                          className={`ti ${
+                            isContinuousPlay && audioLoadingId
+                              ? "ti-loader-2 spin"
+                              : isContinuousPlay
+                                ? "ti-player-stop-filled"
+                                : "ti-playlist"
+                          }`}
+                          style={{ fontSize: 15 }}
+                        />
+                        <span>
+                          {isContinuousPlay
+                            ? audioRoundInfo
+                              ? `หยุด (${audioRoundInfo.round}/${audioRoundInfo.total})`
+                              : "หยุดทั้งหมด"
+                            : "ฟังยาวๆ"}
+                        </span>
                       </button>
                       <button
                         type="button"
