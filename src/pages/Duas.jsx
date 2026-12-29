@@ -1029,30 +1029,33 @@ export default function Duas({ go, theme, setTheme, authState }) {
                       </>
                     ) : null}
 
+                    <div className="dua-ed-source-line">
+                      <span>{dua.source}</span>
+                      {dua.shamelaUrl && (
+                        <a href={dua.shamelaUrl} target="_blank" rel="noreferrer">
+                          <span>Shamela</span>
+                          <i className="ti ti-external-link" style={{ fontSize: 12 }} />
+                        </a>
+                      )}
+                    </div>
+
                     <div className="dua-ed-footer">
-                      <div className="dua-ed-source">
+                      <div className="dua-ed-footer-left">
                         {!showTranslation && (
                           <button
                             type="button"
-                            className="adhkar-peek-btn"
-                            style={{ padding: "4px 10px", fontSize: 11.5 }}
+                            className="dua-action-pill"
                             onClick={() => setPeekMeaningId(id => (id === dua.id ? null : dua.id))}
                           >
-                            {peekMeaningId === dua.id ? "ซ่อนความหมาย" : "ดูความหมาย"}
+                            <i className={`ti ${peekMeaningId === dua.id ? "ti-chevron-up" : "ti-book-2"}`} style={{ fontSize: 14 }} />
+                            <span>{peekMeaningId === dua.id ? "ซ่อนความหมาย" : "ดูความหมาย"}</span>
                           </button>
-                        )}
-                        <span>{dua.source}</span>
-                        {dua.shamelaUrl && (
-                          <a href={dua.shamelaUrl} target="_blank" rel="noreferrer">
-                            <span>Shamela</span>
-                            <i className="ti ti-external-link" style={{ fontSize: 12 }} />
-                          </a>
                         )}
                       </div>
                       <div className="dua-ed-footer-actions">
                         <button
                           type="button"
-                          className={`dua-audio-pill ${playingId === dua.id ? "playing" : ""}`}
+                          className={`dua-action-pill ${playingId === dua.id ? "playing" : ""}`}
                           onClick={(e) => togglePlayDua(e, dua)}
                           aria-pressed={playingId === dua.id}
                           aria-label={playingId === dua.id ? "หยุดเสียงอ่าน" : "ฟังเสียงอ่านบทดุอาอ์นี้"}
@@ -1071,7 +1074,7 @@ export default function Duas({ go, theme, setTheme, authState }) {
                         </button>
                         <button
                           type="button"
-                          className={`dua-counter-pill ${isSaved ? "done" : ""}`}
+                          className={`dua-action-pill ${isSaved ? "saved" : ""}`}
                           onClick={() => toggleBookmark(dua)}
                           aria-pressed={isSaved}
                           aria-label={isSaved ? "นำออกจากบุ๊กมาร์ก" : "บันทึกบทดุอาอ์นี้"}
