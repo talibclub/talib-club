@@ -93,6 +93,9 @@ export default function Duas({ go, theme, setTheme, authState }) {
   const { isInstalled } = usePWA()
   const isAndroid = detectDevicePlatform() === "android"
 
+  const hasTtsSupport = typeof window !== "undefined" && Boolean(window.speechSynthesis)
+  const canPlayDuaAudio = useCallback((duaId) => Boolean(getDuaAudioUrl(duaId)) || hasTtsSupport, [hasTtsSupport])
+
   const todayKey = getTodayKey()
   const storageKey = `talib_adhkar_progress_${todayKey}_${mode}`
 
@@ -1053,25 +1056,27 @@ export default function Duas({ go, theme, setTheme, authState }) {
                         )}
                       </div>
                       <div className="dua-ed-footer-actions">
-                        <button
-                          type="button"
-                          className={`dua-action-pill ${playingId === dua.id ? "playing" : ""}`}
-                          onClick={(e) => togglePlayDua(e, dua)}
-                          aria-pressed={playingId === dua.id}
-                          aria-label={playingId === dua.id ? "หยุดเสียงอ่าน" : "ฟังเสียงอ่านบทดุอาอ์นี้"}
-                        >
-                          <i
-                            className={`ti ${
-                              audioLoadingId === dua.id
-                                ? "ti-loader-2 spin"
-                                : playingId === dua.id
-                                  ? "ti-player-stop-filled"
-                                  : "ti-volume"
-                            }`}
-                            style={{ fontSize: 14 }}
-                          />
-                          <span>{playingId === dua.id ? "หยุด" : "ฟังเสียง"}</span>
-                        </button>
+                        {canPlayDuaAudio(dua.id) && (
+                          <button
+                            type="button"
+                            className={`dua-action-pill ${playingId === dua.id ? "playing" : ""}`}
+                            onClick={(e) => togglePlayDua(e, dua)}
+                            aria-pressed={playingId === dua.id}
+                            aria-label={playingId === dua.id ? "หยุดเสียงอ่าน" : "ฟังเสียงอ่านบทดุอาอ์นี้"}
+                          >
+                            <i
+                              className={`ti ${
+                                audioLoadingId === dua.id
+                                  ? "ti-loader-2 spin"
+                                  : playingId === dua.id
+                                    ? "ti-player-stop-filled"
+                                    : "ti-volume"
+                              }`}
+                              style={{ fontSize: 14 }}
+                            />
+                            <span>{playingId === dua.id ? "หยุด" : "ฟังเสียง"}</span>
+                          </button>
+                        )}
                         <button
                           type="button"
                           className={`dua-action-pill ${isSaved ? "saved" : ""}`}
