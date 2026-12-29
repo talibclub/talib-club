@@ -3562,20 +3562,18 @@ body.dark .reader-btn.on {
 @keyframes tcRouteEnter {
   from {
     opacity: 0;
-    transform: translateY(22px) scale(0.985);
-    filter: blur(4px);
+    transform: translateY(18px) scale(0.99);
   }
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
-    filter: blur(0);
   }
 }
 
 @keyframes tcCardCascade {
   from {
     opacity: 0;
-    transform: translateY(26px) scale(0.96);
+    transform: translateY(20px) scale(0.975);
   }
   to {
     opacity: 1;
@@ -3586,24 +3584,11 @@ body.dark .reader-btn.on {
 @keyframes tcHeroReveal {
   from {
     opacity: 0;
-    transform: translateY(20px);
-    filter: blur(3px);
+    transform: translateY(16px);
   }
   to {
     opacity: 1;
     transform: translateY(0);
-    filter: blur(0);
-  }
-}
-
-@keyframes tcAuroraFloat {
-  0%, 100% {
-    transform: translate3d(0, 0, 0) scale(1);
-    opacity: 0.55;
-  }
-  50% {
-    transform: translate3d(26px, -18px, 0) scale(1.12);
-    opacity: 0.85;
   }
 }
 
@@ -3616,20 +3601,12 @@ body.dark .reader-btn.on {
 @keyframes tcDuaSwap {
   from {
     opacity: 0;
-    transform: translateX(18px) scale(0.98);
-    filter: blur(2px);
+    transform: translateX(14px) scale(0.985);
   }
   to {
     opacity: 1;
     transform: translateX(0) scale(1);
-    filter: blur(0);
   }
-}
-
-@keyframes tcAutoSheen {
-  0%, 72% { left: -120%; opacity: 0; }
-  76% { opacity: 1; }
-  100% { left: 160%; opacity: 0; }
 }
 
 @keyframes tcTabUnderline {
@@ -3667,7 +3644,7 @@ body.dark .reader-btn.on {
   top: 0;
   left: 0;
   right: 0;
-  height: 3px;
+  height: 2.5px;
   z-index: 9999;
   pointer-events: none;
 }
@@ -3678,31 +3655,15 @@ body.dark .reader-btn.on {
   transform-origin: left center;
   transform: scaleX(0);
   opacity: 0;
-  background: linear-gradient(90deg, var(--teal) 0%, #10b981 55%, #d99b26 100%);
-  box-shadow: 0 0 10px rgba(16, 185, 129, 0.55);
+  background: linear-gradient(90deg, var(--teal) 0%, #10b981 65%, #c58b1f 100%);
   transition: opacity 0.2s ease;
   will-change: transform;
 }
 
-/* 2. Page Route Transition + Ambient Atmosphere on ALL Pages */
+/* 2. Page Route Transition */
 .tc-route-view {
   position: relative;
   animation: tcRouteEnter 0.48s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.tc-route-view::before {
-  content: "";
-  position: absolute;
-  top: -28px;
-  right: -20px;
-  width: 280px;
-  height: 220px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(15, 110, 86, 0.1) 0%, rgba(217, 155, 38, 0.06) 50%, transparent 72%);
-  filter: blur(28px);
-  pointer-events: none;
-  z-index: -1;
-  animation: tcAuroraFloat 9s ease-in-out infinite;
 }
 
 .tc-route-view h1 {
@@ -3724,29 +3685,10 @@ body.dark .reader-btn.on {
   height: 100%;
 }
 
-.sanctuary-main .tc-route-view::before {
-  display: none;
-}
-
-/* 3. Home Hero Ambient Aurora + Staggered Choreography + Shimmering Gradient Title */
+/* 3. Home Hero Staggered Choreography + Shimmering Gradient Title */
 .home-hero {
   position: relative;
   overflow: visible;
-}
-
-.home-hero::before {
-  content: "";
-  position: absolute;
-  top: -36px;
-  left: -40px;
-  width: 340px;
-  height: 260px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(15, 110, 86, 0.16) 0%, rgba(217, 155, 38, 0.08) 45%, transparent 72%);
-  filter: blur(28px);
-  pointer-events: none;
-  z-index: -1;
-  animation: tcAuroraFloat 8s ease-in-out infinite;
 }
 
 .home-hero-main > * {
@@ -3805,18 +3747,15 @@ body.dark .tc-gradient-text {
 
 .tc-reveal-pending {
   opacity: 0;
-  transform: translateY(30px) scale(0.96);
-  filter: blur(2px);
+  transform: translateY(22px) scale(0.975);
 }
 
 .tc-revealed {
   opacity: 1;
   transform: translateY(0) scale(1);
-  filter: blur(0);
   transition:
-    opacity 0.56s cubic-bezier(0.16, 1, 0.3, 1) var(--tc-reveal-delay, 0ms),
-    transform 0.62s cubic-bezier(0.16, 1, 0.3, 1) var(--tc-reveal-delay, 0ms),
-    filter 0.5s ease var(--tc-reveal-delay, 0ms);
+    opacity 0.52s cubic-bezier(0.16, 1, 0.3, 1) var(--tc-reveal-delay, 0ms),
+    transform 0.56s cubic-bezier(0.16, 1, 0.3, 1) var(--tc-reveal-delay, 0ms);
 }
 
 /* 5. Waterfall cascade reveal on grids and lists across the site */
@@ -3843,10 +3782,7 @@ body.dark .tc-gradient-text {
   animation: tcTabUnderline 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-/* 6. Primary CTA Periodic Sheen + Bouncy Spring Press */
-.btn-teal::after {
-  animation: tcAutoSheen 6s ease-in-out infinite;
-}
+/* 6. Bouncy Spring Press (Hover-only sheen, no distracting auto-flash while reading) */
 
 .btn,
 .filter-pill,
