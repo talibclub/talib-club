@@ -982,3 +982,55 @@ body.dark .dua-counter-pill.done {
     padding: 16px 15px 14px;
   }
 }
+
+
+/* Audio Recitation Buttons (Focus Adhkar + Duas Library) */
+.adhkar-card-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.adhkar-audio-btn,
+.dua-audio-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--br);
+  background: var(--bg2);
+  color: var(--teal);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.adhkar-audio-btn:hover,
+.dua-audio-pill:hover {
+  border-color: var(--teal);
+  background: var(--teal-bg);
+}
+
+.adhkar-audio-btn.playing,
+.dua-audio-pill.playing {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: #ffffff;
+}
+
+body.dark .adhkar-audio-btn.playing,
+body.dark .dua-audio-pill.playing {
+  color: #06281f;
+}
+
+.dua-ed-footer-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}

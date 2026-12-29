@@ -5,6 +5,7 @@ import toast from "react-hot-toast"
 import { db } from "../lib/firebase.js"
 import SEOHead, { BASE_URL } from "../components/SEOHead.jsx"
 import { AUTHENTIC_DUAS, DUA_CATEGORIES, ADHKAR_EDITIONS, getMorningAdhkar, getEveningAdhkar } from "../data/duas.js"
+import { getDuaAudioUrl } from "../data/duaAudio.js"
 import { usePWA } from "../hooks/usePWA.js"
 import { detectDevicePlatform, openInstallPicker } from "../utils/appInstall.js"
 import "../styles/duas.css"
@@ -94,6 +95,111 @@ export default function Duas({ go, theme, setTheme, authState }) {
 
   const autoAdvanceRef = useRef(null)
   const touchStartRef = useRef(null)
+  const audioRef = useRef(null)
+  const [playingId, setPlayingId] = useState(null)
+  const [audioLoadingId, setAudioLoadingId] = useState(null)
+
+  const stopAudio = useCallback(() => {
+    if (audioRef.current) {
+      try {
+        audioRef.current.pause()
+        audioRef.current.src = ""
+      } catch { /* ignore */ }
+      audioRef.current = null
+    }
+    if (typeof window !== "undefined" && window.speechSynthesis) {
+      try { window.speechSynthesis.cancel() } catch { /* ignore */ }
+    }
+    setPlayingId(null)
+    setAudioLoadingId(null)
+  }, [])
+
+  const speakFallback = useCallback((id, arText) => {
+    if (typeof window === "undefined" || !window.speechSynthesis || !arText) {
+      toast.error("อุปกรณ์นี้ไม่รองรับการเล่นเสียงอ่าน")
+      setPlayingId(null)
+      setAudioLoadingId(null)
+      return
+    }
+    try {
+      window.speechSynthesis.cancel()
+      const utter = new window.SpeechSynthesisUtterance(String(arText))
+      utter.lang = "ar-SA"
+      utter.rate = 0.88
+      utter.onstart = () => {
+        setAudioLoadingId(null)
+        setPlayingId(id)
+      }
+      utter.onend = () => {
+        setPlayingId((cur) => (cur === id ? null : cur))
+      }
+      utter.onerror = () => {
+        setPlayingId((cur) => (cur === id ? null : cur))
+        setAudioLoadingId(null)
+      }
+      setAudioLoadingId(null)
+      setPlayingId(id)
+      window.speechSynthesis.speak(utter)
+    } catch {
+      toast.error("ไม่สามารถเล่นเสียงอ่านได้")
+      setPlayingId(null)
+      setAudioLoadingId(null)
+    }
+  }, [])
+
+  const togglePlayDua = useCallback((e, dua, arOverride) => {
+    e?.stopPropagation?.()
+    if (!dua?.id) return
+    if (playingId === dua.id || audioLoadingId === dua.id) {
+      stopAudio()
+      return
+    }
+    stopAudio()
+    const url = getDuaAudioUrl(dua.id)
+    const arText = arOverride || dua.ar || ""
+    if (!url) {
+      speakFallback(dua.id, arText)
+      return
+    }
+    try {
+      const audio = new window.Audio(url)
+      audioRef.current = audio
+      setAudioLoadingId(dua.id)
+      audio.onplaying = () => {
+        if (audioRef.current !== audio) return
+        setAudioLoadingId(null)
+        setPlayingId(dua.id)
+      }
+      audio.onended = () => {
+        if (audioRef.current !== audio) return
+        audioRef.current = null
+        setPlayingId(null)
+        setAudioLoadingId(null)
+      }
+      audio.onerror = () => {
+        if (audioRef.current !== audio) return
+        audioRef.current = null
+        speakFallback(dua.id, arText)
+      }
+      const playPromise = audio.play()
+      if (playPromise && typeof playPromise.catch === "function") {
+        playPromise.catch(() => {
+          if (audioRef.current !== audio) return
+          audioRef.current = null
+          speakFallback(dua.id, arText)
+        })
+      }
+    } catch {
+      speakFallback(dua.id, arText)
+    }
+  }, [playingId, audioLoadingId, stopAudio, speakFallback])
+
+  // Stop audio when changing adhkar card, switching mode, or leaving page
+  useEffect(() => {
+    stopAudio()
+  }, [mode, focusIdx, edition, stopAudio])
+
+  useEffect(() => () => stopAudio(), [stopAudio])
 
   useEffect(() => {
     if (!tapPulse) return
@@ -530,15 +636,36 @@ export default function Duas({ go, theme, setTheme, authState }) {
                       </button>
                     </div>
 
-                    <button
-                      type="button"
-                      className="adhkar-top-btn"
-                      onClick={(e) => copyDua(e, currentDua, arText, thText)}
-                      title="คัดลอกบทนี้"
-                      aria-label="คัดลอกบทนี้"
-                    >
-                      <i className="ti ti-copy" style={{ fontSize: 16 }} />
-                    </button>
+                    <div className="adhkar-card-head-actions">
+                      <button
+                        type="button"
+                        className={`adhkar-audio-btn ${playingId === currentDua.id ? "playing" : ""}`}
+                        onClick={(e) => togglePlayDua(e, currentDua, arText)}
+                        title={playingId === currentDua.id ? "หยุดเสียงอ่าน" : "ฟังเสียงอ่านอาหรับ"}
+                        aria-label={playingId === currentDua.id ? "หยุดเสียงอ่าน" : "ฟังเสียงอ่านอาหรับ"}
+                      >
+                        <i
+                          className={`ti ${
+                            audioLoadingId === currentDua.id
+                              ? "ti-loader-2 spin"
+                              : playingId === currentDua.id
+                                ? "ti-player-stop-filled"
+                                : "ti-volume"
+                          }`}
+                          style={{ fontSize: 15 }}
+                        />
+                        <span>{playingId === currentDua.id ? "หยุด" : "ฟังเสียง"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="adhkar-top-btn"
+                        onClick={(e) => copyDua(e, currentDua, arText, thText)}
+                        title="คัดลอกบทนี้"
+                        aria-label="คัดลอกบทนี้"
+                      >
+                        <i className="ti ti-copy" style={{ fontSize: 16 }} />
+                      </button>
+                    </div>
                   </div>
 
                   <h1 className="adhkar-focus-title">{currentDua.title}</h1>
@@ -780,16 +907,37 @@ export default function Duas({ go, theme, setTheme, authState }) {
                           </a>
                         )}
                       </div>
-                      <button
-                        type="button"
-                        className={`dua-counter-pill ${isSaved ? "done" : ""}`}
-                        onClick={() => toggleBookmark(dua)}
-                        aria-pressed={isSaved}
-                        aria-label={isSaved ? "นำออกจากบุ๊กมาร์ก" : "บันทึกบทดุอาอ์นี้"}
-                      >
-                        <i className={`ti ${isSaved ? "ti-bookmark-filled" : "ti-bookmark"}`} style={{ fontSize: 14 }} />
-                        <span>{isSaved ? "บันทึกแล้ว" : "บันทึก"}</span>
-                      </button>
+                      <div className="dua-ed-footer-actions">
+                        <button
+                          type="button"
+                          className={`dua-audio-pill ${playingId === dua.id ? "playing" : ""}`}
+                          onClick={(e) => togglePlayDua(e, dua)}
+                          aria-pressed={playingId === dua.id}
+                          aria-label={playingId === dua.id ? "หยุดเสียงอ่าน" : "ฟังเสียงอ่านบทดุอาอ์นี้"}
+                        >
+                          <i
+                            className={`ti ${
+                              audioLoadingId === dua.id
+                                ? "ti-loader-2 spin"
+                                : playingId === dua.id
+                                  ? "ti-player-stop-filled"
+                                  : "ti-volume"
+                            }`}
+                            style={{ fontSize: 14 }}
+                          />
+                          <span>{playingId === dua.id ? "หยุด" : "ฟังเสียง"}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className={`dua-counter-pill ${isSaved ? "done" : ""}`}
+                          onClick={() => toggleBookmark(dua)}
+                          aria-pressed={isSaved}
+                          aria-label={isSaved ? "นำออกจากบุ๊กมาร์ก" : "บันทึกบทดุอาอ์นี้"}
+                        >
+                          <i className={`ti ${isSaved ? "ti-bookmark-filled" : "ti-bookmark"}`} style={{ fontSize: 14 }} />
+                          <span>{isSaved ? "บันทึกแล้ว" : "บันทึก"}</span>
+                        </button>
+                      </div>
                     </div>
                   </article>
                 )

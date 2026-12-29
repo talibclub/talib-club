@@ -1,6 +1,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { AUTHENTIC_DUAS, ADHKAR_EDITIONS, DUA_CATEGORIES, getAdhkarByEdition } from "../src/data/duas.js"
+import { getDuaAudioUrl } from "../src/data/duaAudio.js"
 
 /**
  * Copies android-native/ Java sources + XML resources into the generated Capacitor
@@ -46,6 +47,7 @@ for (const ed of ADHKAR_EDITIONS) {
       ar: d.ar || "",
       th: d.th || "",
       count: Number(d.count || 1),
+      audio: getDuaAudioUrl(d.id),
     }))
   editionsPayload[ed.id] = {
     label: ed.label,
@@ -59,6 +61,7 @@ const duasPayload = AUTHENTIC_DUAS.filter((d) => d.category !== "morning_evening
   ar: d.ar || "",
   th: d.th || "",
   source: d.source || d.grade || "ศอเฮียะฮ์",
+  audio: getDuaAudioUrl(d.id),
 }))
 fs.writeFileSync(
   path.join(rawDir, "adhkar_data.json"),
@@ -148,6 +151,7 @@ if (!manifest.includes(COMPONENTS_MARKER)) {
                 <action android:name="org.talibclub.app.ADHKAR_PREV" />
                 <action android:name="org.talibclub.app.ADHKAR_TAP" />
                 <action android:name="org.talibclub.app.ADHKAR_CYCLE_EDITION" />
+                <action android:name="org.talibclub.app.ADHKAR_PLAY_AUDIO" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
@@ -161,6 +165,7 @@ if (!manifest.includes(COMPONENTS_MARKER)) {
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="org.talibclub.app.DUA_NEXT" />
+                <action android:name="org.talibclub.app.DUA_PLAY_AUDIO" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"

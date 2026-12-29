@@ -26,12 +26,14 @@ public final class AdhkarDataStore {
         public final String ar;
         public final String th;
         public final int count;
+        public final String audio;
 
-        public AdhkarItem(String title, String ar, String th, int count) {
+        public AdhkarItem(String title, String ar, String th, int count, String audio) {
             this.title = title;
             this.ar = ar;
             this.th = th;
             this.count = Math.max(1, count);
+            this.audio = audio != null ? audio : "";
         }
     }
 
@@ -41,13 +43,15 @@ public final class AdhkarDataStore {
         public final String ar;
         public final String th;
         public final String source;
+        public final String audio;
 
-        public DuaItem(String cat, String title, String ar, String th, String source) {
+        public DuaItem(String cat, String title, String ar, String th, String source, String audio) {
             this.cat = cat;
             this.title = title;
             this.ar = ar;
             this.th = th;
             this.source = source;
+            this.audio = audio != null ? audio : "";
         }
     }
 
@@ -115,7 +119,8 @@ public final class AdhkarDataStore {
                                 o.optString("title", ""),
                                 o.optString("ar", ""),
                                 o.optString("th", ""),
-                                o.optInt("count", 1)
+                                o.optInt("count", 1),
+                                o.optString("audio", "")
                             ));
                         }
                     }
@@ -128,7 +133,8 @@ public final class AdhkarDataStore {
                 "บิสมิลลาฮิลละซี",
                 "بِسْمِ اللَّهِ الَّذِي لَا يَضُرُّ مَعَ اسْمِهِ شَيْءٌ فِي الْأَرْضِ وَلَا فِي السَّمَاءِ وَهُوَ السَّمِيعُ الْعَلِيمُ",
                 "ด้วยพระนามของอัลลอฮ์ ซึ่งไม่มีสิ่งใดในแผ่นดินและชั้นฟ้าจะทำอันตรายได้",
-                3
+                3,
+                "https://www.hisnmuslim.com/audio/ar/86.mp3"
             ));
         }
         return list;
@@ -148,7 +154,8 @@ public final class AdhkarDataStore {
                         o.optString("title", ""),
                         o.optString("ar", ""),
                         o.optString("th", ""),
-                        o.optString("source", "ศอเฮียะฮ์")
+                        o.optString("source", "ศอเฮียะฮ์"),
+                        o.optString("audio", "")
                     ));
                 }
             }
@@ -160,7 +167,8 @@ public final class AdhkarDataStore {
                 "ดุอาอ์ออกจากบ้าน",
                 "بِسْمِ اللَّهِ، تَوَكَّلْتُ عَلَى اللَّهِ، وَلَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ",
                 "ด้วยพระนามของอัลลอฮ์ ข้าพระองค์ขอมอบหมายต่ออัลลอฮ์",
-                "อบูดาวูด 5095 · ศอเฮียะฮ์"
+                "อบูดาวูด 5095 · ศอเฮียะฮ์",
+                "https://www.hisnmuslim.com/audio/ar/16.mp3"
             ));
         }
         return list;

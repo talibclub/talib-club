@@ -23,6 +23,7 @@ public class AdhkarWidgetProvider extends AppWidgetProvider {
     public static final String ACTION_PREV = "org.talibclub.app.ADHKAR_PREV";
     public static final String ACTION_TAP = "org.talibclub.app.ADHKAR_TAP";
     public static final String ACTION_CYCLE_EDITION = "org.talibclub.app.ADHKAR_CYCLE_EDITION";
+    public static final String ACTION_PLAY_AUDIO = "org.talibclub.app.ADHKAR_PLAY_AUDIO";
 
     private static boolean isMorningNow() {
         int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
@@ -44,25 +45,35 @@ public class AdhkarWidgetProvider extends AppWidgetProvider {
         String edition = WidgetPrefs.getAdhkarEdition(context);
 
         if (ACTION_CYCLE_EDITION.equals(action)) {
+            WidgetAudioPlayer.stop(context);
             WidgetPrefs.setAdhkarEdition(context, AdhkarDataStore.getNextEditionId(edition));
             updateAll(context);
             return;
         }
 
-        List<AdhkarDataStore.AdhkarItem> items = AdhkarDataStore.getAdhkarList(context, isMorningNow(), edition);
+        boolean morning = isMorningNow();
+        List<AdhkarDataStore.AdhkarItem> items = AdhkarDataStore.getAdhkarList(context, morning, edition);
         int total = items.size();
         int idx = Math.floorMod(WidgetPrefs.getAdhkarIndex(context), total);
 
-        if (ACTION_NEXT.equals(action)) {
+        if (ACTION_PLAY_AUDIO.equals(action)) {
+            AdhkarDataStore.AdhkarItem item = items.get(idx);
+            String key = "adhkar:" + (morning ? "m:" : "e:") + edition + ":" + idx;
+            WidgetAudioPlayer.toggle(context, key, item.audio, item.ar);
+            return;
+        } else if (ACTION_NEXT.equals(action)) {
+            WidgetAudioPlayer.stop(context);
             WidgetPrefs.setAdhkarIndex(context, (idx + 1) % total);
             updateAll(context);
         } else if (ACTION_PREV.equals(action)) {
+            WidgetAudioPlayer.stop(context);
             WidgetPrefs.setAdhkarIndex(context, (idx - 1 + total) % total);
             updateAll(context);
         } else if (ACTION_TAP.equals(action)) {
             int target = items.get(idx).count;
             int count = WidgetPrefs.getAdhkarCount(context);
             if (count + 1 >= target) {
+                WidgetAudioPlayer.stop(context);
                 WidgetPrefs.setAdhkarIndex(context, (idx + 1) % total);
             } else {
                 WidgetPrefs.setAdhkarCount(context, count + 1);
@@ -88,8 +99,10 @@ public class AdhkarWidgetProvider extends AppWidgetProvider {
         views.setInt(R.id.aw_period, "setBackgroundResource", p.pillBgRes);
         views.setInt(R.id.aw_prev_btn, "setBackgroundResource", p.pillBgRes);
         views.setInt(R.id.aw_next_btn, "setBackgroundResource", p.pillBgRes);
+        views.setInt(R.id.aw_play_btn, "setBackgroundResource", p.pillBgRes);
         views.setTextColor(R.id.aw_prev_btn, p.accent);
         views.setTextColor(R.id.aw_next_btn, p.accent);
+        views.setTextColor(R.id.aw_play_btn, p.accent);
 
         boolean morning = isMorningNow();
         String edition = WidgetPrefs.getAdhkarEdition(ctx);
@@ -116,6 +129,9 @@ public class AdhkarWidgetProvider extends AppWidgetProvider {
         views.setTextViewText(R.id.aw_th, item.th);
         views.setTextColor(R.id.aw_th, p.textSecondary);
 
+        String audioKey = "adhkar:" + (morning ? "m:" : "e:") + edition + ":" + idx;
+        boolean playing = WidgetAudioPlayer.isPlayingKey(audioKey);
+        views.setTextViewText(R.id.aw_play_btn, playing ? "■" : "🔊");
         views.setTextViewText(R.id.aw_tap_btn, "แตะนับ " + count + " / " + item.count);
 
         views.setOnClickPendingIntent(R.id.aw_period, WidgetThemeHelper.broadcastIntent(ctx, AdhkarWidgetProvider.class, ACTION_CYCLE_EDITION, 7424));
@@ -123,6 +139,7 @@ public class AdhkarWidgetProvider extends AppWidgetProvider {
         views.setOnClickPendingIntent(R.id.aw_body, WidgetThemeHelper.openAppIntent(ctx, "/duas", 7420));
         views.setOnClickPendingIntent(R.id.aw_prev_btn, WidgetThemeHelper.broadcastIntent(ctx, AdhkarWidgetProvider.class, ACTION_PREV, 7421));
         views.setOnClickPendingIntent(R.id.aw_next_btn, WidgetThemeHelper.broadcastIntent(ctx, AdhkarWidgetProvider.class, ACTION_NEXT, 7422));
+        views.setOnClickPendingIntent(R.id.aw_play_btn, WidgetThemeHelper.broadcastIntent(ctx, AdhkarWidgetProvider.class, ACTION_PLAY_AUDIO, 7426));
         views.setOnClickPendingIntent(R.id.aw_tap_btn, WidgetThemeHelper.broadcastIntent(ctx, AdhkarWidgetProvider.class, ACTION_TAP, 7423));
 
         mgr.updateAppWidget(widgetId, views);
