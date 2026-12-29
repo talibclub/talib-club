@@ -2683,12 +2683,358 @@ button.dashboard-card:hover {
 }
 
 .filter-select {
-  height: 40px;
-  border-radius: 12px;
-  padding: 0 14px;
+  height: 38px;
+  border-radius: 10px;
+  padding: 0 32px 0 12px;
   width: auto;
   flex: 0 0 auto;
   cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 14px;
+  text-overflow: ellipsis;
+}
+
+/* ━━━ Staff Translation Center — Clean Grid Layout ━━━ */
+.st-page {
+  max-width: 1060px;
+  margin: 0 auto;
+  padding-bottom: 80px;
+}
+
+.st-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.st-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.st-back-btn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid var(--br);
+  background: var(--card);
+  color: var(--t2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.st-back-btn:hover {
+  background: var(--bg2);
+  border-color: var(--teal);
+  color: var(--teal);
+}
+
+.st-title {
+  font-size: clamp(18px, 2.4vw, 22px);
+  font-weight: 700;
+  margin: 0;
+  line-height: 1.25;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.st-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.st-ctrl-btn {
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 10px;
+  border: 1px solid var(--br);
+  background: var(--card);
+  color: var(--t2);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.st-ctrl-btn:hover {
+  background: var(--bg2);
+  color: var(--text);
+}
+
+.st-ctrl-btn.is-active {
+  border-color: var(--teal);
+  background: var(--teal-bg);
+  color: var(--teal);
+  font-weight: 600;
+}
+
+.st-ctrl-btn.is-primary {
+  border-color: var(--teal);
+  background: var(--teal);
+  color: #fff;
+  font-weight: 600;
+}
+
+.st-ctrl-btn.is-primary:hover {
+  filter: brightness(1.06);
+}
+
+.st-ctrl-btn.is-danger {
+  border-color: rgba(239, 68, 68, 0.35);
+  color: #ef4444;
+  background: var(--card);
+}
+
+.st-ctrl-btn.is-danger:hover {
+  background: rgba(239, 68, 68, 0.08);
+}
+
+.st-ctrl-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.st-tools-panel {
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+}
+
+.st-tools-row {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) auto auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.st-status-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.st-status-tab {
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--br);
+  background: var(--card);
+  color: var(--t2);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.st-status-tab:hover {
+  background: var(--bg2);
+}
+
+.st-status-tab.is-active {
+  font-weight: 600;
+  background: var(--bg2);
+}
+
+.st-status-count {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: var(--bg2);
+  color: var(--t3);
+}
+
+.st-status-tab.is-active .st-status-count {
+  background: var(--card);
+  color: inherit;
+}
+
+.st-filter-bar {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(160px, 210px) 104px auto;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.st-search-wrap {
+  position: relative;
+  min-width: 0;
+}
+
+.st-search-wrap i {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--t3);
+  font-size: 14px;
+  pointer-events: none;
+}
+
+.st-search-input {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px 0 34px;
+  border-radius: 10px;
+  border: 1px solid var(--br);
+  background: var(--card);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.st-search-input:focus {
+  border-color: var(--teal);
+  box-shadow: 0 0 0 2px rgba(13, 148, 136, 0.14);
+}
+
+.st-filter-controls {
+  display: contents;
+}
+
+.st-filter-bar .filter-select {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  font-size: 12.5px;
+  border: 1px solid var(--br);
+}
+
+.st-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-top: 0.5px solid var(--br2);
+}
+
+.st-row:first-child {
+  border-top: 0;
+}
+
+.st-row-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.st-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.st-row-actions .st-ctrl-btn {
+  height: 34px;
+  font-size: 12.5px;
+}
+
+.st-row-icon-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0 !important;
+}
+
+@media (max-width: 767px) {
+  .st-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .st-header-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .st-header-actions .st-ctrl-btn {
+    width: 100%;
+    height: 38px;
+  }
+
+  .st-tools-row {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .st-tools-row .filter-select {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  .st-status-tabs {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .st-filter-bar {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .st-filter-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 96px auto;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .st-filter-controls .st-ctrl-btn {
+    height: 38px;
+    padding: 0 11px;
+  }
+
+  .st-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 13px 14px;
+  }
+
+  .st-row-actions {
+    width: 100%;
+    padding-top: 8px;
+    border-top: 0.5px solid var(--br2);
+  }
+
+  .st-row-actions .st-row-primary {
+    flex: 1;
+  }
 }
 
 .filter-pills {

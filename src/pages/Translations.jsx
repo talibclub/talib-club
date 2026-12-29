@@ -212,7 +212,7 @@ export default function Translations({ go, ctx }) {
         <div style={{ background: "var(--bg2)", padding: 16, borderRadius: 16, marginBottom: 24, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 12, alignItems: "end" }}>
           <label style={{ display: "grid", gap: 6 }}>
             <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>แหล่งที่มา</span>
-            <select value={sourceFilter} onChange={(e) => updateFilters({ source: e.target.value })} style={{ background: "var(--card)", border: "1px solid var(--br)", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
+            <select className="filter-select" value={sourceFilter} onChange={(e) => updateFilters({ source: e.target.value })} style={{ width: "100%" }}>
               <option value="all">-- ทุกเว็บไซต์ ({items.length}) --</option>
               {TRANSLATION_SOURCES.filter((s) => sourceCounts[s.id] > 0).map((s) => (
                 <option key={s.id} value={s.id}>{s.label} ({sourceCounts[s.id]})</option>
@@ -222,7 +222,7 @@ export default function Translations({ go, ctx }) {
 
           <label style={{ display: "grid", gap: 6 }}>
             <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>หมวดหมู่</span>
-            <select value={catFilter} onChange={(e) => updateFilters({ cat: e.target.value })} style={{ background: "var(--card)", border: "1px solid var(--br)", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
+            <select className="filter-select" value={catFilter} onChange={(e) => updateFilters({ cat: e.target.value })} style={{ width: "100%" }}>
               <option value="all">-- ทุกหมวดหมู่ --</option>
               {availableCategories.map((c) => (
                 <option key={c} value={c}>{CATEGORY_LABELS[c] || c}</option>
@@ -232,7 +232,7 @@ export default function Translations({ go, ctx }) {
 
           <label style={{ display: "grid", gap: 6 }}>
             <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>เรียงลำดับ</span>
-            <select value={sortOrder} onChange={(e) => updateFilters({ sort: e.target.value })} style={{ background: "var(--card)", border: "1px solid var(--br)", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
+            <select className="filter-select" value={sortOrder} onChange={(e) => updateFilters({ sort: e.target.value })} style={{ width: "100%" }}>
               <option value="newest">เผยแพร่ล่าสุด</option>
               <option value="title">เรียงตามตัวอักษร ก–ฮ</option>
             </select>

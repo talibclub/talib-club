@@ -778,61 +778,63 @@ export default function StaffTranslation({ authState, go }) {
   }
 
   return (
-    <div className="translation-page" style={{ maxWidth: 1060, margin: "0 auto", paddingBottom: 80 }}>
+    <div className="translation-page st-page">
 
-      {/* Compact 1-Row Header */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-          <button className="btn btn-outline" onClick={() => go("staff")} style={{ padding: "6px 12px", fontSize: 12.5 }}>
-            <i className="ti ti-arrow-left" /> กลับ
+      {/* Structured Header: Compact Back Icon + Title + Equal-Width Action Grid */}
+      <div className="st-header">
+        <div className="st-header-left">
+          <button type="button" className="st-back-btn" onClick={() => go("staff")} title="กลับหน้าทีมงาน" aria-label="กลับหน้าทีมงาน">
+            <i className="ti ti-arrow-left" style={{ fontSize: 17 }} />
           </button>
-          <h1 style={{ fontSize: "clamp(18px, 2.5vw, 22px)", margin: 0 }}>ศูนย์แปลบทความสะลัฟ</h1>
+          <h1 className="st-title">ศูนย์แปลบทความสะลัฟ</h1>
         </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button className="btn btn-outline" onClick={() => go("translations")} style={{ padding: "6px 12px", fontSize: 12.5 }}>
-            <i className="ti ti-world" style={{ marginRight: 4 }} /> คลังแปล (/translations)
+        <div className="st-header-actions">
+          <button type="button" className="st-ctrl-btn" onClick={() => go("translations")}>
+            <i className="ti ti-world" />
+            <span>คลังแปล</span>
           </button>
           <button
-            className="btn btn-outline"
+            type="button"
+            className={`st-ctrl-btn ${showTools ? "is-active" : ""}`}
             onClick={() => setShowTools(v => !v)}
-            style={{ padding: "6px 12px", fontSize: 12.5, borderColor: showTools ? "var(--teal)" : undefined, color: showTools ? "var(--teal)" : undefined }}
           >
-            <i className="ti ti-tools" style={{ marginRight: 4 }} /> เครื่องมือกวาด/แปล {showTools ? "▴" : "▾"}
+            <i className="ti ti-tools" />
+            <span>กวาด / แปล</span>
+            <i className={`ti ${showTools ? "ti-chevron-up" : "ti-chevron-down"}`} style={{ fontSize: 13 }} />
           </button>
         </div>
       </div>
 
-      {/* Collapsible Scrape & Batch AI Tools Panel (hidden by default so article list is visible immediately!) */}
+      {/* Collapsible Scrape & Batch AI Tools Panel */}
       {(showTools || scraping || batchTranslating) && (
-        <div className="card" style={{ padding: "12px 14px", marginBottom: 14, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        <div className="card st-tools-panel">
+          <div className="st-tools-row">
             <select
               className="filter-select"
               value={scrapeSourceId}
               onChange={e => setScrapeSourceId(e.target.value)}
               disabled={scraping || batchTranslating}
-              style={{ minWidth: 180, padding: "6px 10px", fontSize: 12.5 }}
             >
               {TRANSLATION_SOURCES.map(s => (
                 <option key={s.id} value={s.id}>{s.label}</option>
               ))}
             </select>
-            <button className="btn btn-teal" onClick={runScrape} disabled={scraping || batchTranslating} style={{ padding: "6px 14px", fontSize: 12.5 }}>
-              <i className={`ti ${scraping ? "ti-loader-2 spin" : "ti-refresh"}`} style={{ marginRight: 5 }} />
-              {scraping ? `กำลังกวาด... ${scrapeProgress}%` : "กวาดบทความ"}
+            <button type="button" className="st-ctrl-btn is-primary" onClick={runScrape} disabled={scraping || batchTranslating}>
+              <i className={`ti ${scraping ? "ti-loader-2 spin" : "ti-refresh"}`} />
+              <span>{scraping ? `กำลังกวาด... ${scrapeProgress}%` : "กวาดบทความ"}</span>
             </button>
             <button
-              className="btn btn-outline"
+              type="button"
+              className="st-ctrl-btn is-active"
               onClick={() => runBatchTranslate(5)}
               disabled={scraping || batchTranslating}
-              style={{ padding: "6px 14px", fontSize: 12.5, borderColor: "var(--teal)", color: "var(--teal)" }}
             >
-              <i className={`ti ${batchTranslating ? "ti-loader-2 spin" : "ti-cpu"}`} style={{ marginRight: 5 }} />
-              {batchTranslating ? `กำลังแปล ${batchProgress.current}/${batchProgress.total}...` : "แปลเป็นชุด (5 เรื่อง)"}
+              <i className={`ti ${batchTranslating ? "ti-loader-2 spin" : "ti-cpu"}`} />
+              <span>{batchTranslating ? `กำลังแปล ${batchProgress.current}/${batchProgress.total}...` : "แปลเป็นชุด (5)"}</span>
             </button>
           </div>
           {(scraping || batchTranslating) && (
-            <div style={{ width: "100%", marginTop: 6 }}>
+            <div style={{ width: "100%", marginTop: 10 }}>
               {batchTranslating && batchProgress.title && (
                 <div style={{ fontSize: 11.5, color: "var(--teal)", marginBottom: 4 }}>
                   กำลังแปล ({batchProgress.current}/{batchProgress.total}): {batchProgress.title}
@@ -851,86 +853,74 @@ export default function StaffTranslation({ authState, go }) {
         </div>
       )}
 
-      {/* Slim 1-Row Status Tabs (replaces giant 4-box grid + progress bar + duplicate dropdown) */}
+      {/* Symmetrical Status Tabs (4-col desktop, 2x2 grid mobile) */}
       {!loading && (
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
+        <div className="st-status-tabs">
           {[
             { id: STATUS.progress, label: "พร้อมตรวจทาน", count: readyCount, color: "#3b73c4" },
             { id: "published", label: "เผยแพร่แล้ว", count: publishedCount, color: "var(--teal)" },
             { id: STATUS.pending, label: "ยังไม่แปล", count: pending, color: "#bd7a13" },
-            { id: "all", label: "ทั้งหมด", count: total, color: "var(--t2)" },
+            { id: "all", label: "ทั้งหมด", count: total, color: "var(--text)" },
           ].map(t => {
             const active = statusFilter === t.id
             return (
               <button
                 key={t.id}
                 type="button"
+                className={`st-status-tab ${active ? "is-active" : ""}`}
                 onClick={() => setStatusFilter(t.id)}
-                style={{
-                  border: active ? `1.5px solid ${t.color}` : "1px solid var(--br)",
-                  background: active ? "var(--card)" : "var(--bg2)",
-                  color: active ? t.color : "var(--t2)",
-                  borderRadius: 99,
-                  padding: "6px 14px",
-                  fontSize: 12.5,
-                  fontWeight: active ? 700 : 500,
-                  cursor: "pointer",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 6,
-                }}
+                style={active ? { borderColor: t.color, color: t.color } : undefined}
               >
                 <span>{t.label}</span>
-                <span style={{ fontSize: 11.5, opacity: 0.85 }}>({t.count.toLocaleString()})</span>
+                <span className="st-status-count">{t.count.toLocaleString()}</span>
               </button>
             )
           })}
         </div>
       )}
 
-      {/* Compact 1-Row Search + Source Filter */}
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 10 }}>
-        <div style={{ flex: "1 1 240px", position: "relative" }}>
-          <i className="ti ti-search" style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "var(--t3)", fontSize: 14 }} />
+      {/* Aligned Search + Filter Bar (1 row on desktop, 2 clean edge-to-edge rows on mobile) */}
+      <div className="st-filter-bar">
+        <div className="st-search-wrap">
+          <i className="ti ti-search" />
           <input
             type="text"
+            className="st-search-input"
             placeholder="ค้นหาชื่อเรื่องไทย / อังกฤษ..."
             value={query}
             onChange={e => setQuery(e.target.value)}
-            style={{ width: "100%", padding: "8px 12px 8px 34px", borderRadius: 10, border: "1px solid var(--br)", background: "var(--card)", fontSize: 13 }}
           />
         </div>
-        <select
-          className="filter-select"
-          value={sourceFilter}
-          onChange={e => setSourceFilter(e.target.value)}
-          style={{ padding: "8px 10px", fontSize: 12.5, borderRadius: 10 }}
-        >
-          <option value="all">ทุกเว็บไซต์ ({total})</option>
-          {TRANSLATION_SOURCES.map(s => {
-            const cnt = items.filter(i => (i.sourceId || detectSourceFromUrl(i.url).id) === s.id).length
-            return cnt > 0 ? <option key={s.id} value={s.id}>{s.shortLabel} ({cnt})</option> : null
-          })}
-        </select>
-        <button
-          type="button"
-          className={`pill ${myTasksOnly ? "on-acc" : ""}`}
-          onClick={() => setMyTasksOnly(v => !v)}
-          style={{ padding: "7px 12px", fontSize: 12 }}
-        >
-          งานของฉัน
-        </button>
-        <select
-          className="filter-select"
-          value={pageSize}
-          onChange={e => setPageSize(Number(e.target.value))}
-          aria-label="จำนวนรายการต่อหน้า"
-          style={{ padding: "8px 10px", fontSize: 12.5, borderRadius: 10 }}
-        >
-          <option value={10}>10 / หน้า</option>
-          <option value={20}>20 / หน้า</option>
-          <option value={50}>50 / หน้า</option>
-        </select>
+        <div className="st-filter-controls">
+          <select
+            className="filter-select"
+            value={sourceFilter}
+            onChange={e => setSourceFilter(e.target.value)}
+          >
+            <option value="all">ทุกเว็บไซต์ ({total})</option>
+            {TRANSLATION_SOURCES.map(s => {
+              const cnt = items.filter(i => (i.sourceId || detectSourceFromUrl(i.url).id) === s.id).length
+              return cnt > 0 ? <option key={s.id} value={s.id}>{s.shortLabel} ({cnt})</option> : null
+            })}
+          </select>
+          <select
+            className="filter-select"
+            value={pageSize}
+            onChange={e => setPageSize(Number(e.target.value))}
+            aria-label="จำนวนรายการต่อหน้า"
+          >
+            <option value={10}>10 / หน้า</option>
+            <option value={20}>20 / หน้า</option>
+            <option value={50}>50 / หน้า</option>
+          </select>
+          <button
+            type="button"
+            className={`st-ctrl-btn ${myTasksOnly ? "is-active" : ""}`}
+            onClick={() => setMyTasksOnly(v => !v)}
+          >
+            งานของฉัน
+          </button>
+        </div>
       </div>
 
       <div style={{ fontSize: 11.5, color: "var(--t3)", marginBottom: 8 }}>
@@ -954,17 +944,9 @@ export default function StaffTranslation({ authState, go }) {
           const src = TRANSLATION_SOURCE_MAP[item.sourceId] || detectSourceFromUrl(item.url)
           const hasTranslation = Array.isArray(item.paragraphs) && item.paragraphs.length > 0
           return (
-            <div key={item.id} style={{
-              display: "flex",
-              flexWrap: "wrap",
-              justifyContent: "space-between",
-              alignItems: "center",
-              gap: "12px",
-              padding: "14px 16px",
-              borderTop: ".5px solid var(--br2)"
-            }}>
+            <div key={item.id} className="st-row">
               {/* Left: Title + Quiet Metadata */}
-              <div style={{ flex: "1 1 320px", minWidth: 0 }}>
+              <div className="st-row-main">
                 <div style={{ fontSize: 14, fontWeight: 600, color: "var(--text)", lineHeight: 1.45, marginBottom: 3 }}>
                   {item.thaiTitle || item.title}
                 </div>
@@ -981,34 +963,35 @@ export default function StaffTranslation({ authState, go }) {
                 </div>
               </div>
 
-              {/* Right: Clean Balanced Action Buttons */}
-              <div style={{ display: "flex", gap: 6, alignItems: "center", flexShrink: 0 }}>
+              {/* Right: Clean Equal-Height Action Bar */}
+              <div className="st-row-actions">
                 <button
-                  className={hasTranslation ? "btn btn-teal" : "btn btn-outline"}
-                  style={{ padding: "6px 14px", fontSize: 12.5, height: 32, display: "inline-flex", alignItems: "center", gap: 5 }}
+                  type="button"
+                  className={`st-ctrl-btn st-row-primary ${hasTranslation ? "is-primary" : ""}`}
                   onClick={() => openWorkspace(item)}
                 >
                   <i className={`ti ${hasTranslation ? "ti-eye" : "ti-cpu"}`} />
-                  {hasTranslation ? "เปิดอ่าน / ตรวจทาน" : "เปิดแปล"}
+                  <span>{hasTranslation ? "เปิดอ่าน / ตรวจทาน" : "เปิดแปล"}</span>
                 </button>
                 {item.published && (
                   <button
-                    className="btn btn-outline"
+                    type="button"
+                    className="st-ctrl-btn is-danger"
                     disabled={publishing}
                     onClick={() => unpublishFromArchive(item)}
                     title="ถอนการเผยแพร่ออกจากหน้า /translations"
-                    style={{ padding: "6px 10px", fontSize: 12, height: 32, color: "#ef4444", borderColor: "rgba(239,68,68,0.35)" }}
                   >
                     ถอนเผยแพร่
                   </button>
                 )}
                 <button
-                  className="btn btn-outline"
+                  type="button"
+                  className="st-ctrl-btn st-row-icon-btn"
                   onClick={() => setEditItem(item)}
                   title="แก้ไขชื่อ/หมายเหตุ"
-                  style={{ padding: "6px 9px", fontSize: 13, height: 32, display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+                  aria-label="แก้ไขชื่อหรือหมายเหตุ"
                 >
-                  <i className="ti ti-settings" />
+                  <i className="ti ti-settings" style={{ fontSize: 15 }} />
                 </button>
               </div>
             </div>
