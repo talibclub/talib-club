@@ -698,20 +698,20 @@ export async function fetchArticleBlocks(url) {
     if (articleTag) contentHtml = articleTag[1]
   }
 
-  // SPUBS ColdFusion fallback (shariah.ws, aqidah.com, tawhidfirst.com, manhaj.com, spubs.com, etc.)
+  // SPUBS ColdFusion fallback (shariah.ws, aqidah.com, tawhidfirst.com, manhaj.com, spubs.com, islamagainstextremism.com, etc.)
   if (!contentHtml) {
-    // Pattern 1: Content starts right after the AddThis toolbar table
+    // Pattern 1: Content starts right after the AddThis toolbar (either </table> or </div></div>)
     const addThisIdx = html.search(/<!--\s*AddThis Button END\s*-->/i)
     if (addThisIdx !== -1) {
       const afterAddThis = html.slice(addThisIdx)
-      const tableEnd = afterAddThis.search(/<\/table>/i)
-      if (tableEnd !== -1) {
-        let slice = afterAddThis.slice(tableEnd + 8)
+      const toolbarEndMatch = afterAddThis.match(/<!--\s*AddThis Button END\s*-->[\s\S]{0,200}?(?:<\/table>|<\/div>\s*<\/div>)/i)
+      if (toolbarEndMatch) {
+        let slice = afterAddThis.slice(toolbarEndMatch.index + toolbarEndMatch[0].length)
         const stopIdx = slice.search(
-          /(?:<!--\s*End\s+(?:Article|Content)|<div[^>]*class=["'][^"']*(?:related|footer|comments)[^"']*["']|Related\s+Articles\s*:|<\/body>)/i
+          /(?:<span[^>]*class=["']smallHeadline["'][^>]*>\s*Link to this article|<!--\s*End\s+(?:Article|Content)|<div[^>]*class=["'][^"']*(?:related|footer|comments|pageleafbox)[^"']*["']|Related\s+Articles\s*:|<\/body>)/i
         )
-        if (stopIdx > 200) slice = slice.slice(0, stopIdx)
-        if (cleanText(slice).length > 150) contentHtml = slice
+        if (stopIdx !== -1) slice = slice.slice(0, stopIdx)
+        if (cleanText(slice).length > 80) contentHtml = slice
       }
     }
     // Pattern 2: Fallback to richest <td> content cell (allowing inner layout tables only if no clean cell found)
