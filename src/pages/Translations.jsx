@@ -5,7 +5,7 @@ import { TRANSLATION_SOURCES, TRANSLATION_SOURCE_MAP, detectSourceFromUrl } from
 import PaginationBar from "../components/PaginationBar.jsx"
 import SEOHead, { BASE_URL } from "../components/SEOHead.jsx"
 import { clampPage } from "../utils/pagination.js"
-import { groupTranslationEntries } from "../utils/translationSeries.js"
+import { groupTranslationEntries, getPartDisplayTitle } from "../utils/translationSeries.js"
 
 const ITEMS_PER_PAGE = 12
 const CACHE_TTL_MS = 10 * 60 * 1000
@@ -463,17 +463,136 @@ export default function Translations({ go, ctx, authState }) {
         </div>
       )}
 
-      {/* Articles Grid — Native Talib Club Bookplate Cards (exact match with Library.jsx!) */}
+      <style>{`
+        .tr-editorial-list {
+          background: var(--card);
+          border: 1px solid var(--br);
+          border-radius: 16px;
+          overflow: hidden;
+        }
+        .tr-item {
+          padding: 20px 22px;
+          border-top: 1px solid var(--br2);
+          cursor: pointer;
+          transition: background-color 0.18s ease;
+        }
+        .tr-item:first-child {
+          border-top: 0;
+        }
+        .tr-item:hover {
+          background: var(--bg2);
+        }
+        .tr-item.is-series {
+          border-left: 3px solid var(--teal);
+          padding-left: 19px;
+        }
+        .tr-meta {
+          display: flex;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 6px;
+          font-size: 12px;
+          color: var(--t3);
+          margin-bottom: 6px;
+        }
+        .tr-meta-cat {
+          color: var(--teal);
+          font-weight: 600;
+        }
+        .tr-meta-lock {
+          color: #a16207;
+          font-weight: 500;
+          display: inline-flex;
+          align-items: center;
+          gap: 3px;
+        }
+        .tr-title {
+          font-size: clamp(16px, 2.2vw, 18px);
+          font-weight: 700;
+          color: var(--text);
+          line-height: 1.45;
+          margin: 0 0 4px 0;
+        }
+        .tr-item:hover .tr-title {
+          color: var(--teal);
+        }
+        .tr-en-sub {
+          font-size: 12.5px;
+          color: var(--t3);
+          font-style: italic;
+          line-height: 1.45;
+          margin-bottom: 8px;
+        }
+        .tr-excerpt {
+          font-size: 13.5px;
+          line-height: 1.68;
+          color: var(--t2);
+          margin: 0;
+          display: -webkit-box;
+          -webkit-line-clamp: 2;
+          -webkit-box-orient: vertical;
+          overflow: hidden;
+        }
+        .tr-series-eps {
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+          margin-top: 10px;
+          padding-left: 12px;
+          border-left: 2px solid var(--br);
+        }
+        .tr-series-ep {
+          display: flex;
+          align-items: baseline;
+          gap: 8px;
+          padding: 4px 8px;
+          border-radius: 6px;
+          font-size: 13px;
+          color: var(--t2);
+          transition: background-color 0.15s ease, color 0.15s ease;
+        }
+        .tr-series-ep:hover {
+          background: var(--teal-bg);
+          color: var(--teal);
+        }
+        .tr-series-ep-num {
+          font-size: 11.5px;
+          font-weight: 700;
+          color: var(--teal);
+          flex-shrink: 0;
+        }
+        .tr-series-ep-title {
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .tr-series-foot {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          margin-top: 12px;
+          font-size: 12.5px;
+          font-weight: 600;
+          color: var(--teal);
+        }
+        @media (max-width: 600px) {
+          .tr-item {
+            padding: 16px 15px;
+          }
+          .tr-item.is-series {
+            padding-left: 13px;
+          }
+        }
+      `}</style>
+
+      {/* Clean Editorial List (Single-Column Scholarly Archive — Zero Cramped Boxes) */}
       {loading ? (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: 16 }}>
-          {[1, 2, 3, 4].map((n) => (
-            <div key={n} className="card" style={{ padding: 16, display: "flex", gap: 14 }}>
-              <div className="skeleton-shimmer" style={{ width: 72, height: 96, borderRadius: 8, flexShrink: 0 }} />
-              <div style={{ flex: 1, display: "grid", gap: 8 }}>
-                <div className="skeleton-shimmer" style={{ height: 12, width: "35%", borderRadius: 4 }} />
-                <div className="skeleton-shimmer" style={{ height: 16, width: "92%", borderRadius: 4 }} />
-                <div className="skeleton-shimmer" style={{ height: 12, width: "70%", borderRadius: 4 }} />
-              </div>
+        <div className="tr-editorial-list">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <div key={n} className="tr-item" style={{ cursor: "default" }}>
+              <div className="skeleton-shimmer" style={{ height: 11, width: "28%", borderRadius: 4, marginBottom: 10 }} />
+              <div className="skeleton-shimmer" style={{ height: 18, width: "86%", borderRadius: 4, marginBottom: 8 }} />
+              <div className="skeleton-shimmer" style={{ height: 13, width: "64%", borderRadius: 4 }} />
             </div>
           ))}
         </div>
@@ -484,100 +603,60 @@ export default function Translations({ go, ctx, authState }) {
           {items.length === 0 ? "ยังไม่มีบทความที่เผยแพร่ในคลังนี้" : "ไม่พบบทความที่ตรงกับเงื่อนไขที่เลือก"}
         </div>
       ) : (
-        <div className="tc-stagger-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: 16 }}>
+        <div className="tr-editorial-list">
           {pageEntries.map((entry) => {
             if (entry.kind === "series") {
               const s = entry.series
               const src = TRANSLATION_SOURCE_MAP[s.sourceId] || detectSourceFromUrl(s.parts[0]?.sourceUrl)
               const catLabel = CATEGORY_LABELS[String(s.category || "").toLowerCase()] || s.category || "วิชาการ"
               return (
-                <div
+                <article
                   key={entry.id}
-                  className="card tc-motion-card"
-                  style={{
-                    padding: 16,
-                    display: "flex",
-                    flexDirection: "column",
-                    justifyContent: "space-between",
-                    borderTop: "3px solid var(--teal)",
-                  }}
+                  className="tr-item is-series"
+                  onClick={() => updateFilters({ series: s.id })}
                 >
-                  <div>
-                    <div
-                      style={{ cursor: "pointer", marginBottom: 12 }}
-                      onClick={() => updateFilters({ series: s.id })}
-                    >
-                      <div style={{ display: "flex", gap: 5, flexWrap: "wrap", marginBottom: 8 }}>
-                        <span className="tag tag-teal" style={{ fontSize: 10, display: "inline-flex", alignItems: "center", gap: 3 }}>
-                          <i className="ti ti-stack-2" style={{ fontSize: 11 }} /> ซีรีส์ · {s.parts.length} ตอน
+                  <div className="tr-meta">
+                    <span className="tr-meta-cat">
+                      <i className="ti ti-stack-2" style={{ marginRight: 4 }} />
+                      ซีรีส์ · {s.parts.length} ตอน
+                    </span>
+                    <span>·</span>
+                    <span>{catLabel}</span>
+                    <span>·</span>
+                    <span>{src.domain}</span>
+                    {s.hasStaffOnly && (
+                      <>
+                        <span>·</span>
+                        <span className="tr-meta-lock">
+                          <i className="ti ti-lock" style={{ fontSize: 11 }} /> เฉพาะทีมงาน
                         </span>
-                        <span className="tag" style={{ fontSize: 10, background: "var(--bg2)", color: "var(--t2)" }}>{catLabel}</span>
-                        <span className="tag" style={{ fontSize: 10, background: "var(--bg2)", color: "var(--t2)" }}>{src.domain}</span>
-                        {s.hasStaffOnly && (
-                          <span className="tag" style={{ fontSize: 10, background: "rgba(189, 122, 19, 0.13)", color: "#a16207", display: "inline-flex", alignItems: "center", gap: 3 }}>
-                            <i className="ti ti-lock" style={{ fontSize: 10 }} /> เฉพาะทีมงาน
-                          </span>
-                        )}
-                      </div>
-
-                      <div style={{ fontSize: 14.5, fontWeight: 700, color: "var(--text)", lineHeight: 1.4, marginBottom: 4, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
-                        {s.titleTh}
-                      </div>
-                      {s.titleEn && (
-                        <div style={{ fontSize: 11.5, color: "var(--t3)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                          {s.titleEn}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Preview of first 3 parts */}
-                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                      {s.parts.slice(0, 3).map((part) => (
-                        <div
-                          key={part.id}
-                          onClick={() => go("translation", { ...part, _series: s })}
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: 8,
-                            padding: "7px 10px",
-                            borderRadius: 8,
-                            background: "var(--bg2)",
-                            cursor: "pointer",
-                          }}
-                        >
-                          <span style={{ fontSize: 10.5, color: "var(--teal)", fontWeight: 600, background: "var(--teal-bg)", padding: "1px 7px", borderRadius: 5, flexShrink: 0 }}>
-                            ตอน {part._partNumber}
-                          </span>
-                          <span style={{ fontSize: 12, color: "var(--text)", lineHeight: 1.35, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                            {part.thaiTitle || part.englishTitle}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
+                      </>
+                    )}
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => updateFilters({ series: s.id })}
-                    className="btn btn-outline"
-                    style={{
-                      width: "100%",
-                      marginTop: 12,
-                      height: 34,
-                      borderRadius: 10,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: 6,
-                      fontSize: 12,
-                      borderColor: "rgba(15,110,86,0.28)",
-                      color: "var(--teal)",
-                    }}
-                  >
-                    ดูทุกตอน ({s.parts.length} ตอน) <i className="ti ti-arrow-right" style={{ fontSize: 13 }} />
-                  </button>
-                </div>
+                  <h2 className="tr-title">{s.titleTh}</h2>
+                  {s.titleEn && <div className="tr-en-sub">{s.titleEn}</div>}
+
+                  <div className="tr-series-eps">
+                    {s.parts.slice(0, 3).map((part) => (
+                      <div
+                        key={part.id}
+                        className="tr-series-ep"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          go("translation", { ...part, _series: s })
+                        }}
+                      >
+                        <span className="tr-series-ep-num">ตอนที่ {part._partNumber}</span>
+                        <span className="tr-series-ep-title">{getPartDisplayTitle(part, s.titleTh)}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="tr-series-foot">
+                    <span>ดูครบทั้ง {s.parts.length} ตอน →</span>
+                  </div>
+                </article>
               )
             }
 
@@ -589,76 +668,51 @@ export default function Translations({ go, ctx, authState }) {
             const hasAudio = Boolean(item.hasAudio) || (Array.isArray(item.audioUrls) && item.audioUrls.length > 0)
 
             return (
-              <div
+              <article
                 key={item.id}
-                className="card tc-motion-card"
+                className="tr-item"
                 onClick={() => go("translation", { ...item })}
-                style={{
-                  padding: 16,
-                  display: "flex",
-                  gap: 14,
-                  cursor: "pointer",
-                  alignItems: "stretch",
-                }}
               >
-                {/* Clean Editorial Bookplate Monogram (replaces cover image tastefully) */}
-                <div
-                  style={{
-                    width: 68,
-                    minHeight: 92,
-                    borderRadius: 8,
-                    background: "var(--teal-bg)",
-                    border: ".5px solid var(--br2)",
-                    flexShrink: 0,
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    padding: 6,
-                    textAlign: "center",
-                  }}
-                >
-                  <i className="ti ti-book-2" style={{ fontSize: 22, color: "var(--teal)", marginBottom: 4 }} />
-                  <span style={{ fontSize: 9.5, fontWeight: 600, color: "var(--teal)", lineHeight: 1.2, wordBreak: "break-word" }}>
-                    {src.shortLabel}
-                  </span>
-                </div>
-
-                {/* Content */}
-                <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
-                  <div style={{ display: "flex", gap: 5, flexWrap: "wrap", marginBottom: 6 }}>
-                    <span className="tag tag-teal" style={{ fontSize: 10 }}>{catLabel}</span>
-                    <span className="tag" style={{ fontSize: 10, background: "var(--bg2)", color: "var(--t2)" }}>{src.domain}</span>
-                    {item._staffOnly && (
-                      <span className="tag" style={{ fontSize: 10, background: "rgba(189, 122, 19, 0.13)", color: "#a16207", display: "inline-flex", alignItems: "center", gap: 3 }}>
-                        <i className="ti ti-lock" style={{ fontSize: 10 }} /> เฉพาะทีมงาน
+                <div className="tr-meta">
+                  <span className="tr-meta-cat">{catLabel}</span>
+                  <span>·</span>
+                  <span>{src.domain}</span>
+                  {dateStr && (
+                    <>
+                      <span>·</span>
+                      <span>{dateStr}</span>
+                    </>
+                  )}
+                  {hasPdf && (
+                    <>
+                      <span>·</span>
+                      <span style={{ color: "var(--acc)", fontWeight: 600 }}>PDF</span>
+                    </>
+                  )}
+                  {hasAudio && (
+                    <>
+                      <span>·</span>
+                      <span style={{ color: "var(--acc)", fontWeight: 600 }}>เสียง</span>
+                    </>
+                  )}
+                  {item._staffOnly && (
+                    <>
+                      <span>·</span>
+                      <span className="tr-meta-lock">
+                        <i className="ti ti-lock" style={{ fontSize: 11 }} /> เฉพาะทีมงาน
                       </span>
-                    )}
-                    {hasPdf && <span className="tag tag-acc" style={{ fontSize: 10 }}>PDF</span>}
-                    {hasAudio && <span className="tag tag-acc" style={{ fontSize: 10 }}>เสียง</span>}
-                  </div>
-
-                  <div style={{ fontSize: 14.5, fontWeight: 600, color: "var(--text)", lineHeight: 1.42, marginBottom: 4, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
-                    {item.thaiTitle || item.englishTitle}
-                  </div>
-
-                  {item.englishTitle && item.thaiTitle && (
-                    <div style={{ fontSize: 11.5, color: "var(--t3)", marginBottom: 6, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                      {item.englishTitle}
-                    </div>
+                    </>
                   )}
-
-                  {item.excerpt && (
-                    <p style={{ fontSize: 12, lineHeight: 1.6, color: "var(--t2)", margin: "0 0 8px 0", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
-                      {item.excerpt}
-                    </p>
-                  )}
-
-                  <div style={{ marginTop: "auto", fontSize: 11, color: "var(--t3)" }}>
-                    {src.author}{dateStr ? ` · ${dateStr}` : ""}
-                  </div>
                 </div>
-              </div>
+
+                <h2 className="tr-title">{item.thaiTitle || item.englishTitle}</h2>
+
+                {item.englishTitle && item.thaiTitle && (
+                  <div className="tr-en-sub">{item.englishTitle}</div>
+                )}
+
+                {item.excerpt && <p className="tr-excerpt">{item.excerpt}</p>}
+              </article>
             )
           })}
         </div>

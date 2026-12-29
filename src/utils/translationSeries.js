@@ -105,6 +105,26 @@ export function extractSeriesInfo(item) {
   return null
 }
 
+export function getPartDisplayTitle(part, seriesTitleTh = "") {
+  const full = String(part?.thaiTitle || part?.englishTitle || "").trim()
+  if (!full) return `ตอนที่ ${part?._partNumber || ""}`
+  // Try to extract the meaningful subtitle after "ตอนที่ N :" / "Part N -" / "(N) -"
+  const subMatch = full.match(/(?:ตอนที่|ภาคที่|ส่วนที่|part|pt\.?)\s*(?:\d+|[ivxlc]+)(?:\s+of\s+\d+)?(?:\s*\))?\s*[:\-–—]\s*(.+)$/i)
+  if (subMatch && subMatch[1].trim().length >= 4) {
+    return subMatch[1].trim()
+  }
+  const parenSub = full.match(/\(\s*\d+\s*\)\s*[:\-–—]\s*(.+)$/)
+  if (parenSub && parenSub[1].trim().length >= 4) {
+    return parenSub[1].trim()
+  }
+  // If title starts with the series title, strip that redundant prefix
+  if (seriesTitleTh && full.startsWith(seriesTitleTh) && full.length > seriesTitleTh.length + 4) {
+    const rest = full.slice(seriesTitleTh.length).replace(/^[\s:\-–—()]+/, "").trim()
+    if (rest.length >= 4) return rest
+  }
+  return full
+}
+
 function getItemTimestamp(item) {
   return item?.publishedAt?.seconds || item?.updatedAt?.seconds || item?.createdAt?.seconds || 0
 }
