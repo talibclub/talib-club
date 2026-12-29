@@ -107,7 +107,7 @@ export default function TranslationDetail({ item, go, authState }) {
         const pubSnap = await getDoc(doc(db, "content_translations", targetId))
         if (!active) return
         if (pubSnap.exists() && !pubSnap.data()?.deleted) {
-          setData({ id: pubSnap.id, ...pubSnap.data(), _staffOnly: false })
+          setData({ id: pubSnap.id, ...pubSnap.data(), _staffOnly: false, _series: item?._series || null })
           setLoading(false)
           return
         }
@@ -126,6 +126,7 @@ export default function TranslationDetail({ item, go, authState }) {
                 sourceId: raw.sourceId || src.id,
                 sourceDomain: raw.sourceDomain || src.domain,
                 _staffOnly: true,
+                _series: item?._series || null,
               })
               setLoading(false)
               return

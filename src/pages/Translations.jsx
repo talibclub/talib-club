@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
-import { collection, getDocs, orderBy, query } from "firebase/firestore"
+import { collection, doc, getDoc, getDocs, orderBy, query } from "firebase/firestore"
 import { db } from "../lib/firebase.js"
 import { TRANSLATION_SOURCES, TRANSLATION_SOURCE_MAP, detectSourceFromUrl } from "../data/translationSources.js"
 import PaginationBar from "../components/PaginationBar.jsx"
@@ -8,6 +8,8 @@ import { clampPage } from "../utils/pagination.js"
 import { groupTranslationEntries } from "../utils/translationSeries.js"
 
 const ITEMS_PER_PAGE = 12
+const CACHE_TTL_MS = 10 * 60 * 1000
+const listMemoryCache = new Map() // key: "staff" | "public" -> { ts, items }
 
 const CATEGORY_LABELS = {
   aqeedah: "อะกีดะฮ์",
@@ -25,29 +27,18 @@ function formatDateTh(item) {
     ? item.publishedAt.seconds * 1000
     : item.updatedAt?.seconds
       ? item.updatedAt.seconds * 1000
-      : 0
+      : typeof item.ts === "number" && item.ts > 0
+        ? item.ts * 1000
+        : 0
   if (!ts) return ""
   const d = new Date(ts)
   return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear() + 543}`
 }
 
-function normalizeStaffDraft(raw) {
+function normalizeStaffIndexItem(raw) {
   const src = TRANSLATION_SOURCE_MAP[raw.sourceId] || detectSourceFromUrl(raw.sourceUrl || raw.url)
-  const paragraphs = Array.isArray(raw.paragraphs) ? raw.paragraphs : []
-  const firstBody = paragraphs.find(
-    (p) =>
-      !String(p.tag || "").toLowerCase().startsWith("h") &&
-      String(p.tag || "").toLowerCase() !== "footnote" &&
-      (p.thai || p.english)
-  )
-  const excerpt =
-    raw.excerpt ||
-    String(firstBody?.thai || firstBody?.english || "")
-      .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, 180)
+  const ts = typeof raw.ts === "number" ? raw.ts : (raw.publishedAt?.seconds || raw.updatedAt?.seconds || 0)
   return {
-    ...raw,
     id: raw.id,
     thaiTitle: raw.thaiTitle || "",
     englishTitle: raw.englishTitle || raw.title || "",
@@ -55,19 +46,39 @@ function normalizeStaffDraft(raw) {
     sourceId: raw.sourceId || src.id,
     sourceDomain: raw.sourceDomain || src.domain,
     category: raw.category || src.category || "aqeedah",
-    excerpt,
-    paragraphs,
-    pdfLinks: Array.isArray(raw.pdfLinks) ? raw.pdfLinks : [],
-    audioUrls: Array.isArray(raw.audioUrls) ? raw.audioUrls : [],
-    publishedAt: raw.publishedAt || raw.updatedAt || raw.createdAt || null,
+    excerpt: raw.excerpt || "",
+    hasPdf: Boolean(raw.hasPdf),
+    hasAudio: Boolean(raw.hasAudio),
+    publishedAt: ts ? { seconds: ts } : null,
     _staffOnly: true,
   }
 }
 
+async function fetchStaffIndexItems() {
+  const idxSnap = await getDoc(doc(db, "system", "translations_staff_index"))
+  if (!idxSnap.exists()) return []
+  const meta = idxSnap.data() || {}
+  if (Array.isArray(meta.items) && meta.items.length > 0) {
+    return meta.items
+  }
+  const chunkCount = Number(meta.chunkCount) || 0
+  if (chunkCount <= 0) return []
+  const snaps = await Promise.all(
+    Array.from({ length: chunkCount }, (_, i) =>
+      getDoc(doc(db, "system", `translations_staff_index_${i}`))
+    )
+  )
+  return snaps.flatMap((s) => (s.exists() && Array.isArray(s.data()?.items) ? s.data().items : []))
+}
+
 export default function Translations({ go, ctx, authState }) {
   const isStaff = Boolean(authState?.isStaff)
-  const [items, setItems] = useState([])
-  const [loading, setLoading] = useState(true)
+  const cacheKey = isStaff ? "staff" : "public"
+  const cachedEntry = listMemoryCache.get(cacheKey)
+  const hasFreshCache = Boolean(cachedEntry && Date.now() - cachedEntry.ts < CACHE_TTL_MS)
+
+  const [items, setItems] = useState(() => (hasFreshCache ? cachedEntry.items : []))
+  const [loading, setLoading] = useState(!hasFreshCache)
   const [error, setError] = useState(null)
   const [showFilters, setShowFilters] = useState(false)
 
@@ -85,41 +96,49 @@ export default function Translations({ go, ctx, authState }) {
 
   useEffect(() => {
     let active = true
+    const cached = listMemoryCache.get(cacheKey)
+    if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
+      setItems(cached.items)
+      setLoading(false)
+      return () => { active = false }
+    }
+
     async function load() {
       setLoading(true)
       setError(null)
       try {
         const publicPromise = getDocs(query(collection(db, "content_translations"), orderBy("publishedAt", "desc")))
         const staffPromise = isStaff
-          ? getDocs(collection(db, "translation_abuiyaad")).catch((err) => {
-              console.warn("Cannot load staff-only AI drafts:", err)
-              return null
+          ? fetchStaffIndexItems().catch((err) => {
+              console.warn("Cannot load staff-only AI index:", err)
+              return []
             })
-          : Promise.resolve(null)
+          : Promise.resolve([])
 
-        const [pubSnap, staffSnap] = await Promise.all([publicPromise, staffPromise])
+        const [pubSnap, staffRawItems] = await Promise.all([publicPromise, staffPromise])
         if (!active) return
 
         const publicRows = pubSnap.docs
           .map((d) => ({ id: d.id, ...d.data(), _staffOnly: false }))
           .filter((r) => !r.deleted)
 
-        if (!staffSnap) {
+        if (!isStaff || staffRawItems.length === 0) {
+          listMemoryCache.set(cacheKey, { ts: Date.now(), items: publicRows })
           setItems(publicRows)
           return
         }
 
         const publishedIds = new Set(publicRows.map((r) => r.id))
-        const staffDraftRows = staffSnap.docs
-          .map((d) => ({ id: d.id, ...d.data() }))
-          .filter((r) => !r.deleted && !publishedIds.has(r.id) && Array.isArray(r.paragraphs) && r.paragraphs.length > 0)
-          .map(normalizeStaffDraft)
+        const staffDraftRows = staffRawItems
+          .filter((r) => r && r.id && !publishedIds.has(r.id))
+          .map(normalizeStaffIndexItem)
 
         const merged = [...publicRows, ...staffDraftRows].sort((a, b) => {
           const ta = a.publishedAt?.seconds || a.updatedAt?.seconds || 0
           const tb = b.publishedAt?.seconds || b.updatedAt?.seconds || 0
           return tb - ta
         })
+        listMemoryCache.set(cacheKey, { ts: Date.now(), items: merged })
         setItems(merged)
       } catch (err) {
         if (!active) return
@@ -131,7 +150,7 @@ export default function Translations({ go, ctx, authState }) {
     }
     load()
     return () => { active = false }
-  }, [isStaff])
+  }, [isStaff, cacheKey])
 
   const updateFilters = (patch) => {
     const next = {
@@ -285,8 +304,8 @@ export default function Translations({ go, ctx, authState }) {
           <div className="tc-stagger-grid" style={{ display: "grid", gap: 10 }}>
             {selectedSeries.parts.map((part) => {
               const dateStr = formatDateTh(part)
-              const hasPdf = Array.isArray(part.pdfLinks) && part.pdfLinks.length > 0
-              const hasAudio = Array.isArray(part.audioUrls) && part.audioUrls.length > 0
+              const hasPdf = Boolean(part.hasPdf) || (Array.isArray(part.pdfLinks) && part.pdfLinks.length > 0)
+              const hasAudio = Boolean(part.hasAudio) || (Array.isArray(part.audioUrls) && part.audioUrls.length > 0)
               return (
                 <div
                   key={part.id}
@@ -566,8 +585,8 @@ export default function Translations({ go, ctx, authState }) {
             const src = TRANSLATION_SOURCE_MAP[item.sourceId] || detectSourceFromUrl(item.sourceUrl)
             const catLabel = CATEGORY_LABELS[String(item.category || "").toLowerCase()] || item.category || "วิชาการ"
             const dateStr = formatDateTh(item)
-            const hasPdf = Array.isArray(item.pdfLinks) && item.pdfLinks.length > 0
-            const hasAudio = Array.isArray(item.audioUrls) && item.audioUrls.length > 0
+            const hasPdf = Boolean(item.hasPdf) || (Array.isArray(item.pdfLinks) && item.pdfLinks.length > 0)
+            const hasAudio = Boolean(item.hasAudio) || (Array.isArray(item.audioUrls) && item.audioUrls.length > 0)
 
             return (
               <div
