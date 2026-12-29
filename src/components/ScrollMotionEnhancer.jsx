@@ -10,6 +10,15 @@ const REVEAL_SELECTOR = [
   ".book-card",
   ".media-card",
   ".scholar-card",
+  ".tc-motion-card",
+  ".dua-ed-card",
+  ".yts-video-card",
+  ".yts-starter-card",
+  ".surah-card",
+  ".donate-hero-card",
+  ".donate-info-grid > section",
+  ".st-row",
+  "main .card",
 ].join(", ")
 
 export default function ScrollMotionEnhancer({ routeKey }) {
@@ -41,7 +50,7 @@ export default function ScrollMotionEnhancer({ routeKey }) {
     }
   }, [routeKey])
 
-  // 2. Global Scroll-Triggered Spring Reveal for below-the-fold cards & sections
+  // 2. Global Staggered Entrance + Scroll-Triggered Spring Reveal on EVERY page
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.IntersectionObserver === "undefined") return
     const prefersReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -55,47 +64,56 @@ export default function ScrollMotionEnhancer({ routeKey }) {
         for (const entry of entries) {
           if (!entry.isIntersecting) continue
           const target = entry.target
-          target.style.setProperty("--tc-reveal-delay", `${Math.min(batchIdx * 55, 220)}ms`)
+          target.style.setProperty("--tc-reveal-delay", `${Math.min(batchIdx * 55, 240)}ms`)
           target.classList.add("tc-revealed")
           target.classList.remove("tc-reveal-pending")
           io.unobserve(target)
           batchIdx += 1
         }
       },
-      { threshold: 0.06, rootMargin: "0px 0px -24px 0px" }
+      { threshold: 0.05, rootMargin: "0px 0px -20px 0px" }
     )
 
     const scan = () => {
       const vh = window.innerHeight || 800
       const nodes = document.querySelectorAll(REVEAL_SELECTOR)
+      let aboveFoldIdx = 0
       nodes.forEach((node) => {
         if (observed.has(node)) return
+        // Skip modals, popovers, or huge table containers
+        if (node.closest(".modal-content, .modal-overlay, .yts-modal, .adhkar-popover-panel, nav")) return
+        if (node.classList.contains("translation-table")) return
         observed.add(node)
+
         const rect = node.getBoundingClientRect()
-        // Only hide elements that are genuinely below the current fold
         if (rect.top > vh * 0.94) {
           node.classList.add("tc-reveal-pending")
           io.observe(node)
+        } else if (rect.height < vh * 1.2) {
+          // Above-the-fold cards cascade in cleanly on every page load!
+          node.style.setProperty("--tc-enter-delay", `${Math.min(aboveFoldIdx * 55, 320)}ms`)
+          node.classList.add("tc-enter-cascade")
+          aboveFoldIdx += 1
         }
       })
     }
 
-    const t1 = window.setTimeout(scan, 60)
+    const t1 = window.setTimeout(scan, 40)
     const mo = new window.MutationObserver(() => scan())
     mo.observe(document.body, { childList: true, subtree: true })
 
-    // Safety net: never leave any element hidden if observer didn't fire
+    // Safety net: never leave any element hidden
     const safetyTimer = window.setInterval(() => {
       const vh = window.innerHeight || 800
       document.querySelectorAll(".tc-reveal-pending").forEach((node) => {
         const rect = node.getBoundingClientRect()
-        if (rect.top < vh * 1.05) {
+        if (rect.top < vh * 1.08) {
           node.classList.add("tc-revealed")
           node.classList.remove("tc-reveal-pending")
           io.unobserve(node)
         }
       })
-    }, 800)
+    }, 650)
 
     return () => {
       window.clearTimeout(t1)
