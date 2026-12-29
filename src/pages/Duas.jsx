@@ -689,7 +689,7 @@ export default function Duas({ go, theme, setTheme, authState }) {
                   </div>
                 </div>
               ) : (
-                <div className={`adhkar-reading-card ${tapPulse ? "is-pulsing" : ""} ${done ? "is-complete" : ""}`}>
+                <div key={`${mode}-${currentDua.id}`} className={`adhkar-reading-card ${tapPulse ? "is-pulsing" : ""} ${done ? "is-complete" : ""}`}>
                   <div className="adhkar-focus-meta" onClick={(e) => e.stopPropagation()}>
                     <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                       <div className="adhkar-edition-wrap">

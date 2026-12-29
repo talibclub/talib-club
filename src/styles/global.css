@@ -3216,7 +3216,18 @@ body.dark .reader-btn.on {
 @keyframes tcRouteEnter {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(14px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes tcCardCascade {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
   }
   to {
     opacity: 1;
@@ -3226,8 +3237,8 @@ body.dark .reader-btn.on {
 
 @keyframes tcTabUnderline {
   from {
-    transform: scaleX(0.25);
-    opacity: 0.4;
+    transform: scaleX(0);
+    opacity: 0.3;
   }
   to {
     transform: scaleX(1);
@@ -3237,14 +3248,14 @@ body.dark .reader-btn.on {
 
 @keyframes tcNavPop {
   0% { transform: scale(1); }
-  45% { transform: scale(1.16); }
+  45% { transform: scale(1.22) translateY(-2px); }
   100% { transform: scale(1); }
 }
 
 @keyframes tcPopIn {
   from {
     opacity: 0;
-    transform: translateY(6px) scale(0.975);
+    transform: translateY(8px) scale(0.96);
   }
   to {
     opacity: 1;
@@ -3253,7 +3264,7 @@ body.dark .reader-btn.on {
 }
 
 .tc-route-view {
-  animation: tcRouteEnter 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: tcRouteEnter 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .sanctuary-main .tc-route-view {
@@ -3264,10 +3275,26 @@ body.dark .reader-btn.on {
   height: 100%;
 }
 
+/* Waterfall cascade reveal on grids and lists across the site */
+.tc-stagger-grid > *,
+.dua-ed-list > *,
+.yts-results-list > *,
+.yts-starter-grid > * {
+  animation: tcCardCascade 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tc-stagger-grid > *:nth-child(1), .dua-ed-list > *:nth-child(1), .yts-results-list > *:nth-child(1), .yts-starter-grid > *:nth-child(1) { animation-delay: 0.02s; }
+.tc-stagger-grid > *:nth-child(2), .dua-ed-list > *:nth-child(2), .yts-results-list > *:nth-child(2), .yts-starter-grid > *:nth-child(2) { animation-delay: 0.06s; }
+.tc-stagger-grid > *:nth-child(3), .dua-ed-list > *:nth-child(3), .yts-results-list > *:nth-child(3), .yts-starter-grid > *:nth-child(3) { animation-delay: 0.10s; }
+.tc-stagger-grid > *:nth-child(4), .dua-ed-list > *:nth-child(4), .yts-results-list > *:nth-child(4), .yts-starter-grid > *:nth-child(4) { animation-delay: 0.14s; }
+.tc-stagger-grid > *:nth-child(5), .dua-ed-list > *:nth-child(5), .yts-results-list > *:nth-child(5), .yts-starter-grid > *:nth-child(5) { animation-delay: 0.18s; }
+.tc-stagger-grid > *:nth-child(6), .dua-ed-list > *:nth-child(6), .yts-results-list > *:nth-child(6), .yts-starter-grid > *:nth-child(6) { animation-delay: 0.22s; }
+.tc-stagger-grid > *:nth-child(n+7), .dua-ed-list > *:nth-child(n+7), .yts-results-list > *:nth-child(n+7) { animation-delay: 0.25s; }
+
 /* Smooth underline reveal on active editorial tabs */
 .articles-editorial-tab.active::after {
-  transform-origin: center;
-  animation: tcTabUnderline 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: left center;
+  animation: tcTabUnderline 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* Tactile press feedback across buttons, pills, tabs & nav items */
@@ -3284,12 +3311,13 @@ body.dark .reader-btn.on {
 .yts-dd-trigger,
 .adhkar-audio-btn,
 .dua-audio-pill,
-.dua-counter-pill {
-  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
-              background-color 0.16s ease,
-              border-color 0.16s ease,
-              color 0.16s ease,
-              box-shadow 0.18s ease;
+.dua-counter-pill,
+.dua-action-pill {
+  transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1),
+              background-color 0.18s ease,
+              border-color 0.18s ease,
+              color 0.18s ease,
+              box-shadow 0.2s ease;
 }
 
 .btn:active:not(:disabled),
@@ -3302,34 +3330,45 @@ body.dark .reader-btn.on {
 .yts-dd-trigger:active,
 .adhkar-audio-btn:active,
 .dua-audio-pill:active,
-.dua-counter-pill:active {
-  transform: scale(0.965);
+.dua-counter-pill:active,
+.dua-action-pill:active {
+  transform: scale(0.94);
 }
 
 /* Mobile bottom nav icon micro-pop on active selection */
 .mobile-bottom-nav .active i,
 .mobile-bottom-nav [aria-current="page"] i {
-  animation: tcNavPop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: tcNavPop 0.32s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Calm hover lift on interactive cards (desktop pointer only) */
+/* Calm hover lift + emerald accent glow on interactive cards (desktop pointer only) */
 @media (hover: hover) {
   .card,
+  .tc-motion-card,
   .article-card,
   .book-card,
   .media-card,
-  .scholar-card {
-    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
-                box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1),
-                border-color 0.2s ease;
+  .scholar-card,
+  .dua-ed-card {
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+                border-color 0.22s ease;
   }
 
+  .tc-motion-card:hover,
   .article-card:hover,
   .book-card:hover,
   .media-card:hover,
-  .scholar-card:hover {
-    transform: translateY(-2px);
+  .scholar-card:hover,
+  .dua-ed-card:hover {
+    transform: translateY(-4px);
+    border-color: rgba(15, 110, 86, 0.38);
+    box-shadow: 0 10px 26px rgba(15, 110, 86, 0.09);
   }
+}
+
+.tc-motion-card:active {
+  transform: scale(0.985);
 }
 
 /* Crisp popover & modal entry */

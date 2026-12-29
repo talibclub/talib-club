@@ -272,7 +272,7 @@ export default function Translations({ go, ctx }) {
           {items.length === 0 ? "ยังไม่มีบทความที่เผยแพร่ในคลังนี้" : "ไม่พบบทความที่ตรงกับเงื่อนไขที่เลือก"}
         </div>
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: 16 }}>
+        <div className="tc-stagger-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: 16 }}>
           {pageItems.map((item) => {
             const src = TRANSLATION_SOURCE_MAP[item.sourceId] || detectSourceFromUrl(item.sourceUrl)
             const catLabel = CATEGORY_LABELS[String(item.category || "").toLowerCase()] || item.category || "วิชาการ"
@@ -283,7 +283,7 @@ export default function Translations({ go, ctx }) {
             return (
               <div
                 key={item.id}
-                className="card"
+                className="card tc-motion-card"
                 onClick={() => go("translation", { ...item })}
                 style={{
                   padding: 16,
