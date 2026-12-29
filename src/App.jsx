@@ -7,6 +7,7 @@ import SiteFooter from "./components/SiteFooter.jsx"
 import MobileBottomNav from "./components/MobileBottomNav.jsx"
 import GlobalSearchModal from "./components/GlobalSearchModal.jsx"
 import FeedbackModal from "./components/FeedbackModal.jsx"
+import ScrollMotionEnhancer from "./components/ScrollMotionEnhancer.jsx"
 import AppInstallSheet from "./components/AppInstallSheet.jsx"
 import ApkUpdateBanner from "./components/ApkUpdateBanner.jsx"
 import "./styles/install-sheet.css"
@@ -325,6 +326,7 @@ export default function App() {
 
   return (
     <div className={`app ${theme} ${showBottomNav ? "has-bottom-nav" : ""}`}>
+      <ScrollMotionEnhancer routeKey={location.pathname} />
       <Toaster position="top-right" toastOptions={{ style: { fontFamily: "'Prompt', sans-serif", fontSize: 14 } }} />
       
       {showNav && (

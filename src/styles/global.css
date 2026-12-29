@@ -3558,11 +3558,24 @@ body.dark .reader-btn.on {
 }
 
 
-/* ━━━ TALIB CLUB MICRO-MOTION SYSTEM (Refined, Tactile, 60fps) ━━━ */
+/* ━━━ TALIB CLUB EXPRESSIVE MOTION SYSTEM (60fps, GPU-Accelerated) ━━━ */
 @keyframes tcRouteEnter {
   from {
     opacity: 0;
-    transform: translateY(14px) scale(0.992);
+    transform: translateY(22px) scale(0.985);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes tcCardCascade {
+  from {
+    opacity: 0;
+    transform: translateY(26px) scale(0.96);
   }
   to {
     opacity: 1;
@@ -3570,15 +3583,53 @@ body.dark .reader-btn.on {
   }
 }
 
-@keyframes tcCardCascade {
+@keyframes tcHeroReveal {
   from {
     opacity: 0;
-    transform: translateY(16px);
+    transform: translateY(20px);
+    filter: blur(3px);
   }
   to {
     opacity: 1;
     transform: translateY(0);
+    filter: blur(0);
   }
+}
+
+@keyframes tcAuroraFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate3d(26px, -18px, 0) scale(1.12);
+    opacity: 0.85;
+  }
+}
+
+@keyframes tcGradientSweep {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes tcDuaSwap {
+  from {
+    opacity: 0;
+    transform: translateX(18px) scale(0.98);
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes tcAutoSheen {
+  0%, 72% { left: -120%; opacity: 0; }
+  76% { opacity: 1; }
+  100% { left: 160%; opacity: 0; }
 }
 
 @keyframes tcTabUnderline {
@@ -3593,15 +3644,16 @@ body.dark .reader-btn.on {
 }
 
 @keyframes tcNavPop {
-  0% { transform: scale(1); }
-  45% { transform: scale(1.22) translateY(-2px); }
-  100% { transform: scale(1); }
+  0% { transform: scale(1) translateY(0); }
+  45% { transform: scale(1.28) translateY(-4px); }
+  75% { transform: scale(0.94) translateY(0); }
+  100% { transform: scale(1) translateY(0); }
 }
 
 @keyframes tcPopIn {
   from {
     opacity: 0;
-    transform: translateY(8px) scale(0.96);
+    transform: translateY(12px) scale(0.94);
   }
   to {
     opacity: 1;
@@ -3609,8 +3661,32 @@ body.dark .reader-btn.on {
   }
 }
 
+/* 1. Top Emerald-Gold Reading/Scroll Progress Bar */
+.tc-scroll-progress-track {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 9999;
+  pointer-events: none;
+}
+
+.tc-scroll-progress-bar {
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  transform: scaleX(0);
+  opacity: 0;
+  background: linear-gradient(90deg, var(--teal) 0%, #10b981 55%, #d99b26 100%);
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.55);
+  transition: opacity 0.2s ease;
+  will-change: transform;
+}
+
+/* 2. Page Route Transition */
 .tc-route-view {
-  animation: tcRouteEnter 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: tcRouteEnter 0.48s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .sanctuary-main .tc-route-view {
@@ -3621,29 +3697,122 @@ body.dark .reader-btn.on {
   height: 100%;
 }
 
-/* Waterfall cascade reveal on grids and lists across the site */
+/* 3. Home Hero Ambient Aurora + Staggered Choreography + Shimmering Gradient Title */
+.home-hero {
+  position: relative;
+  overflow: visible;
+}
+
+.home-hero::before {
+  content: "";
+  position: absolute;
+  top: -36px;
+  left: -40px;
+  width: 340px;
+  height: 260px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(15, 110, 86, 0.16) 0%, rgba(217, 155, 38, 0.08) 45%, transparent 72%);
+  filter: blur(28px);
+  pointer-events: none;
+  z-index: -1;
+  animation: tcAuroraFloat 8s ease-in-out infinite;
+}
+
+.home-hero-main > * {
+  animation: tcHeroReveal 0.58s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.home-hero-main > *:nth-child(1) { animation-delay: 0.04s; }
+.home-hero-main > *:nth-child(2) { animation-delay: 0.12s; }
+.home-hero-main > *:nth-child(3) { animation-delay: 0.20s; }
+.home-hero-main > *:nth-child(4) { animation-delay: 0.28s; }
+.home-hero-main > *:nth-child(5) { animation-delay: 0.36s; }
+
+.home-dua-card {
+  position: relative;
+  overflow: hidden;
+  animation: tcCardCascade 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.22s both;
+}
+
+.home-dua-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--teal), #10b981, #d99b26, var(--teal));
+  background-size: 240% 100%;
+  animation: tcGradientSweep 5s ease infinite;
+}
+
+.tc-dua-swap {
+  animation: tcDuaSwap 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.tc-gradient-text {
+  background: linear-gradient(110deg, #0f6e56 0%, #10b981 35%, #c58b1f 65%, #0f6e56 100%);
+  background-size: 240% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: tcGradientSweep 6s ease infinite;
+}
+
+.app.dark .tc-gradient-text,
+body.dark .tc-gradient-text {
+  background: linear-gradient(110deg, #2dd4bf 0%, #5eead4 35%, #f5c056 65%, #2dd4bf 100%);
+  background-size: 240% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* 4. Scroll-Triggered Reveal (IntersectionObserver in ScrollMotionEnhancer) */
+.tc-reveal-pending {
+  opacity: 0;
+  transform: translateY(30px) scale(0.96);
+  filter: blur(2px);
+}
+
+.tc-revealed {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  filter: blur(0);
+  transition:
+    opacity 0.56s cubic-bezier(0.16, 1, 0.3, 1) var(--tc-reveal-delay, 0ms),
+    transform 0.62s cubic-bezier(0.16, 1, 0.3, 1) var(--tc-reveal-delay, 0ms),
+    filter 0.5s ease var(--tc-reveal-delay, 0ms);
+}
+
+/* 5. Waterfall cascade reveal on grids and lists across the site */
 .tc-stagger-grid > *,
 .dua-ed-list > *,
 .yts-results-list > *,
-.yts-starter-grid > * {
-  animation: tcCardCascade 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+.yts-starter-grid > *,
+.home-stats-grid > *,
+.home-feature-grid > * {
+  animation: tcCardCascade 0.52s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.tc-stagger-grid > *:nth-child(1), .dua-ed-list > *:nth-child(1), .yts-results-list > *:nth-child(1), .yts-starter-grid > *:nth-child(1) { animation-delay: 0.02s; }
-.tc-stagger-grid > *:nth-child(2), .dua-ed-list > *:nth-child(2), .yts-results-list > *:nth-child(2), .yts-starter-grid > *:nth-child(2) { animation-delay: 0.06s; }
-.tc-stagger-grid > *:nth-child(3), .dua-ed-list > *:nth-child(3), .yts-results-list > *:nth-child(3), .yts-starter-grid > *:nth-child(3) { animation-delay: 0.10s; }
-.tc-stagger-grid > *:nth-child(4), .dua-ed-list > *:nth-child(4), .yts-results-list > *:nth-child(4), .yts-starter-grid > *:nth-child(4) { animation-delay: 0.14s; }
-.tc-stagger-grid > *:nth-child(5), .dua-ed-list > *:nth-child(5), .yts-results-list > *:nth-child(5), .yts-starter-grid > *:nth-child(5) { animation-delay: 0.18s; }
-.tc-stagger-grid > *:nth-child(6), .dua-ed-list > *:nth-child(6), .yts-results-list > *:nth-child(6), .yts-starter-grid > *:nth-child(6) { animation-delay: 0.22s; }
-.tc-stagger-grid > *:nth-child(n+7), .dua-ed-list > *:nth-child(n+7), .yts-results-list > *:nth-child(n+7) { animation-delay: 0.25s; }
+.tc-stagger-grid > *:nth-child(1), .dua-ed-list > *:nth-child(1), .yts-results-list > *:nth-child(1), .yts-starter-grid > *:nth-child(1), .home-stats-grid > *:nth-child(1), .home-feature-grid > *:nth-child(1) { animation-delay: 0.04s; }
+.tc-stagger-grid > *:nth-child(2), .dua-ed-list > *:nth-child(2), .yts-results-list > *:nth-child(2), .yts-starter-grid > *:nth-child(2), .home-stats-grid > *:nth-child(2), .home-feature-grid > *:nth-child(2) { animation-delay: 0.10s; }
+.tc-stagger-grid > *:nth-child(3), .dua-ed-list > *:nth-child(3), .yts-results-list > *:nth-child(3), .yts-starter-grid > *:nth-child(3), .home-stats-grid > *:nth-child(3), .home-feature-grid > *:nth-child(3) { animation-delay: 0.16s; }
+.tc-stagger-grid > *:nth-child(4), .dua-ed-list > *:nth-child(4), .yts-results-list > *:nth-child(4), .yts-starter-grid > *:nth-child(4), .home-stats-grid > *:nth-child(4), .home-feature-grid > *:nth-child(4) { animation-delay: 0.22s; }
+.tc-stagger-grid > *:nth-child(5), .dua-ed-list > *:nth-child(5), .yts-results-list > *:nth-child(5), .yts-starter-grid > *:nth-child(5) { animation-delay: 0.28s; }
+.tc-stagger-grid > *:nth-child(6), .dua-ed-list > *:nth-child(6), .yts-results-list > *:nth-child(6), .yts-starter-grid > *:nth-child(6) { animation-delay: 0.34s; }
+.tc-stagger-grid > *:nth-child(n+7), .dua-ed-list > *:nth-child(n+7), .yts-results-list > *:nth-child(n+7) { animation-delay: 0.38s; }
 
 /* Smooth underline reveal on active editorial tabs */
 .articles-editorial-tab.active::after {
   transform-origin: left center;
-  animation: tcTabUnderline 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: tcTabUnderline 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-/* Tactile press feedback across buttons, pills, tabs & nav items */
+/* 6. Primary CTA Periodic Sheen + Bouncy Spring Press */
+.btn-teal::after {
+  animation: tcAutoSheen 6s ease-in-out infinite;
+}
+
 .btn,
 .filter-pill,
 .reader-btn,
@@ -3658,12 +3827,14 @@ body.dark .reader-btn.on {
 .adhkar-audio-btn,
 .dua-audio-pill,
 .dua-counter-pill,
-.dua-action-pill {
-  transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1),
-              background-color 0.18s ease,
-              border-color 0.18s ease,
-              color 0.18s ease,
-              box-shadow 0.2s ease;
+.dua-action-pill,
+.st-ctrl-btn,
+.st-status-tab {
+  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1),
+              background-color 0.2s ease,
+              border-color 0.2s ease,
+              color 0.2s ease,
+              box-shadow 0.22s ease;
 }
 
 .btn:active:not(:disabled),
@@ -3677,17 +3848,47 @@ body.dark .reader-btn.on {
 .adhkar-audio-btn:active,
 .dua-audio-pill:active,
 .dua-counter-pill:active,
-.dua-action-pill:active {
-  transform: scale(0.94);
+.dua-action-pill:active,
+.st-ctrl-btn:active:not(:disabled),
+.st-status-tab:active {
+  transform: scale(0.92);
 }
 
-/* Mobile bottom nav icon micro-pop on active selection */
+/* Mobile bottom nav icon bouncy spring jump on active selection */
 .mobile-bottom-nav .active i,
 .mobile-bottom-nav [aria-current="page"] i {
-  animation: tcNavPop 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: tcNavPop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* Calm hover lift + emerald accent glow on interactive cards (desktop pointer only) */
+/* 7. Interactive Card Lift + Diagonal Glass Sheen + Icon Pop */
+.tc-motion-card,
+.home-stat-card,
+.home-feature-tile,
+.home-featured-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.tc-motion-card::after,
+.home-stat-card::after,
+.home-feature-tile::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -130%;
+  width: 65%;
+  height: 100%;
+  background: linear-gradient(105deg, transparent 0%, rgba(255, 255, 255, 0.22) 50%, transparent 100%);
+  transform: skewX(-18deg);
+  pointer-events: none;
+  transition: left 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.home-stat-icon,
+.home-feature-icon {
+  transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease;
+}
+
 @media (hover: hover) {
   .card,
   .tc-motion-card,
@@ -3695,9 +3896,12 @@ body.dark .reader-btn.on {
   .book-card,
   .media-card,
   .scholar-card,
-  .dua-ed-card {
-    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-                box-shadow 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+  .dua-ed-card,
+  .home-stat-card,
+  .home-feature-tile,
+  .home-featured-card {
+    transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1),
+                box-shadow 0.28s cubic-bezier(0.16, 1, 0.3, 1),
                 border-color 0.22s ease;
   }
 
@@ -3706,22 +3910,45 @@ body.dark .reader-btn.on {
   .book-card:hover,
   .media-card:hover,
   .scholar-card:hover,
-  .dua-ed-card:hover {
-    transform: translateY(-4px);
-    border-color: rgba(15, 110, 86, 0.38);
-    box-shadow: 0 10px 26px rgba(15, 110, 86, 0.09);
+  .dua-ed-card:hover,
+  .home-stat-card:hover,
+  .home-feature-tile:hover,
+  .home-featured-card:hover {
+    transform: translateY(-6px);
+    border-color: rgba(15, 110, 86, 0.48);
+    box-shadow: 0 14px 32px rgba(15, 110, 86, 0.13);
+  }
+
+  .tc-motion-card:hover::after,
+  .home-stat-card:hover::after,
+  .home-feature-tile:hover::after {
+    left: 145%;
+  }
+
+  .home-stat-card:hover .home-stat-icon,
+  .home-feature-tile:hover .home-feature-icon {
+    transform: scale(1.18) rotate(-6deg);
+    box-shadow: 0 6px 16px rgba(15, 110, 86, 0.24);
+  }
+
+  .home-search-trigger:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgba(15, 110, 86, 0.12);
+    border-color: var(--teal);
   }
 }
 
-.tc-motion-card:active {
-  transform: scale(0.985);
+.tc-motion-card:active,
+.home-stat-card:active,
+.home-feature-tile:active {
+  transform: scale(0.97);
 }
 
 /* Crisp popover & modal entry */
 .modal-content,
 .yts-modal,
 .adhkar-popover-panel {
-  animation: tcPopIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: tcPopIn 0.26s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
 /* Respect accessibility reduced-motion preference */
@@ -3730,5 +3957,10 @@ body.dark .reader-btn.on {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+  .tc-reveal-pending {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
   }
 }

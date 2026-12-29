@@ -1,6 +1,5 @@
 import React, { useMemo } from "react"
 import { useContentCollection, useUserDoc } from "../lib/contentStore.js"
-import { visibleShelf } from "../utils/bookshelf.js"
 
 const SHELF_QUERY_OPTIONS = { live: false }
 
@@ -9,7 +8,7 @@ export default function HomeReadingShortcuts({ uid, go, readingSessions = [] }) 
   const { items: shelfItems, loading: shelfLoading } = useContentCollection("bookshelf", [], uid, SHELF_QUERY_OPTIONS)
 
   const activeShelfIds = useMemo(() => {
-    return new Set(visibleShelf(shelfItems).map((item) => String(item.id)))
+    return new Set((shelfItems || []).filter((item) => item && !item.deleted).map((item) => String(item.id)))
   }, [shelfItems])
 
   // Only recommend a recent book if it still exists on the user's bookshelf (not deleted).

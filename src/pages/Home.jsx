@@ -172,7 +172,7 @@ export default function Home({ go, authState, readingSessions = [], onOpenSearch
           </div>
           <h1 className="home-hero-title">
             ศึกษาอิสลาม<br />
-            <span style={{ color: "var(--teal)" }}>อย่างจริงจัง</span>
+            <span className="tc-gradient-text">อย่างจริงจัง</span>
           </h1>
           <p className="home-hero-desc">{site.desc}</p>
 
@@ -227,21 +227,23 @@ export default function Home({ go, authState, readingSessions = [], onOpenSearch
               </button>
             </div>
           </div>
-          <div style={{ fontSize: 12.5, fontWeight: 600, color: "var(--teal)" }}>{displayDua.title}</div>
-          <div className="ayah-ar home-dua-ar">{displayDua.ar}</div>
-          <p className="home-dua-th">{displayDua.th}</p>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 6 }}>
-            <div className="home-dua-ref">{displayDua.source} · {displayDua.grade}</div>
-            {displayDua.shamelaUrl && (
-              <a
-                href={displayDua.shamelaUrl}
-                target="_blank"
-                rel="noreferrer"
-                style={{ fontSize: 11, color: "var(--teal)", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 3 }}
-              >
-                Shamela <i className="ti ti-external-link" style={{ fontSize: 12 }} />
-              </a>
-            )}
+          <div key={displayDua.id} className="tc-dua-swap">
+            <div style={{ fontSize: 12.5, fontWeight: 600, color: "var(--teal)", marginBottom: 8 }}>{displayDua.title}</div>
+            <div className="ayah-ar home-dua-ar">{displayDua.ar}</div>
+            <p className="home-dua-th">{displayDua.th}</p>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 6 }}>
+              <div className="home-dua-ref">{displayDua.source} · {displayDua.grade}</div>
+              {displayDua.shamelaUrl && (
+                <a
+                  href={displayDua.shamelaUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ fontSize: 11, color: "var(--teal)", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 3 }}
+                >
+                  Shamela <i className="ti ti-external-link" style={{ fontSize: 12 }} />
+                </a>
+              )}
+            </div>
           </div>
         </aside>
       </header>
