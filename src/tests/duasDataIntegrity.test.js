@@ -35,6 +35,19 @@ describe("Authentic Duas & Adhkar dataset integrity", () => {
     expect(getDuaAudioUrl("ayat-al-kursi", "evening")).toMatch(/100\.mp3$/)
   })
 
+  it("provides a real MP3 audio file for 100% of authentic duas (no TTS fallback needed)", () => {
+    for (const dua of AUTHENTIC_DUAS) {
+      const url = getDuaAudioUrl(dua.id, "morning")
+      expect(url, `Missing MP3 for ${dua.id}`).toBeTruthy()
+      if (url.startsWith("/audio/")) {
+        const localPath = path.join(process.cwd(), "public", url.replace(/^\//, ""))
+        expect(fs.existsSync(localPath), `Missing local file ${localPath}`).toBe(true)
+      } else {
+        expect(url).toMatch(/^https:\/\//)
+      }
+    }
+  })
+
   it("ensures every entry has Arabic text, Thai translation, valid category, and safe Shamela URL", () => {
     const validCats = new Set(DUA_CATEGORIES.map((c) => c.id))
     for (const dua of AUTHENTIC_DUAS) {

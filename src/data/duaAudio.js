@@ -82,7 +82,32 @@ export const DUA_AUDIO = {
   "event-thunder": "https://www.hisnmuslim.com/audio/ar/168.mp3",
   "event-crescent-moon": "https://www.hisnmuslim.com/audio/ar/175.mp3",
   "event-unwanted": "https://www.hisnmuslim.com/audio/ar/144.mp3",
-  "event-wedding": "https://www.hisnmuslim.com/audio/ar/190.mp3"
+  "event-wedding": "https://www.hisnmuslim.com/audio/ar/190.mp3",
+
+  // Dedicated verified Saudi Arabic MP3s (ar-SA-HamedNeural) for the 22 authentic duas
+  // not individually recorded on hisnmuslim.com — achieving 100% real MP3 coverage (zero TTS fallback).
+  "infani-bima-allamtani": "/audio/adhkar/dua-infani-bima-allamtani.mp3",
+  "refuge-useless-knowledge": "/audio/adhkar/dua-refuge-useless-knowledge.mp3",
+  "huda-tuqa": "/audio/adhkar/dua-huda-tuqa.mp3",
+  "muqallibal-qulub": "/audio/adhkar/dua-muqallibal-qulub.mp3",
+  "jahdil-bala": "/audio/adhkar/dua-jahdil-bala.mp3",
+  "aslih-li-dini": "/audio/adhkar/dua-aslih-li-dini.mp3",
+  "leaving-mosque": "/audio/adhkar/dua-leaving-mosque.mp3",
+  "comprehensive-good": "/audio/adhkar/dua-comprehensive-good.mp3",
+  "ighfir-khatiati": "/audio/adhkar/dua-ighfir-khatiati.mp3",
+  "thabat-fil-amr": "/audio/adhkar/dua-thabat-fil-amr.mp3",
+  "laka-aslamtu": "/audio/adhkar/dua-laka-aslamtu.mp3",
+  "refuge-diseases": "/audio/adhkar/dua-refuge-diseases.mp3",
+  "rabbi-ainni": "/audio/adhkar/dua-rabbi-ainni.mp3",
+  "musarrifal-qulub": "/audio/adhkar/dua-musarrifal-qulub.mp3",
+  "ihdini-liahsanil-akhlaq": "/audio/adhkar/dua-ihdini-liahsanil-akhlaq.mp3",
+  "zawal-nimatika": "/audio/adhkar/dua-zawal-nimatika.mp3",
+  "iqsim-lana-khashyatika": "/audio/adhkar/dua-iqsim-lana-khashyatika.mp3",
+  "refuge-poverty-oppression": "/audio/adhkar/dua-refuge-poverty-oppression.mp3",
+  "ask-firdaws": "/audio/adhkar/dua-ask-firdaws.mp3",
+  "innaka-afuwwun": "/audio/adhkar/dua-innaka-afuwwun.mp3",
+  "subhanallah-al-azim-100": "/audio/adhkar/dua-subhanallah-al-azim-100.mp3",
+  "event-janazah": "/audio/adhkar/dua-event-janazah.mp3",
 }
 
 // These 6 Hisn al-Muslim Ch. 27 recordings recite the morning wording ("Asbahna / Asbahtu").
