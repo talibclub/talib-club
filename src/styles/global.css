@@ -128,10 +128,16 @@ body.light {
 }
 
 /* --- 3. BASE STYLES --- */
+:root {
+  --font-ui: 'Prompt', sans-serif;
+  --font-body: 'Sarabun', 'Prompt', sans-serif;
+  --font-quote: 'Noto Serif Thai', 'Prompt', serif;
+}
+
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: 'Prompt', sans-serif;
+  font-family: var(--font-ui);
   transition: background .3s, color .3s;
 }
 
@@ -471,14 +477,14 @@ input[type="range"] {
 }
 
 .article-body {
-  font-family: 'THSarabunPSK', 'TH Sarabun New', 'Sarabun', sans-serif;
-  font-size: 20.5px;
-  line-height: 1.72;
+  font-family: var(--font-body);
+  font-size: 17px;
+  line-height: 1.85;
   color: var(--text);
   font-weight: 400;
 }
 
-/* Thai Distributed Justification (กระจายแบบไทย เหมือน MS Word) */
+/* Thai Distributed Justification (กระจายแบบไทย เฉพาะหน้าจอกว้าง) */
 .th-ws {
   font-size: 0.5px;
   line-height: 0;
@@ -492,14 +498,13 @@ input[type="range"] {
 .article-body h4,
 .article-body h5,
 .article-body h6 {
-  font-family: 'Prompt', 'Kanit', sans-serif;
+  font-family: var(--font-ui);
   text-align: left;
   text-wrap: balance;
 }
 
 .article-body p,
-.article-body li,
-.article-body blockquote {
+.article-body li {
   text-align: justify;
   text-justify: inter-cluster;
   text-wrap: pretty;
@@ -507,6 +512,25 @@ input[type="range"] {
   overflow-wrap: break-word;
   line-break: strict;
   hyphens: none;
+}
+
+.article-body blockquote,
+.article-body .quran-block,
+.article-body .hadith-block {
+  font-family: var(--font-quote);
+  text-align: left;
+  text-wrap: pretty;
+  word-break: normal;
+  overflow-wrap: break-word;
+  line-height: 1.92;
+  font-style: normal;
+}
+
+.article-body blockquote p,
+.article-body .quran-block p,
+.article-body .hadith-block p {
+  font-family: inherit;
+  text-align: left;
 }
 
 .article-body p {
@@ -688,15 +712,15 @@ hr {
 
 
 .reader-size-sm {
-  font-size: 18.5px
+  font-size: 15.5px
 }
 
 .reader-size-md {
-  font-size: 20.5px
+  font-size: 17px
 }
 
 .reader-size-lg {
-  font-size: 23.5px
+  font-size: 19.5px
 }
 
 .reader-tone-1 {
@@ -2208,19 +2232,29 @@ button.dashboard-card:hover {
   }
 
   .reader-size-sm {
-    font-size: 17.5px
+    font-size: 15px
   }
 
   .reader-size-md {
-    font-size: 19.5px
+    font-size: 16.5px
   }
 
   .reader-size-lg {
-    font-size: 22px
+    font-size: 18.5px
   }
 
   .article-body {
-    line-height: 1.68
+    line-height: 1.82
+  }
+
+  .article-body p,
+  .article-body li {
+    text-align: left;
+    word-break: normal;
+  }
+
+  .article-body .th-ws {
+    display: none;
   }
 
   .staff-work-head {
@@ -3309,6 +3343,7 @@ body.menu-open {
 }
 
 .reader-content p {
+  font-family: var(--font-body);
   line-height: 1.85;
   margin-bottom: 24px;
   color: var(--text);
@@ -3324,19 +3359,21 @@ body.menu-open {
   margin-top: 4px;
   color: var(--teal);
   font-weight: 700;
-  font-family: serif;
+  font-family: var(--font-quote);
 }
 
 .reader-content blockquote {
   background: var(--teal-bg);
   border: 1px solid rgba(15, 110, 86, 0.2);
-  padding: 22px 26px;
+  padding: 20px 24px;
   border-radius: 14px;
   margin: 28px 0;
-  font-style: italic;
+  font-family: var(--font-quote);
+  font-style: normal;
+  line-height: 1.9;
   position: relative;
   overflow: hidden;
-  color: var(--t2);
+  color: var(--text);
 }
 
 .reader-content h2, .reader-content h3 {

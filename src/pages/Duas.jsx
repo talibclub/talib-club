@@ -99,7 +99,7 @@ export default function Duas({ go, theme, setTheme, authState }) {
   const isAndroid = detectDevicePlatform() === "android"
 
   const hasTtsSupport = typeof window !== "undefined" && Boolean(window.speechSynthesis)
-  const canPlayDuaAudio = useCallback((duaId) => Boolean(getDuaAudioUrl(duaId)) || hasTtsSupport, [hasTtsSupport])
+  const canPlayDuaAudio = useCallback((duaId) => Boolean(getDuaAudioUrl(duaId, mode)) || hasTtsSupport, [hasTtsSupport, mode])
 
   const todayKey = getTodayKey()
   const storageKey = `talib_adhkar_progress_${todayKey}_${mode}`
@@ -213,8 +213,8 @@ export default function Duas({ go, theme, setTheme, authState }) {
   }, [])
 
   const startPlayOneRound = useCallback((dua, arOverride, onRoundFinished) => {
-    const url = getDuaAudioUrl(dua.id)
-    const arText = arOverride || dua.ar || ""
+    const url = getDuaAudioUrl(dua.id, mode)
+    const arText = arOverride || (mode === "evening" && dua.arEvening ? dua.arEvening : dua.ar) || ""
 
     const runTts = () => {
       if (typeof window === "undefined" || !window.speechSynthesis || !arText) {
@@ -226,6 +226,11 @@ export default function Duas({ go, theme, setTheme, authState }) {
         window.speechSynthesis.cancel()
         const utter = new window.SpeechSynthesisUtterance(String(arText))
         utter.lang = "ar-SA"
+        const voices = window.speechSynthesis.getVoices?.() || []
+        const arabicVoice =
+          voices.find((v) => /^ar(-SA|-EG|-AE)?$/i.test(v.lang)) ||
+          voices.find((v) => /^ar/i.test(v.lang))
+        if (arabicVoice) utter.voice = arabicVoice
         utter.rate = Math.min(1.5, Math.max(0.85, audioSpeedRef.current))
         utter.onstart = () => {
           setAudioLoadingId(null)
@@ -297,7 +302,7 @@ export default function Duas({ go, theme, setTheme, authState }) {
     } catch {
       runTts()
     }
-  }, [stopAudio])
+  }, [mode, stopAudio])
 
   const incrementCountQuiet = useCallback((dua) => {
     if (!dua?.id) return
@@ -322,7 +327,7 @@ export default function Duas({ go, theme, setTheme, authState }) {
     const target = Math.max(1, Number(dua.count || 1))
     // In continuous playlist mode, repeat exact count for <=10x adhkar (e.g. 3x, 7x) and 1x for 100x items so the playlist flows smoothly
     const totalRounds = continuous ? (target <= 10 ? target : 1) : target
-    const arText = (mode === "evening" && dua.eveningAr) ? dua.eveningAr : (dua.ar || "")
+    const arText = (mode === "evening" && dua.arEvening) ? dua.arEvening : (dua.ar || "")
 
     const runRound = (roundNum) => {
       audioSessionRef.current = { active: true, continuous, id: dua.id, round: roundNum, totalRounds }
@@ -368,7 +373,7 @@ export default function Duas({ go, theme, setTheme, authState }) {
     }
     stopAudio()
     // For single dua in All Duas library (count=1) or single dhikr in Focus Mode (repeats exact count)
-    const arText = arOverride || dua.ar || ""
+    const arText = arOverride || (mode === "evening" && dua.arEvening ? dua.arEvening : dua.ar) || ""
     const target = (mode === "morning" || mode === "evening") ? Math.max(1, Number(dua.count || 1)) : 1
     const runRound = (roundNum) => {
       audioSessionRef.current = { active: true, continuous: false, id: dua.id, round: roundNum, totalRounds: target }
@@ -488,6 +493,7 @@ export default function Duas({ go, theme, setTheme, authState }) {
 
   const switchMode = (nextMode) => {
     if (autoAdvanceRef.current) clearTimeout(autoAdvanceRef.current)
+    stopAudio()
     setMode(nextMode)
     setFocusIdx(0)
     setOpenSheet(null)
@@ -748,6 +754,7 @@ export default function Duas({ go, theme, setTheme, authState }) {
         const currentCount = counts[currentDua.id] || 0
         const done = currentCount >= currentDua.count
         const barPct = Math.min(100, Math.round((currentCount / Math.max(1, currentDua.count)) * 100))
+        const titleText = mode === "evening" && currentDua.titleEvening ? currentDua.titleEvening : currentDua.title
         const arText = mode === "evening" && currentDua.arEvening ? currentDua.arEvening : currentDua.ar
         const translitText = mode === "evening" && currentDua.translitEvening ? currentDua.translitEvening : currentDua.translit
         const thText = mode === "evening" && currentDua.thEvening ? currentDua.thEvening : currentDua.th
@@ -900,9 +907,9 @@ export default function Duas({ go, theme, setTheme, authState }) {
                         className="adhkar-top-btn"
                         onClick={() => setShareDua({
                           badge: mode === "morning" ? "อัซกัรยามเช้า" : "อัซกัรยามเย็น",
-                          title: currentDua.title,
+                          title: titleText,
                           ar: arText,
-                          translit: currentDua.translit,
+                          translit: translitText,
                           th: thText,
                           source: currentDua.source || "",
                         })}
@@ -923,7 +930,7 @@ export default function Duas({ go, theme, setTheme, authState }) {
                     </div>
                   </div>
 
-                  <h1 className="adhkar-focus-title">{currentDua.title}</h1>
+                  <h1 className="adhkar-focus-title">{titleText}</h1>
 
                   <div className="adhkar-ornament-rule" aria-hidden="true">
                     <span>{mode === "morning" ? "✦ ❖ ✦" : "✦ ☾ ✦"}</span>

@@ -561,12 +561,12 @@ export default function App() {
                   size="sm"
                   variant="ghost"
                   preferUp
-                  maxWidth={180}
-                  minMenuWidth={240}
+                  maxWidth={195}
+                  minMenuWidth={270}
                   options={reciters.map((r) => ({
                     value: r.id,
                     label: r.nameTh,
-                    sublabel: r.name,
+                    sublabel: [r.countryTh, r.styleTh, r.name].filter(Boolean).join(" · "),
                   }))}
                 />
               </div>

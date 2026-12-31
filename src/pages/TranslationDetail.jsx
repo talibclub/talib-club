@@ -53,8 +53,9 @@ function isMostlyArabic(text = "") {
   return ar > 18 && ar / Math.max(1, text.replace(/\s/g, "").length) > 0.45
 }
 
-const THAI_BODY_FONT = "'THSarabunPSK', 'TH Sarabun New', 'Sarabun', sans-serif"
-const HEADING_FONT = "'Prompt', 'Kanit', sans-serif"
+const THAI_BODY_FONT = "var(--font-body, 'Sarabun', 'Prompt', sans-serif)"
+const THAI_QUOTE_FONT = "var(--font-quote, 'Noto Serif Thai', 'Prompt', serif)"
+const HEADING_FONT = "var(--font-ui, 'Prompt', sans-serif)"
 
 function sanitizeArticleText(text = "") {
   return String(text || "")
@@ -81,7 +82,7 @@ export default function TranslationDetail({ item, go, authState }) {
   const [data, setData] = useState(item || null)
   const [loading, setLoading] = useState(!item?.paragraphs)
   const [mode, setMode] = useState("thai") // "thai" | "bilingual"
-  const [fontSize, setFontSize] = useState(21)
+  const [fontSize, setFontSize] = useState(17.5)
   const [activeFootnote, setActiveFootnote] = useState(null)
 
   const targetId = item?.id || (typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("id") : null)
@@ -376,11 +377,14 @@ export default function TranslationDetail({ item, go, authState }) {
 
       <style>{`
         .td-thai-body p,
-        .td-thai-body blockquote,
         .td-thai-body .td-li-item,
         .td-thai-body .td-bi-thai,
         .td-thai-body .td-fn-item {
           font-family: ${THAI_BODY_FONT};
+          font-size: inherit;
+          line-height: 1.85;
+          color: var(--text);
+          font-weight: 400;
           text-align: justify;
           text-justify: inter-cluster;
           text-wrap: pretty;
@@ -389,12 +393,37 @@ export default function TranslationDetail({ item, go, authState }) {
           line-break: strict;
           hyphens: none;
         }
+        .td-thai-body blockquote,
+        .td-thai-body .td-quote-box {
+          font-family: ${THAI_QUOTE_FONT};
+          font-size: inherit;
+          line-height: 1.92;
+          color: var(--text);
+          font-weight: 400;
+          text-align: left;
+          text-wrap: pretty;
+          word-break: normal;
+          overflow-wrap: break-word;
+          hyphens: none;
+        }
         .td-thai-body h2,
         .td-thai-body h3,
         .td-thai-body h4 {
           font-family: ${HEADING_FONT};
           text-align: left;
           text-wrap: balance;
+        }
+        @media (max-width: 640px) {
+          .td-thai-body p,
+          .td-thai-body .td-li-item,
+          .td-thai-body .td-bi-thai,
+          .td-thai-body .td-fn-item {
+            text-align: left;
+            word-break: normal;
+          }
+          .td-thai-body .th-ws {
+            display: none;
+          }
         }
         @media print {
           nav, footer, .no-print, .mobile-bottom-nav, .scroll-top-fab { display: none !important; }
@@ -441,8 +470,8 @@ export default function TranslationDetail({ item, go, authState }) {
           >
             {mode === "thai" ? "เทียบ 2 ภาษา" : "ไทยล้วน"}
           </button>
-          <button type="button" onClick={() => setFontSize((s) => Math.max(16, s - 1))} style={{ border: "1px solid var(--br)", background: "var(--card)", color: "var(--t2)", borderRadius: 8, padding: "4px 8px", fontSize: 12, cursor: "pointer" }}>A-</button>
-          <button type="button" onClick={() => setFontSize((s) => Math.min(28, s + 1))} style={{ border: "1px solid var(--br)", background: "var(--card)", color: "var(--t2)", borderRadius: 8, padding: "4px 8px", fontSize: 12, cursor: "pointer" }}>A+</button>
+          <button type="button" onClick={() => setFontSize((s) => Math.max(14.5, s - 1))} style={{ border: "1px solid var(--br)", background: "var(--card)", color: "var(--t2)", borderRadius: 8, padding: "4px 8px", fontSize: 12, cursor: "pointer" }}>A-</button>
+          <button type="button" onClick={() => setFontSize((s) => Math.min(24, s + 1))} style={{ border: "1px solid var(--br)", background: "var(--card)", color: "var(--t2)", borderRadius: 8, padding: "4px 8px", fontSize: 12, cursor: "pointer" }}>A+</button>
           <button type="button" onClick={() => window.print()} style={{ border: "1px solid var(--br)", background: "var(--card)", color: "var(--t2)", borderRadius: 8, padding: "4px 10px", fontSize: 12, cursor: "pointer" }}>
             <i className="ti ti-printer" style={{ marginRight: 4 }} />PDF
           </button>
@@ -654,38 +683,43 @@ export default function TranslationDetail({ item, go, authState }) {
                 return (
                   <div key={blockKey}>
                     <blockquote
+                      className="td-quote-box"
                       style={{
-                        margin: "2px 0",
+                        margin: "4px 0",
                         padding: "16px 20px",
-                        borderRadius: "0 12px 12px 0",
-                        borderLeft: "4px solid var(--acc)",
-                        background: "var(--acc2)",
+                        borderRadius: "14px",
+                        border: "0.5px solid var(--br)",
+                        borderLeft: "3.5px solid var(--teal)",
+                        background: "var(--bg2)",
                         color: "var(--text)",
                         fontSize: Math.max(15.5, fontSize - 0.5),
-                        lineHeight: 1.9,
+                        lineHeight: 1.92,
                       }}
                     >
-                      {renderRichInline(text, blockKey, true)}
+                      {renderRichInline(text, blockKey, false)}
                     </blockquote>
                     {renderInlinePopover(blockKey)}
                   </div>
                 )
               }
               if (idx === 0 && text.length > 80) {
+                const hasSpeechQuote = /[“"«]|กล่าวว่า|ตรัสว่า|รายงานว่า/.test(text)
                 return (
                   <div key={blockKey}>
                     <p
+                      className={hasSpeechQuote ? "td-quote-box" : undefined}
                       style={{
                         margin: 0,
                         padding: "16px 18px",
-                        borderRadius: 12,
+                        borderRadius: 14,
                         background: "var(--bg2)",
-                        borderLeft: "3px solid var(--teal)",
-                        fontSize: fontSize + 0.5,
-                        lineHeight: 1.92,
+                        border: "0.5px solid var(--br)",
+                        borderLeft: "3.5px solid var(--teal)",
+                        fontSize: fontSize,
+                        lineHeight: hasSpeechQuote ? 1.92 : 1.85,
                       }}
                     >
-                      {renderRichInline(text, blockKey, true)}
+                      {renderRichInline(text, blockKey, !hasSpeechQuote)}
                     </p>
                     {renderInlinePopover(blockKey)}
                   </div>

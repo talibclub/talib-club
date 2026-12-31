@@ -23,7 +23,7 @@ export const DUA_AUDIO = {
   "la-ilaha-illallah-100-morning": "https://www.hisnmuslim.com/audio/ar/93.mp3",
   "ilman-nafian-morning": "https://www.hisnmuslim.com/audio/ar/95.mp3",
   "astaghfirullah-wa-atubu-100": "https://www.hisnmuslim.com/audio/ar/96.mp3",
-  "audhu-bikalimatillah": "https://www.hisnmuslim.com/audio/ar/216.mp3",
+  "audhu-bikalimatillah": "https://www.hisnmuslim.com/audio/ar/97.mp3",
   "salawat-morning-evening": "https://www.hisnmuslim.com/audio/ar/98.mp3",
   "after-prayer-istighfar-salam": "https://www.hisnmuslim.com/audio/ar/66.mp3",
   "after-prayer-la-mania": "https://www.hisnmuslim.com/audio/ar/67.mp3",
@@ -85,6 +85,24 @@ export const DUA_AUDIO = {
   "event-wedding": "https://www.hisnmuslim.com/audio/ar/190.mp3"
 }
 
-export function getDuaAudioUrl(id) {
+// These 6 Hisn al-Muslim Ch. 27 recordings recite the morning wording ("Asbahna / Asbahtu").
+// In Evening mode, we must NEVER play the morning recording — play an explicit evening MP3 if present,
+// or fall back cleanly to reading the verified evening Arabic text (`arEvening`: "Amsayna / Amsaytu").
+export const MORNING_ONLY_AUDIO_IDS = new Set([
+  "asbahna-wa-asbahal-mulk",
+  "bika-asbahna",
+  "ushhiduka-hamalata-arshika",
+  "ma-asbaha-bi-min-nimah",
+  "asbahna-fathahu-wa-nasrahu",
+  "ala-fitratil-islam",
+])
+
+export const DUA_AUDIO_EVENING = {}
+
+export function getDuaAudioUrl(id, mode = "morning") {
+  if (mode === "evening") {
+    if (DUA_AUDIO_EVENING[id]) return DUA_AUDIO_EVENING[id]
+    if (MORNING_ONLY_AUDIO_IDS.has(id)) return ""
+  }
   return DUA_AUDIO[id] || ""
 }

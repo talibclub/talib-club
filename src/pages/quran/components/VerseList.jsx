@@ -201,11 +201,12 @@ export default function VerseList({
                           {/* Thai Translation */}
                           <div
                             style={{
+                              fontFamily: "var(--font-body)",
                               fontSize: `${thaiSize}px`,
                               lineHeight: 1.88,
                               letterSpacing: "0.01em",
                               color: mode === "tafsir" ? "var(--t2)" : "var(--text)",
-                              fontWeight: mode === "tafsir" ? 400 : 400
+                              fontWeight: 400
                             }}
                           >
                             {v.translation}
@@ -217,7 +218,7 @@ export default function VerseList({
                               <div style={{ fontSize: 11, fontWeight: 500, color: "var(--teal)", marginBottom: 4 }}>
                                 คำอธิบายความหมายย่อ (ตัฟซีร):
                               </div>
-                              <div style={{ fontSize: `${thaiSize - 0.5}px`, lineHeight: 1.6, color: "var(--text)", fontWeight: 300 }}>
+                              <div style={{ fontFamily: "var(--font-body)", fontSize: `${thaiSize - 0.5}px`, lineHeight: 1.78, color: "var(--text)", fontWeight: 400 }}>
                                 {v.tafsir}
                               </div>
                             </div>

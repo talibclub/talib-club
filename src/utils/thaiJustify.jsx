@@ -115,10 +115,10 @@ export function applyThaiDistributedToHtml(html = "") {
     const root = doc.getElementById("__th_root__")
     if (!root) return html
 
-    const blocks = root.querySelectorAll("p, li, blockquote")
+    const blocks = root.querySelectorAll("p, li")
     const showText = window.NodeFilter ? window.NodeFilter.SHOW_TEXT : 4
     for (const block of blocks) {
-      if (block.closest("h1, h2, h3, h4, h5, h6, pre, code, [dir='rtl'], .ql-align-center, .ql-align-right")) {
+      if (block.closest("h1, h2, h3, h4, h5, h6, blockquote, .quran-block, .hadith-block, pre, code, [dir='rtl'], .ql-align-center, .ql-align-right")) {
         continue
       }
       const walker = doc.createTreeWalker(block, showText)

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest"
 import { DUA_CATEGORIES, AUTHENTIC_DUAS } from "../data/duas.js"
+import { getDuaAudioUrl, MORNING_ONLY_AUDIO_IDS } from "../data/duaAudio.js"
 
 describe("Authentic Duas & Adhkar dataset integrity", () => {
   it("contains all required categories and unique IDs", () => {
@@ -12,6 +13,19 @@ describe("Authentic Duas & Adhkar dataset integrity", () => {
     const duaIds = AUTHENTIC_DUAS.map((d) => d.id)
     expect(new Set(duaIds).size).toBe(duaIds.length)
     expect(AUTHENTIC_DUAS.length).toBeGreaterThanOrEqual(70)
+  })
+
+  it("never returns morning-only Hisn audio URLs when mode is evening", () => {
+    const eveningVariantDuas = AUTHENTIC_DUAS.filter((d) => Boolean(d.arEvening))
+    expect(eveningVariantDuas.length).toBeGreaterThanOrEqual(6)
+    for (const dua of eveningVariantDuas) {
+      expect(MORNING_ONLY_AUDIO_IDS.has(dua.id)).toBe(true)
+      expect(getDuaAudioUrl(dua.id, "morning")).toMatch(/^https:\/\//)
+      expect(getDuaAudioUrl(dua.id, "evening")).toBe("")
+    }
+    // Shared adhkar without morning/evening wording change still return their MP3 in both modes
+    expect(getDuaAudioUrl("sayyid-al-istighfar", "evening")).toMatch(/79\.mp3$/)
+    expect(getDuaAudioUrl("ayat-al-kursi", "evening")).toMatch(/100\.mp3$/)
   })
 
   it("ensures every entry has Arabic text, Thai translation, valid category, and safe Shamela URL", () => {

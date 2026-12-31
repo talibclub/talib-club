@@ -17,6 +17,34 @@ const AMBIENT_VIDEOS = [
     fallbackBg: "radial-gradient(circle at 50% 30%, #152b47 0%, #070d18 100%)",
   },
   {
+    id: "mosque",
+    label: "มัสยิดยามสงบ",
+    icon: "ti-building-mosque",
+    videoUrl: "https://assets.mixkit.co/videos/11922/11922-720.mp4",
+    fallbackBg: "linear-gradient(180deg, #16262e 0%, #0a1419 100%)",
+  },
+  {
+    id: "desert",
+    label: "ทะเลทรายซาฮารา",
+    icon: "ti-sun-high",
+    videoUrl: "https://assets.mixkit.co/videos/4149/4149-720.mp4",
+    fallbackBg: "linear-gradient(180deg, #3b2819 0%, #1a110b 100%)",
+  },
+  {
+    id: "sunset",
+    label: "อาทิตย์อัสดง",
+    icon: "ti-sunset-2",
+    videoUrl: "https://assets.mixkit.co/videos/2804/2804-720.mp4",
+    fallbackBg: "linear-gradient(180deg, #3d2219 0%, #160e18 100%)",
+  },
+  {
+    id: "moon",
+    label: "คืนจันทร์เพ็ญ",
+    icon: "ti-moon-stars",
+    videoUrl: "https://assets.mixkit.co/videos/48025/48025-720.mp4",
+    fallbackBg: "radial-gradient(circle at 50% 30%, #1c2840 0%, #090e1a 100%)",
+  },
+  {
     id: "rain",
     label: "ฝนพรำสงบ",
     icon: "ti-cloud-rain",
@@ -29,6 +57,20 @@ const AMBIENT_VIDEOS = [
     icon: "ti-ripple",
     videoUrl: "https://assets.mixkit.co/videos/2168/2168-1080.mp4",
     fallbackBg: "linear-gradient(180deg, #0f2538 0%, #07161e 100%)",
+  },
+  {
+    id: "waterfall",
+    label: "น้ำตกกลางป่า",
+    icon: "ti-droplet",
+    videoUrl: "https://assets.mixkit.co/videos/45315/45315-720.mp4",
+    fallbackBg: "linear-gradient(180deg, #0d2a23 0%, #071512 100%)",
+  },
+  {
+    id: "river",
+    label: "สายน้ำไหลเอื่อย",
+    icon: "ti-wave-sine",
+    videoUrl: "https://assets.mixkit.co/videos/51600/51600-720.mp4",
+    fallbackBg: "linear-gradient(180deg, #102a2e 0%, #071417 100%)",
   },
   {
     id: "clouds",
@@ -50,6 +92,34 @@ const AMBIENT_VIDEOS = [
     icon: "ti-trees",
     videoUrl: "https://assets.mixkit.co/videos/40657/40657-1080.mp4",
     fallbackBg: "linear-gradient(180deg, #0d261c 0%, #06130e 100%)",
+  },
+  {
+    id: "autumn",
+    label: "ใบไม้เปลี่ยนสี",
+    icon: "ti-leaf",
+    videoUrl: "https://assets.mixkit.co/videos/27163/27163-720.mp4",
+    fallbackBg: "linear-gradient(180deg, #332114 0%, #170f09 100%)",
+  },
+  {
+    id: "snow",
+    label: "ป่าหิมะเงียบสงัด",
+    icon: "ti-snowflake",
+    videoUrl: "https://assets.mixkit.co/videos/2936/2936-720.mp4",
+    fallbackBg: "linear-gradient(180deg, #1b2936 0%, #0c141c 100%)",
+  },
+  {
+    id: "fireplace",
+    label: "เปลวไฟอบอุ่น",
+    icon: "ti-flame",
+    videoUrl: "https://assets.mixkit.co/videos/25027/25027-720.mp4",
+    fallbackBg: "linear-gradient(180deg, #2d1810 0%, #130906 100%)",
+  },
+  {
+    id: "candles",
+    label: "แสงเทียนยามค่ำ",
+    icon: "ti-candle",
+    videoUrl: "https://assets.mixkit.co/videos/17426/17426-720.mp4",
+    fallbackBg: "linear-gradient(180deg, #231911 0%, #0e0a07 100%)",
   },
 ]
 
@@ -328,16 +398,47 @@ export default function QuranAmbientPlayer({ open, onClose }) {
           gap: 12,
         }}
       >
-        {/* Real Video Scene Switcher */}
+        {/* Real Video Scene Switcher (16 curated royalty-free scenes) */}
         <div
           style={{
             display: "flex",
             gap: 6,
             overflowX: "auto",
-            maxWidth: "100%",
-            padding: "2px 4px",
+            maxWidth: "min(920px, 100%)",
+            padding: "2px 6px",
+            scrollbarWidth: "none",
+            WebkitOverflowScrolling: "touch",
           }}
         >
+          <button
+            type="button"
+            title="สุ่มฉากบรรยากาศ"
+            aria-label="สุ่มฉากบรรยากาศ"
+            onClick={() => {
+              const others = AMBIENT_VIDEOS.filter((v) => v.id !== sceneId)
+              const pick = others[Math.floor(Math.random() * others.length)]
+              if (pick) setSceneId(pick.id)
+            }}
+            style={{
+              flexShrink: 0,
+              padding: "6px 11px",
+              borderRadius: 999,
+              border: "1px solid rgba(255,255,255,0.22)",
+              background: "rgba(255,255,255,0.12)",
+              backdropFilter: "blur(12px)",
+              color: "#fff",
+              fontSize: 12,
+              whiteSpace: "nowrap",
+              cursor: "pointer",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 5,
+              fontFamily: "inherit",
+            }}
+          >
+            <i className="ti ti-arrows-shuffle" style={{ fontSize: 14 }} />
+            สุ่ม
+          </button>
           {AMBIENT_VIDEOS.map((v) => {
             const active = v.id === sceneId
             return (
@@ -346,6 +447,7 @@ export default function QuranAmbientPlayer({ open, onClose }) {
                 type="button"
                 onClick={() => setSceneId(v.id)}
                 style={{
+                  flexShrink: 0,
                   padding: "6px 13px",
                   borderRadius: 999,
                   border: active
@@ -406,12 +508,12 @@ export default function QuranAmbientPlayer({ open, onClose }) {
             size="sm"
             variant="glass"
             preferUp
-            maxWidth={175}
-            minMenuWidth={230}
+            maxWidth={190}
+            minMenuWidth={270}
             options={reciters.map((r) => ({
               value: r.id,
               label: r.nameTh,
-              sublabel: r.name,
+              sublabel: [r.countryTh, r.styleTh, r.name].filter(Boolean).join(" · "),
             }))}
           />
 
