@@ -977,9 +977,11 @@ export default function Quran({ initialSura, initialAyah, authState }) {
   return (
     <div className="quran-container">
       <SEOHead
-        title={`ซูเราะฮ์ ${currentSuraInfo.englishName} (${currentSuraInfo.englishNameTranslation}) | อัลกุรอาน Talib Club`}
-        description="ระบบอ่านพระมหาคัมภีร์อัลกุรอานภาษาไทย พร้อมคำแปลความหมายรายอายะฮ์ เสียงอ่าน และตัฟซีรอัลมุคตะศ็อร"
-        canonical={`${BASE_URL}/quran?sura=${selectedSura}`}
+        title={selectedSura === 1
+          ? "อัลกุรอานแปลไทย 114 ซูเราะฮ์ พร้อมตัฟซีรและเสียงอ่าน | Talib Club"
+          : `ซูเราะฮ์ ${currentSuraInfo.thaiName || currentSuraInfo.englishName} (${currentSuraInfo.englishName}) | อัลกุรอาน Talib Club`}
+        description="ระบบอ่านพระมหาคัมภีร์อัลกุรอานภาษาไทย ครบ 114 ซูเราะฮ์ โหมดมุศฮัฟ 15 บรรทัด คำแปลความหมายรายอายะฮ์ เสียงอ่าน 30 กอรี และตัฟซีรอัลมุคตะศ็อร"
+        canonical={selectedSura === 1 ? `${BASE_URL}/quran` : `${BASE_URL}/quran?sura=${selectedSura}`}
       />
 
       {/* LAST READ BANNER (hidden in Focus Mode) */}

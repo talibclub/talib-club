@@ -4,7 +4,7 @@ import toast from "react-hot-toast"
 import { BOOKS } from "../data/index.js"
 import { useContentCollection, useContentDoc, saveContentItem } from "../lib/contentStore.js"
 import { bumpContentMetric, logFileDownload } from "../utils/contentMetrics.js"
-import { parseDetailId } from "../utils/slug.js"
+import { parseDetailId, detailUrl } from "../utils/slug.js"
 import ImageWithFallback from "../components/ImageWithFallback.jsx"
 import SEOHead, { truncate, BASE_URL } from "../components/SEOHead.jsx"
 
@@ -178,7 +178,7 @@ export default function LibraryDetail({ item, go, authState }) {
       <SEOHead
         title={`${displayItem.title} | ห้องสมุด Talib Club`}
         description={truncate(cleanDesc, 160)}
-        canonical={`${BASE_URL}/library-detail?id=${displayItem.id}`}
+        canonical={detailUrl(BASE_URL, "library-detail", displayItem.id, displayItem.title)}
         ogImage={displayItem.coverUrl ? getDirectUrl(displayItem.coverUrl) : null}
       />
 

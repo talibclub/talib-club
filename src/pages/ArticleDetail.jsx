@@ -8,7 +8,7 @@ import { useContentCollection, useContentDoc, saveContentItem } from "../lib/con
 import { collection, getDocs, query, where, limit } from "firebase/firestore"
 import { db } from "../lib/firebase.js"
 import { bumpContentMetric } from "../utils/contentMetrics.js"
-import { parseDetailId } from "../utils/slug.js"
+import { parseDetailId, detailUrl, detailPath } from "../utils/slug.js"
 import ImageWithFallback from "../components/ImageWithFallback.jsx"
 import IslamicShareCardModal from "../components/IslamicShareCardModal.jsx"
 import SEOHead, { stripHtml, truncate, BASE_URL } from '../components/SEOHead.jsx'
@@ -561,6 +561,14 @@ export default function ArticleDetail({ item, go, authState }) {
     }
   };
 
+  useEffect(() => {
+    if (!displayItem?.id || !displayItem?.title) return
+    const targetPath = detailPath("article", displayItem.id, displayItem.title)
+    if (window.location.pathname !== targetPath || window.location.search) {
+      window.history.replaceState(window.history.state, "", targetPath)
+    }
+  }, [displayItem?.id, displayItem?.title])
+
   const related = relatedArticles
   const readerClass = `article-body reader-size-${readerPrefs.size} reader-tone-${readerPrefs.tone}`
 
@@ -612,30 +620,33 @@ export default function ArticleDetail({ item, go, authState }) {
       <div className="reading-progress-track" aria-hidden="true">
         <div className="reading-progress-fill" style={{ width: `${readProgress}%` }} />
       </div>
-      {displayItem && (
-        <SEOHead
-          title={`${displayItem.title} | Talib Club`}
-          description={truncate(stripHtml(displayItem.body || displayItem.excerpt || ''), 160)}
-          canonical={`${BASE_URL}/article?id=${displayItem.id}`}
-          ogImage={displayItem.coverUrl || null}
-          ogType="article"
-          jsonLd={{
-            "@context": "https://schema.org",
-            "@type": "Article",
-            "headline": displayItem.title,
-            "author": { "@type": "Person", "name": displayItem.author || "Talib Club" },
-            "datePublished": displayItem.date || undefined,
-            "image": displayItem.coverUrl || undefined,
-            "publisher": {
-              "@type": "Organization",
-              "name": "Talib Club",
-              "logo": { "@type": "ImageObject", "url": `${BASE_URL}/logo.png` }
-            },
-            "description": truncate(stripHtml(displayItem.body || ''), 200),
-            "mainEntityOfPage": { "@type": "WebPage", "@id": `${BASE_URL}/article?id=${displayItem.id}` }
-          }}
-        />
-      )}
+      {displayItem && (() => {
+        const canonicalUrl = detailUrl(BASE_URL, "article", displayItem.id, displayItem.title)
+        return (
+          <SEOHead
+            title={`${displayItem.title} | Talib Club`}
+            description={truncate(stripHtml(displayItem.body || displayItem.excerpt || ''), 160)}
+            canonical={canonicalUrl}
+            ogImage={displayItem.coverUrl || null}
+            ogType="article"
+            jsonLd={{
+              "@context": "https://schema.org",
+              "@type": "Article",
+              "headline": displayItem.title,
+              "author": { "@type": "Person", "name": displayItem.author || "Talib Club" },
+              "datePublished": displayItem.date || undefined,
+              "image": displayItem.coverUrl || undefined,
+              "publisher": {
+                "@type": "Organization",
+                "name": "Talib Club",
+                "logo": { "@type": "ImageObject", "url": `${BASE_URL}/logo.png` }
+              },
+              "description": truncate(stripHtml(displayItem.body || ''), 200),
+              "mainEntityOfPage": { "@type": "WebPage", "@id": canonicalUrl }
+            }}
+          />
+        )
+      })()}
       <button className="btn btn-outline" onClick={() => {
         if (displayItem?.fromFilters) {
           go("articles", displayItem.fromFilters)

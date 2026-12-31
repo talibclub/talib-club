@@ -3,7 +3,7 @@ import { useLocation } from "react-router-dom"
 import toast from "react-hot-toast"
 import { useContentDoc, saveContentItem } from "../lib/contentStore.js"
 import { MEDIA } from "../data/index.js"
-import { parseDetailId } from "../utils/slug.js"
+import { parseDetailId, detailUrl } from "../utils/slug.js"
 import SEOHead, { BASE_URL } from '../components/SEOHead.jsx'
 
 export default function MediaDetail({ item: initialItem, go, authState }) {
@@ -76,8 +76,8 @@ export default function MediaDetail({ item: initialItem, go, authState }) {
         <SEOHead
           title={`${item.title} | Talib Club`}
           description={item.description || item.series || `สื่อการเรียนรู้อิสลาม: ${item.title}`}
-          canonical={`${BASE_URL}/media-detail?id=${item.id}`}
-          ogType="article"
+          canonical={detailUrl(BASE_URL, "media-detail", item.id, item.title)}
+          ogType="video.other"
           ogImage={item.thumbnailUrl || item.coverUrl}
         />
       )}

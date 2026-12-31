@@ -6,12 +6,10 @@ Disallow: /staff-work
 Disallow: /staff-translation
 Disallow: /staff-members
 Disallow: /member
-Disallow: /quran
 Disallow: /reader
 Disallow: /auth
 Disallow: /tracking-system
 Disallow: /book-register
-Disallow: /openhouse
 Disallow: /openhouse-campus
 
 Sitemap: https://talibclub.org/sitemap.xml

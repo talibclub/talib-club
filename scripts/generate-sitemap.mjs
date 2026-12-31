@@ -77,20 +77,25 @@ async function generate() {
   // 1. Add static pages
   const staticPages = [
     { path: '/', priority: '1.0', changefreq: 'daily' },
-    { path: '/articles', priority: '0.8', changefreq: 'daily' },
+    { path: '/quran', priority: '0.9', changefreq: 'weekly' },
+    { path: '/duas', priority: '0.8', changefreq: 'monthly' },
+    { path: '/prayer', priority: '0.8', changefreq: 'daily' },
+    { path: '/articles', priority: '0.9', changefreq: 'daily' },
+    { path: '/translations', priority: '0.8', changefreq: 'daily' },
     { path: '/library', priority: '0.8', changefreq: 'daily' },
     { path: '/media', priority: '0.8', changefreq: 'daily' },
     { path: '/video-search', priority: '0.8', changefreq: 'weekly' },
-    { path: '/duas', priority: '0.7', changefreq: 'monthly' },
     { path: '/scholars', priority: '0.8', changefreq: 'weekly' },
+    { path: '/openhouse', priority: '0.7', changefreq: 'weekly' },
     { path: '/donate', priority: '0.5', changefreq: 'monthly' }
   ];
 
   // 2. Fetch dynamic items from Firestore REST API
-  const [articles, books, media] = await Promise.all([
+  const [articles, books, media, translations] = await Promise.all([
     fetchDocuments('content_articles'),
     fetchDocuments('content_books'),
-    fetchDocuments('content_media')
+    fetchDocuments('content_media'),
+    fetchDocuments('content_translations').catch(() => [])
   ]);
 
   // The listing pages change when their contents change, so they are dated from
@@ -98,7 +103,7 @@ async function generate() {
   // every static entry on every run, which makes the nightly refresh job commit
   // and redeploy a sitemap that is otherwise identical — and teaches crawlers to
   // stop believing the field.
-  const newestContentDate = [...articles, ...books, ...media]
+  const newestContentDate = [...articles, ...books, ...media, ...translations]
     .map(getFormattedDate)
     .sort()
     .pop() || new Date().toISOString().split('T')[0];
@@ -137,6 +142,19 @@ async function generate() {
       });
     });
   }
+
+  // 5b. Published translated articles (/translation?id=...)
+  translations.forEach(doc => {
+    if (isDeleted(doc)) return;
+    const status = getField(doc, 'status', 'stringValue');
+    if (status && status !== 'published' && status !== 'approved') return;
+    urls.push({
+      loc: `${BASE_URL}/translation?id=${encodeURIComponent(getDocId(doc))}`,
+      lastmod: getFormattedDate(doc),
+      changefreq: 'weekly',
+      priority: '0.7'
+    });
+  });
 
   // 6. Generate XML
   let xml = '<?xml version="1.0" encoding="UTF-8"?>\n';

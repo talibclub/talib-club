@@ -1,4 +1,5 @@
 import { detailPath } from '../src/utils/slug.js';
+import { SURA_LIST } from '../src/data/surahs.js';
 import { isoDuration, mediaDescription, mediaSummary, mediaThumbnail } from '../src/utils/mediaSeo.js';
 import { comparableDate, toSchemaDate } from '../src/utils/dates.js';
 
@@ -342,7 +343,11 @@ function generateHtml({ title, description, canonical, ogImage, ogType = 'websit
 <body>
   <nav>
     <a href="/">หน้าแรก</a>
+    <a href="/quran">อัลกุรอาน</a>
+    <a href="/duas">อัซการ์ & ดุอาอ์</a>
+    <a href="/prayer">เวลาละหมาด</a>
     <a href="/articles">บทความ</a>
+    <a href="/translations">คลังบทความแปล</a>
     <a href="/library">ห้องสมุด</a>
     <a href="/media">มีเดีย</a>
     <a href="/scholars">ทำเนียบบุคคล</a>
@@ -832,10 +837,253 @@ const DETAIL_RENDERERS = {
 // says "do not index" instead — which is also what robots.txt already asks for
 // on every one of them except /books.
 const APP_ROUTES = new Set([
-  'quran', 'prayer', 'tracking-system', 'auth', 'member',
+  'tracking-system', 'auth', 'member',
   'staff', 'staff-work', 'staff-translation', 'staff-members', 'admin',
-  'openhouse', 'openhouse-campus', 'books', 'book-register', 'reader',
+  'openhouse-campus', 'books', 'book-register', 'reader',
 ]);
+
+function renderQuran(suraParam) {
+  const parsed = Number(suraParam);
+  const hasExplicitSura = Number.isInteger(parsed) && parsed >= 2 && parsed <= 114;
+  const suraNum = hasExplicitSura ? parsed : 1;
+  const info = SURA_LIST.find(s => Number(s.number) === suraNum) || SURA_LIST[0];
+  const canonical = hasExplicitSura ? `${BASE_URL}/quran?sura=${suraNum}` : `${BASE_URL}/quran`;
+
+  if (hasExplicitSura) {
+    const title = `ซูเราะฮ์ ${info.thaiName || info.englishName} (${info.englishName}) | อัลกุรอาน Talib Club`;
+    const revType = info.revelationType === 'Meccan' ? 'มักกียะฮ์' : 'มะดะนียะฮ์';
+    const description = `อ่านซูเราะฮ์ ${info.thaiName || info.englishName} (${info.englishName} — ${info.thaiMeaning || info.englishNameTranslation}) ครบ ${info.numberOfAyahs} อายะฮ์ (${revType}) พร้อมคำแปลไทย ตัฟซีรอัลมุคตะศ็อร โหมดมุศฮัฟ และเสียงอ่าน 30 กอรี`;
+    const prev = SURA_LIST.find(s => s.number === suraNum - 1);
+    const next = SURA_LIST.find(s => s.number === suraNum + 1);
+    return {
+      canonical,
+      html: generateHtml({
+        title,
+        description,
+        canonical,
+        jsonLd: [
+          {
+            '@context': 'https://schema.org',
+            '@type': 'Chapter',
+            name: title,
+            inLanguage: ['th', 'ar'],
+            description,
+            url: canonical,
+            isPartOf: { '@type': 'Book', name: 'อัลกุรอานแปลไทย Talib Club', url: `${BASE_URL}/quran` },
+          },
+          breadcrumbs([
+            { name: 'หน้าแรก', path: '/' },
+            { name: 'อัลกุรอาน', path: '/quran' },
+            { name: `ซูเราะฮ์ ${info.thaiName || info.englishName}`, path: `/quran?sura=${suraNum}` },
+          ]),
+        ],
+        bodyContent: `
+        <article>
+          <h1>ซูเราะฮ์ที่ ${info.number}: ${escapeHtml(info.thaiName || info.englishName)} (${escapeHtml(info.name)})</h1>
+          <p><strong>${escapeHtml(info.englishName)}</strong> — ${escapeHtml(info.thaiMeaning || info.englishNameTranslation)} · ${revType} · ${info.numberOfAyahs} อายะฮ์</p>
+          <p>${escapeHtml(description)}</p>
+          <p>
+            ${prev ? `<a href="${prev.number === 1 ? '/quran' : `/quran?sura=${prev.number}`}">← ซูเราะฮ์ก่อนหน้า: ${escapeHtml(prev.thaiName || prev.englishName)}</a>` : ''}
+            ${prev && next ? ' · ' : ''}
+            ${next ? `<a href="/quran?sura=${next.number}">ซูเราะฮ์ถัดไป: ${escapeHtml(next.thaiName || next.englishName)} →</a>` : ''}
+          </p>
+        </article>
+      `,
+      }),
+    };
+  }
+
+  const description = 'ระบบอ่านพระมหาคัมภีร์อัลกุรอานภาษาไทย ครบ 114 ซูเราะฮ์ โหมดมุศฮัฟ 15 บรรทัด คำแปลความหมายรายอายะฮ์ ตัฟซีรอัลมุคตะศ็อร เสียงอ่าน 30 กอรี แผนอ่านจบ 30/60/90 วัน และโหมดท่องจำ';
+  const surahLinks = SURA_LIST.map(s => ({
+    path: s.number === 1 ? '/quran' : `/quran?sura=${s.number}`,
+    name: `${s.number}. ${s.thaiName || s.englishName} (${s.name})`,
+    meta: `${s.thaiMeaning || s.englishNameTranslation} · ${s.numberOfAyahs} อายะฮ์`,
+  }));
+
+  return {
+    canonical,
+    html: generateHtml({
+      title: 'อัลกุรอานแปลไทย 114 ซูเราะฮ์ พร้อมตัฟซีรและเสียงอ่าน | Talib Club',
+      description,
+      canonical,
+      jsonLd: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'WebApplication',
+          name: 'อัลกุรอานแปลไทย Talib Club',
+          applicationCategory: 'EducationApplication',
+          inLanguage: ['th', 'ar'],
+          description,
+          url: canonical,
+        },
+        breadcrumbs([{ name: 'หน้าแรก', path: '/' }, { name: 'อัลกุรอาน', path: '/quran' }]),
+      ],
+      bodyContent: `
+      <h1>อัลกุรอานแปลไทย 114 ซูเราะฮ์</h1>
+      <p>${escapeHtml(description)}</p>
+      <h2>สารบัญซูเราะฮ์ทั้งหมด 114 ซูเราะฮ์</h2>
+      ${linkList(surahLinks)}
+    `,
+    }),
+  };
+}
+
+function renderPrayer() {
+  const canonical = `${BASE_URL}/prayer`;
+  const description = 'เช็กเวลาละหมาด 5 เวลาทั่วประเทศไทย ทิศกิบลัต ปฏิทินฮิจเราะฮ์เปลี่ยนวันตามมัฆริบ พร้อมตารางละหมาดประจำเดือนที่แม่นยำ';
+  return {
+    canonical,
+    html: generateHtml({
+      title: 'เวลาละหมาด เข็มทิศกิบลัต และปฏิทินฮิจเราะฮ์ | Talib Club',
+      description,
+      canonical,
+      jsonLd: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'WebApplication',
+          name: 'เวลาละหมาดและเข็มทิศกิบลัต Talib Club',
+          applicationCategory: 'UtilitiesApplication',
+          inLanguage: 'th',
+          description,
+          url: canonical,
+        },
+        breadcrumbs([{ name: 'หน้าแรก', path: '/' }, { name: 'เวลาละหมาด', path: '/prayer' }]),
+      ],
+      bodyContent: `
+      <h1>เวลาละหมาด เข็มทิศกิบลัต และปฏิทินฮิจเราะฮ์</h1>
+      <p>${escapeHtml(description)}</p>
+      <ul>
+        <li>คำนวณเวลาละหมาดฟัจร์ ซุฮ์ริ อัศริ มัฆริบ อิชาอ์ ครอบคลุมทุกจังหวัดในประเทศไทย</li>
+        <li>เข็มทิศหาทิศกิบลัตแม่นยำพร้อมมุมองศา</li>
+        <li>ปฏิทินฮิจเราะฮ์เปลี่ยนวันตามเวลามัฆริบตามหลักศาสนา</li>
+      </ul>
+      <p><a href="/duas">อัซการ์ยามเช้า-เย็น & ดุอาอ์</a> · <a href="/quran">อ่านอัลกุรอานแปลไทย</a></p>
+    `,
+    }),
+  };
+}
+
+async function renderTranslations() {
+  const docs = (await listDocs('content_translations', ['titleTh', 'titleEn', 'title', 'category', 'sourceName', 'publishedDateStr', 'status']))
+    .filter(d => !d.status || d.status === 'published' || d.status === 'approved')
+    .sort(byNewestFirst);
+  const links = docs.map(d => ({
+    path: `/translation?id=${encodeURIComponent(d.id)}`,
+    name: d.titleTh || d.title || d.titleEn || d.id,
+    meta: [d.category, d.sourceName].filter(Boolean).join(' · '),
+  }));
+  const canonical = `${BASE_URL}/translations`;
+  const description = 'คลังบทความแปลอิสลามวิชาการภาษาไทย ถ่ายทอดจากงานวิชาการสะลัฟพร้อมต้นฉบับและเชิงอรรถอ้างอิง';
+
+  return {
+    canonical,
+    html: generateHtml({
+      title: 'คลังบทความแปลอิสลามวิชาการ | Talib Club',
+      description,
+      canonical,
+      jsonLd: [
+        itemListJsonLd('คลังบทความแปลอิสลามวิชาการ', links),
+        breadcrumbs([{ name: 'หน้าแรก', path: '/' }, { name: 'คลังบทความแปล', path: '/translations' }]),
+      ],
+      bodyContent: `
+      <h1>คลังบทความแปลอิสลามวิชาการ</h1>
+      <p>${escapeHtml(description)} รวม ${docs.length} บทความ</p>
+      ${linkList(links)}
+    `,
+    }),
+  };
+}
+
+async function renderTranslationItem(id) {
+  const item = await getDoc('content_translations', id);
+  if (!item || item.deleted) return null;
+  const title = item.titleTh || item.title || item.titleEn || 'บทความแปล Talib Club';
+  const canonical = `${BASE_URL}/translation?id=${encodeURIComponent(item.id)}`;
+  const rawParagraphs = Array.isArray(item.bodyTh)
+    ? item.bodyTh
+    : Array.isArray(item.paragraphsTh)
+      ? item.paragraphsTh
+      : typeof item.bodyTh === 'string'
+        ? [item.bodyTh]
+        : typeof item.summaryTh === 'string'
+          ? [item.summaryTh]
+          : [];
+  const joinedText = stripHtml(rawParagraphs.join(' '));
+  const description = truncate(item.summaryTh || joinedText || title, 160);
+  const bodyHtml = rawParagraphs.length
+    ? rawParagraphs.map(p => `<p>${escapeHtml(stripHtml(String(p || '')))}</p>`).join('\n')
+    : `<p>${escapeHtml(description)}</p>`;
+
+  return {
+    canonical,
+    html: generateHtml({
+      title: `${title} | คลังบทความแปล Talib Club`,
+      description,
+      canonical,
+      ogType: 'article',
+      jsonLd: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'Article',
+          headline: title,
+          inLanguage: 'th',
+          author: { '@type': 'Organization', name: item.sourceName || SITE_NAME },
+          datePublished: toSchemaDate(item.publishedDateStr || item.updateTime),
+          publisher: {
+            '@type': 'Organization',
+            name: SITE_NAME,
+            url: BASE_URL,
+            logo: { '@type': 'ImageObject', url: `${BASE_URL}/logo.png` },
+          },
+          description,
+          mainEntityOfPage: { '@type': 'WebPage', '@id': canonical },
+        },
+        breadcrumbs([
+          { name: 'หน้าแรก', path: '/' },
+          { name: 'คลังบทความแปล', path: '/translations' },
+          { name: title, path: `/translation?id=${encodeURIComponent(item.id)}` },
+        ]),
+      ],
+      bodyContent: `
+      <article>
+        <h1>${escapeHtml(title)}</h1>
+        ${item.titleEn ? `<p><em>${escapeHtml(item.titleEn)}</em></p>` : ''}
+        ${item.sourceName ? `<p><strong>แหล่งที่มา:</strong> ${escapeHtml(item.sourceName)}</p>` : ''}
+        ${bodyHtml}
+      </article>
+      <p><a href="/translations">← กลับคลังบทความแปลทั้งหมด</a></p>
+    `,
+    }),
+  };
+}
+
+function renderOpenHouse() {
+  const canonical = `${BASE_URL}/openhouse`;
+  const description = 'Talib Open House — ศูนย์รวมเพจ ช่องทางสื่อ และองค์กรเผยแพร่วิชาการอิสลามแนวทางสะลัฟ คัดสรรแบ่งตามหมวดหมู่และแพลตฟอร์ม';
+  return {
+    canonical,
+    html: generateHtml({
+      title: 'Talib Open House | รวมช่องทางศึกษาอิสลามวิชาการ',
+      description,
+      canonical,
+      jsonLd: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'CollectionPage',
+          name: 'Talib Open House',
+          description,
+          url: canonical,
+        },
+        breadcrumbs([{ name: 'หน้าแรก', path: '/' }, { name: 'Open House', path: '/openhouse' }]),
+      ],
+      bodyContent: `
+      <h1>Talib Open House</h1>
+      <p>${escapeHtml(description)}</p>
+      <p><a href="/articles">อ่านบทความวิชาการ</a> · <a href="/library">ห้องสมุด Talib Club</a> · <a href="/scholars">ทำเนียบนักวิชาการ</a></p>
+    `,
+    }),
+  };
+}
 
 function renderVideoSearch() {
   const canonical = `${BASE_URL}/video-search`;
@@ -901,13 +1149,30 @@ function renderDuas() {
 const LIST_RENDERERS = {
   '': renderHome,
   articles: renderArticles,
+  translations: renderTranslations,
   library: renderLibrary,
   media: renderMedia,
   'video-search': renderVideoSearch,
   duas: renderDuas,
+  prayer: renderPrayer,
   scholars: renderScholars,
+  openhouse: renderOpenHouse,
   donate: renderDonate,
 };
+
+function normalizeComparablePath(pathname) {
+  const decoded = decodePath(pathname).normalize('NFC').replace(/\/+$/, '');
+  return decoded || '/';
+}
+
+function shouldRedirectToCanonical(incomingUrl, canonicalUrl) {
+  const wantedUrl = new URL(canonicalUrl);
+  const currentPathNorm = normalizeComparablePath(incomingUrl.pathname);
+  const wantedPathNorm = normalizeComparablePath(wantedUrl.pathname);
+  const currentSearch = incomingUrl.search || '';
+  const wantedSearch = wantedUrl.search || '';
+  return currentPathNorm !== wantedPathNorm || currentSearch !== wantedSearch;
+}
 
 function notFoundHtml(canonical) {
   return generateHtml({
@@ -967,7 +1232,14 @@ export default async function handler(req, res) {
     const route = segments[0] || '';
 
     let rendered = null;
-    if (DETAIL_RENDERERS[route]) {
+    if (route === 'quran') {
+      rendered = renderQuran(url.searchParams.get('sura'));
+    } else if (route === 'translation') {
+      const id = url.searchParams.get('id') || segments[1] || '';
+      if (!id) return sendNotFound(res, `${BASE_URL}/translations`);
+      rendered = await renderTranslationItem(id);
+      if (!rendered) return sendNotFound(res, `${BASE_URL}/translation`);
+    } else if (DETAIL_RENDERERS[route]) {
       // `?id=` wins over the path segment for the same reason the SPA prefers
       // it: `/article/<category>?id=X` is an older shape that is still indexed,
       // and there the first segment is a category rather than an id.
@@ -985,10 +1257,9 @@ export default async function handler(req, res) {
 
     // Every alternate spelling of a URL — the legacy `?id=` form, a missing
     // slug, a stale slug left over from a renamed article — is answered with a
-    // 301 to the single canonical form, so ranking signals land on one URL
-    // instead of being split across several.
-    const wantedPath = decodePath(new URL(rendered.canonical).pathname);
-    if (decodePath(url.pathname) !== wantedPath || url.search) {
+    // 301 to the single canonical form, without looping on routes whose
+    // canonical URL itself carries query params (e.g. `/quran?sura=18`, `/translation?id=...`).
+    if (shouldRedirectToCanonical(url, rendered.canonical)) {
       res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
       res.setHeader('Location', rendered.canonical);
       return res.status(301).end();
@@ -1009,4 +1280,8 @@ export const __testables = {
   sanitizeArticleHtml,
   plainTextToHtml,
   stringifyJsonForHtml,
+  shouldRedirectToCanonical,
+  renderQuran,
+  renderPrayer,
+  renderOpenHouse,
 };

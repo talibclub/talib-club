@@ -131,7 +131,7 @@ export default function Home({ go, authState, readingSessions = [], onOpenSearch
       <SEOHead
         title="Talib Club | แหล่งศึกษาอิสลามแนวทางสะลัฟ"
         description="คลังความรู้อิสลามวิชาการ สำหรับมุสลิมและผู้สนใจทุกท่าน รวมบทความ หนังสือ สื่อการเรียนรู้ และทำเนียบนักวิชาการ"
-        canonical={BASE_URL}
+        canonical={`${BASE_URL}/`}
         jsonLd={[
           {
             "@context": "https://schema.org",
