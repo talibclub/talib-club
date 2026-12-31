@@ -53,8 +53,8 @@ function isMostlyArabic(text = "") {
   return ar > 18 && ar / Math.max(1, text.replace(/\s/g, "").length) > 0.45
 }
 
-const THAI_BODY_FONT = "var(--font-body, 'Sarabun', 'Prompt', sans-serif)"
-const THAI_QUOTE_FONT = "var(--font-quote, 'Noto Serif Thai', 'Prompt', serif)"
+const THAI_BODY_FONT = "var(--font-body, 'Sarabun', 'TH Sarabun New', 'Prompt', sans-serif)"
+const THAI_QUOTE_FONT = "var(--font-quote, 'Prompt', sans-serif)"
 const HEADING_FONT = "var(--font-ui, 'Prompt', sans-serif)"
 
 function sanitizeArticleText(text = "") {
@@ -394,10 +394,11 @@ export default function TranslationDetail({ item, go, authState }) {
           hyphens: none;
         }
         .td-thai-body blockquote,
-        .td-thai-body .td-quote-box {
+        .td-thai-body .td-quote-box,
+        .td-thai-body p.td-quote-box {
           font-family: ${THAI_QUOTE_FONT};
-          font-size: inherit;
-          line-height: 1.92;
+          font-size: 0.94em;
+          line-height: 1.88;
           color: var(--text);
           font-weight: 400;
           text-align: left;
@@ -692,8 +693,8 @@ export default function TranslationDetail({ item, go, authState }) {
                         borderLeft: "3.5px solid var(--teal)",
                         background: "var(--bg2)",
                         color: "var(--text)",
-                        fontSize: Math.max(15.5, fontSize - 0.5),
-                        lineHeight: 1.92,
+                        fontSize: Math.max(15, fontSize - 1),
+                        lineHeight: 1.88,
                       }}
                     >
                       {renderRichInline(text, blockKey, false)}
@@ -715,8 +716,8 @@ export default function TranslationDetail({ item, go, authState }) {
                         background: "var(--bg2)",
                         border: "0.5px solid var(--br)",
                         borderLeft: "3.5px solid var(--teal)",
-                        fontSize: fontSize,
-                        lineHeight: hasSpeechQuote ? 1.92 : 1.85,
+                        fontSize: hasSpeechQuote ? Math.max(15, fontSize - 1) : fontSize,
+                        lineHeight: hasSpeechQuote ? 1.88 : 1.85,
                       }}
                     >
                       {renderRichInline(text, blockKey, !hasSpeechQuote)}

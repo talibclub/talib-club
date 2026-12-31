@@ -130,8 +130,8 @@ body.light {
 /* --- 3. BASE STYLES --- */
 :root {
   --font-ui: 'Prompt', sans-serif;
-  --font-body: 'Sarabun', 'Prompt', sans-serif;
-  --font-quote: 'Noto Serif Thai', 'Prompt', serif;
+  --font-body: 'Sarabun', 'TH Sarabun New', 'Prompt', sans-serif;
+  --font-quote: 'Prompt', sans-serif;
 }
 
 body {
@@ -522,14 +522,16 @@ input[type="range"] {
   text-wrap: pretty;
   word-break: normal;
   overflow-wrap: break-word;
-  line-height: 1.92;
+  line-height: 1.88;
   font-style: normal;
 }
 
 .article-body blockquote p,
+.article-body blockquote li,
+.article-body blockquote span:not([dir="rtl"]):not(.arabic-text):not(.arabic-font),
 .article-body .quran-block p,
 .article-body .hadith-block p {
-  font-family: inherit;
+  font-family: var(--font-quote) !important;
   text-align: left;
 }
 

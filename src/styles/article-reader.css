@@ -2,7 +2,7 @@
 /*  ARTICLE READER RICH TEXT STYLES (ArticleDetail)             */
 /* ============================================================ */
 
-/* Blockquote styles (refined editorial speech/quote card) */
+/* Blockquote styles (modern loopless Thai quote card matching UI heading font) */
 .article-body blockquote {
   position: relative;
   margin: 1.5em 0;
@@ -13,10 +13,11 @@
   border-radius: 14px;
   color: var(--text);
   font-family: var(--font-quote);
-  font-size: 0.98em;
+  font-size: 0.94em;
   font-weight: 400;
   font-style: normal;
-  line-height: 1.92;
+  line-height: 1.88;
+  letter-spacing: 0.005em;
   text-align: left;
 }
 .article-body blockquote::before {
@@ -41,8 +42,9 @@
   margin: 1.5em 0;
   color: var(--text);
   font-family: var(--font-quote);
-  font-weight: 500;
-  line-height: 1.92;
+  font-size: 0.95em;
+  font-weight: 400;
+  line-height: 1.88;
   text-align: left;
 }
 .article-body .hadith-block {
@@ -54,8 +56,9 @@
   margin: 1.5em 0;
   color: var(--text);
   font-family: var(--font-quote);
+  font-size: 0.94em;
   font-weight: 400;
-  line-height: 1.92;
+  line-height: 1.88;
   text-align: left;
 }
 
