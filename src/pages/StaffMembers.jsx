@@ -12,6 +12,7 @@ import { getEffectiveStreakCount, getMs } from "../utils/streak.js"
 import { getShelfBook } from "../utils/bookshelf.js"
 import { useContentCollection } from "../lib/contentStore.js"
 import { BOOKS } from "../data/index.js"
+import AppSelect from "../components/AppSelect.jsx"
 
 const USERS_CACHE_TTL = 60 * 1000
 const USER_STATS_CACHE_TTL = 60 * 1000
@@ -93,6 +94,7 @@ export default function StaffMembers({ authState, go }) {
         (u.email || "").toLowerCase().includes(search.toLowerCase())
       
       if (roleFilter === "all") return matchesSearch
+      if (roleFilter === "member") return matchesSearch && (u.role === "member" || !u.role)
       return matchesSearch && u.role === roleFilter
     })
 
@@ -258,50 +260,111 @@ export default function StaffMembers({ authState, go }) {
     }
   }
 
-  return (
-    <div className="animate-fade-in" style={{ padding: "clamp(12px, 3vw, 24px)", maxWidth: "1000px", margin: "0 auto" }}>
-      {/* Upper Title and Back Button */}
-      <div className="card" style={{ padding: "clamp(16px, 4vw, 24px)", marginBottom: "clamp(16px, 4vw, 24px)" }}>
-        <button className="btn btn-outline" onClick={() => go("staff")} style={{ marginBottom: "12px", padding: "5px 12px", fontSize: "12px", display: "inline-flex", alignItems: "center", gap: 6 }}>
-          <i className="ti ti-arrow-left"></i> กลับ
-        </button>
-        <h1>ระบบจัดการและดูแลสมาชิก (Member Care)</h1>
-        <p style={{ marginTop: "4px", color: "var(--t2)" }}>ค้นหารายชื่อ ตรวจสอบสถานะการเรียนรู้ และเปลี่ยนสิทธิ์สตาฟของผู้ใช้งานในระบบ</p>
-      </div>
+  const hasAdmins = useMemo(() => users.some(u => u.role === "admin"), [users])
+  const roleOptions = useMemo(() => {
+    const base = [
+      { id: "all", label: `ทั้งหมด (${users.length})` },
+      { id: "member", label: `สมาชิก (${users.filter(u => u.role === "member" || !u.role).length})` },
+      { id: "staff", label: `สตาฟ (${users.filter(u => u.role === "staff").length})` },
+    ]
+    if (hasAdmins) {
+      base.push({ id: "admin", label: `แอดมิน (${users.filter(u => u.role === "admin").length})` })
+    }
+    return base
+  }, [users, hasAdmins])
 
-      {/* Filter and Search Bar */}
-      <div className="card" style={{ padding: "clamp(12px, 3vw, 20px)", marginBottom: "clamp(12px, 3vw, 20px)" }}>
-        <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", alignItems: "center" }}>
-          <div style={{ flex: 1, minWidth: "260px", position: "relative" }}>
+  return (
+    <div className="animate-fade-in" style={{ maxWidth: "1000px", margin: "0 auto" }}>
+      {/* Unified Workspace Header */}
+      <header className="workspace-hero-bar">
+        <div className="admin-header-info">
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+            <span className="badge badge-teal" style={{ padding: "3px 10px", fontSize: 11.5 }}>Member Care</span>
+            <span style={{ fontSize: 12, color: "var(--t3)" }}>สมาชิกทั้งหมด {users.length.toLocaleString("th-TH")} คน</span>
+          </div>
+          <h1 className="admin-header-title">
+            <span className="workspace-hero-icon">
+              <i className="ti ti-users" />
+            </span>
+            <span>ระบบจัดการและดูแลสมาชิก</span>
+          </h1>
+          <p className="admin-header-desc">ค้นหารายชื่อ ตรวจสอบสถิติการเรียนรู้ และจัดการสิทธิ์สตาฟของผู้ใช้งานในระบบ</p>
+        </div>
+
+        <button
+          type="button"
+          className="btn btn-outline workspace-action-btn"
+          onClick={() => go("staff")}
+        >
+          <i className="ti ti-arrow-left" />
+          <span>กลับพื้นที่สตาฟ</span>
+        </button>
+      </header>
+
+      {/* Balanced Filter & Search Bar */}
+      <div className="card staff-members-toolbar">
+        <div className="staff-members-search-row">
+          <div className="dl-search-wrap" style={{ flex: "1 1 240px" }}>
+            <i className="ti ti-search dl-search-icon" aria-hidden="true" />
             <input
               type="text"
               placeholder="ค้นหาด้วยชื่อแสดงผล หรือ อีเมล..."
               value={search}
               onChange={e => setSearch(e.target.value)}
-              style={{ paddingLeft: "36px", width: "100%" }}
+              className="dl-search-input"
+              aria-label="ค้นหารายชื่อสมาชิก"
             />
-            <i className="ti ti-search" style={{ position: "absolute", left: 12, top: 12, color: "var(--t3)" }}></i>
-          </div>
-          
-          <div style={{ display: "flex", gap: "6px" }}>
-            <button className={`pill ${roleFilter === "all" ? "on" : ""}`} onClick={() => setRoleFilter("all")}>ทั้งหมด ({users.length})</button>
-            <button className={`pill ${roleFilter === "member" ? "on" : ""}`} onClick={() => setRoleFilter("member")}>สมาชิก ({users.filter(u => u.role === "member" || !u.role).length})</button>
-            <button className={`pill ${roleFilter === "staff" ? "on" : ""}`} onClick={() => setRoleFilter("staff")}>สตาฟ ({users.filter(u => u.role === "staff").length})</button>
-            {users.some(u => u.role === "admin") && (
-              <button className={`pill ${roleFilter === "admin" ? "on" : ""}`} onClick={() => setRoleFilter("admin")}>แอดมิน ({users.filter(u => u.role === "admin").length})</button>
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                className="dl-search-clear"
+                aria-label="ล้างคำค้นหา"
+              >
+                <i className="ti ti-x" />
+              </button>
             )}
-            <select 
-              className="input" 
-              style={{ padding: "4px 12px", fontSize: "13px", height: "auto", borderRadius: "20px", marginLeft: "4px" }}
-              value={sortBy}
-              onChange={e => setSortBy(e.target.value)}
-            >
-              <option value="newest">ใหม่สุด - เก่าสุด</option>
-              <option value="oldest">เก่าสุด - ใหม่สุด</option>
-              <option value="az">ก - ฮ (A - Z)</option>
-              <option value="za">ฮ - ก (Z - A)</option>
-            </select>
           </div>
+
+          <div className="staff-members-sort">
+            <AppSelect
+              value={sortBy}
+              onChange={(val) => setSortBy(val)}
+              ariaLabel="เรียงลำดับสมาชิก"
+              size="sm"
+              minMenuWidth={180}
+              align="right"
+              options={[
+                { value: "newest", label: "ใหม่สุด - เก่าสุด" },
+                { value: "oldest", label: "เก่าสุด - ใหม่สุด" },
+                { value: "az", label: "ก - ฮ (A - Z)" },
+                { value: "za", label: "ฮ - ก (Z - A)" },
+              ]}
+            />
+          </div>
+        </div>
+
+        <div
+          className="staff-members-role-bar"
+          role="tablist"
+          aria-label="กรองตามสิทธิ์ผู้ใช้งาน"
+          style={{ gridTemplateColumns: `repeat(${roleOptions.length}, minmax(0, 1fr))` }}
+        >
+          {roleOptions.map((opt) => {
+            const active = roleFilter === opt.id
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setRoleFilter(opt.id)}
+                className={`dl-range-pill ${active ? "active" : ""}`}
+              >
+                {opt.label}
+              </button>
+            )
+          })}
         </div>
       </div>
 
@@ -316,80 +379,78 @@ export default function StaffMembers({ authState, go }) {
           ไม่พบสมาชิกที่ตรงกับเงื่อนไขการค้นหา
         </div>
       ) : (
-        <div style={{ display: "grid", gap: "12px" }}>
+        <div style={{ display: "grid", gap: "10px" }}>
           {filteredUsers.map(u => {
             const isSelf = u.id === authState?.user?.uid
             const roleLabel = u.role === "owner" ? "เจ้าของระบบ" : u.role === "admin" ? "แอดมิน" : u.role === "staff" ? "สตาฟ" : "สมาชิกทั่วไป"
             const roleBadgeClass = u.role === "owner" || u.role === "admin" ? "badge-acc" : u.role === "staff" ? "badge-teal" : ""
+            const canToggleRole = !isSelf && (u.role === "staff" || (u.role !== "admin" && u.role !== "owner"))
 
             return (
-              <div 
-                key={u.id} 
-                className="card" 
-                style={{ 
-                  display: "flex", 
-                  alignItems: "center", 
-                  justifyContent: "space-between", 
-                  padding: "clamp(12px, 3vw, 16px) clamp(16px, 4vw, 20px)", 
-                  borderRadius: 16,
-                  border: isSelf ? "1.5px solid var(--teal)" : "0.5px solid var(--br)",
-                  flexWrap: "wrap",
-                  gap: 12
+              <div
+                key={u.id}
+                className="card staff-member-row"
+                style={{
+                  border: isSelf ? "1px solid var(--teal)" : "0.5px solid var(--br)",
                 }}
               >
-                <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-                  <div style={{ width: 44, height: 44, borderRadius: "50%", background: "var(--br)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, color: "var(--t2)", overflow: "hidden" }}>
+                <div className="staff-member-info">
+                  <div className="staff-member-avatar">
                     {u.photoURL ? (
-                      <img src={u.photoURL} alt={u.displayName} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                      <img src={u.photoURL} alt={u.displayName || ""} />
                     ) : (
-                      <i className="ti ti-user"></i>
+                      <i className="ti ti-user" />
                     )}
                   </div>
-                  <div>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      <strong style={{ fontSize: 15 }}>{u.displayName || "ไม่ระบุชื่อ"}</strong>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                      <strong style={{ fontSize: 14.5, color: "var(--text)" }}>{u.displayName || "ไม่ระบุชื่อ"}</strong>
                       {u.role && u.role !== "member" && (
-                        <span className={`badge ${roleBadgeClass}`} style={{ fontSize: 10 }}>{roleLabel}</span>
+                        <span className={`badge ${roleBadgeClass}`} style={{ fontSize: 10.5, padding: "2px 8px" }}>{roleLabel}</span>
                       )}
-                      {isSelf && <span className="badge" style={{ fontSize: 10, background: "var(--br2)" }}>บัญชีของคุณ</span>}
+                      {isSelf && <span className="badge" style={{ fontSize: 10.5, padding: "2px 8px", background: "var(--bg2)" }}>บัญชีของคุณ</span>}
                     </div>
-                    <div style={{ fontSize: 12, color: "var(--t3)", marginTop: 4 }}>
-                      {u.email} • เข้าร่วมเมื่อ: {formatFirebaseDate(u.createdAt)}
+                    <div style={{ fontSize: 12, color: "var(--t3)", marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {u.email} · เข้าร่วม {formatFirebaseDate(u.createdAt)}
                     </div>
                   </div>
                 </div>
 
-                <div style={{ display: "flex", gap: 8 }}>
-                  <button 
-                    className="btn btn-outline" 
-                    style={{ padding: "6px 12px", fontSize: 12, display: "flex", alignItems: "center", gap: 4 }}
+                <div className={`staff-member-actions ${canToggleRole ? "two-col" : "one-col"}`}>
+                  <button
+                    type="button"
+                    className="btn btn-outline staff-member-btn"
                     onClick={() => loadUserStats(u)}
                   >
-                    <i className="ti ti-chart-bar" style={{ fontSize: 14 }}></i> ดูสถิติเรียนรู้
+                    <i className="ti ti-chart-bar" style={{ fontSize: 14 }} />
+                    <span>ดูสถิติเรียนรู้</span>
                   </button>
 
                   {!isSelf && (
                     <>
                       {u.role === "staff" ? (
                         <button
-                          className="btn btn-outline danger"
-                          style={{ padding: "6px 12px", fontSize: 12, display: "flex", alignItems: "center", gap: 4, borderColor: "rgba(224, 85, 85, 0.4)", color: "#e05555" }}
+                          type="button"
+                          className="btn btn-outline staff-member-btn danger"
+                          style={{ borderColor: "rgba(224, 85, 85, 0.35)", color: "var(--red)" }}
                           disabled={!isSuperAdmin}
                           onClick={() => setConfirmRoleChange({ isOpen: true, userToChange: u, targetRole: "member" })}
                           title={!isSuperAdmin ? "ต้องใช้สิทธิ์แอดมินในการเปลี่ยนตำแหน่ง" : ""}
                         >
-                          <i className="ti ti-user-down"></i> ลดสิทธิ์เป็นสมาชิก
+                          <i className="ti ti-user-down" style={{ fontSize: 14 }} />
+                          <span>ลดสิทธิ์สมาชิก</span>
                         </button>
                       ) : (
                         u.role !== "admin" && u.role !== "owner" && (
                           <button
-                            className="btn btn-teal"
-                            style={{ padding: "6px 12px", fontSize: 12, display: "flex", alignItems: "center", gap: 4 }}
+                            type="button"
+                            className="btn btn-teal staff-member-btn"
                             disabled={!isSuperAdmin}
                             onClick={() => setConfirmRoleChange({ isOpen: true, userToChange: u, targetRole: "staff" })}
                             title={!isSuperAdmin ? "ต้องใช้สิทธิ์แอดมินในการเปลี่ยนตำแหน่ง" : ""}
                           >
-                            <i className="ti ti-user-up"></i> แต่งตั้งเป็นสตาฟ
+                            <i className="ti ti-user-up" style={{ fontSize: 14 }} />
+                            <span>แต่งตั้งสตาฟ</span>
                           </button>
                         )
                       )}

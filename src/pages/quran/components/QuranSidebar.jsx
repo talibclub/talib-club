@@ -1,5 +1,6 @@
 import React from 'react';
 import AppSelect from "../../../components/AppSelect.jsx";
+import QuranSmartSearchPanel from "./QuranSmartSearchPanel.jsx";
 
 export default function QuranSidebar({
   isMobile,
@@ -30,6 +31,8 @@ export default function QuranSidebar({
   searchResults,
   searchHasRun,
   handleSelectSearchResult,
+  handleJumpToAyah,
+  translationKey,
   setIsMobileNavOpen,
   mode,
   currentSuraInfo,
@@ -166,7 +169,7 @@ export default function QuranSidebar({
                     </button>
                   </div>
 
-                  {/* Contextual Inline Search Input inside the same card header */}
+                  {/* Contextual Inline Search Input inside the same card header (Surah tab only) */}
                   {activePanel === "surah" && (
                     <div style={{ position: "relative" }}>
                       <i
@@ -220,47 +223,6 @@ export default function QuranSidebar({
                         </button>
                       )}
                     </div>
-                  )}
-
-                  {activePanel === "search" && (
-                    <form onSubmit={handleKeywordSearch} style={{ display: "flex", gap: 6 }}>
-                      <div style={{ position: "relative", flex: 1 }}>
-                        <i
-                          className="ti ti-search"
-                          style={{
-                            position: "absolute",
-                            left: 11,
-                            top: "50%",
-                            transform: "translateY(-50%)",
-                            color: "var(--t3)",
-                            fontSize: 14,
-                            pointerEvents: "none",
-                          }}
-                        />
-                        <input
-                          placeholder="ค้นหาคำในคำแปล เช่น สวรรค์, สุกร..."
-                          value={keywordQuery}
-                          onChange={(e) => setKeywordQuery(e.target.value)}
-                          style={{
-                            width: "100%",
-                            paddingLeft: 32,
-                            paddingRight: 10,
-                            height: 34,
-                            fontSize: 12,
-                            borderRadius: 10,
-                            border: "0.5px solid var(--br)",
-                            backgroundColor: "var(--bg2)",
-                          }}
-                        />
-                      </div>
-                      <button
-                        className="btn btn-teal"
-                        style={{ height: 34, padding: "0 12px", fontSize: 11.5, borderRadius: 10 }}
-                        type="submit"
-                      >
-                        ค้นหา
-                      </button>
-                    </form>
                   )}
                 </div>
 
@@ -490,72 +452,25 @@ export default function QuranSidebar({
                 )}
 
                 {activePanel === "search" && (
-                  <div className="quran-sidebar" style={{ padding: 0, display: "flex", flexDirection: "column", overflowY: "auto", minHeight: 0 }}>
-                    {searchLoading && (
-                      <div style={{ textAlign: "center", padding: 28 }}>
-                        <i className="ti ti-loader-2 spin" style={{ fontSize: 20, color: "var(--teal)" }} />
-                        <div style={{ fontSize: 11.5, color: "var(--t3)", marginTop: 6 }}>กำลังค้นหา...</div>
-                      </div>
-                    )}
-
-                    {searchError && (
-                      <div style={{ color: "var(--red)", fontSize: 11.5, padding: 14, textAlign: "center" }}>
-                        {searchError}
-                      </div>
-                    )}
-
-                    {!searchLoading && !searchError && (
-                      <div style={{ display: "flex", flexDirection: "column" }}>
-                        {searchResults.length > 0 && (
-                          <div style={{ padding: "9px 14px", fontSize: 11, fontWeight: 500, borderBottom: "0.5px solid var(--br2)", background: "var(--teal-bg)", color: "var(--teal)", textAlign: "left" }}>
-                            พบคำสำคัญนี้ {searchResults.length} อายะฮ์
-                          </div>
-                        )}
-                        {searchResults.length > 0 ? (
-                          searchResults.map((match, i) => {
-                            const highlightText = (text, query) => {
-                              if (!query) return text
-                              const safeQuery = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-                              const parts = text.split(new RegExp(`(${safeQuery})`, "gi"))
-                              return parts.map((part, idx) =>
-                                part.toLowerCase() === query.toLowerCase()
-                                  ? <span key={idx} className="search-highlight">{part}</span>
-                                  : part
-                              )
-                            }
-
-                            return (
-                              <div
-                                key={`${match.surah.number}_${match.numberInSurah}_${i}`}
-                                className="search-result-item"
-                                onClick={() => {
-                                  handleSelectSearchResult(match)
-                                  setIsMobileNavOpen(false)
-                                }}
-                                style={{ padding: "11px 14px", borderBottom: "0.5px solid var(--br2)" }}
-                              >
-                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-                                  <span style={{ fontSize: 11, fontWeight: 600, color: "var(--teal)" }}>
-                                    ซูเราะฮ์ {match.surah.englishName} ({match.numberInSurah})
-                                  </span>
-                                  <span style={{ fontSize: 9.5, color: "var(--t3)" }}>
-                                    [{match.surah.number}:{match.numberInSurah}]
-                                  </span>
-                                </div>
-                                <div style={{ fontSize: 11.5, color: "var(--text)", lineHeight: 1.5, textAlign: "left" }}>
-                                  {highlightText(match.text, keywordQuery)}
-                                </div>
-                              </div>
-                            )
-                          })
-                        ) : (
-                          <div style={{ padding: 28, textAlign: "center", fontSize: 11.5, color: "var(--t3)", lineHeight: 1.6 }}>
-                            {searchHasRun ? "ไม่พบคำสำคัญนี้ในคำแปล" : "พิมพ์คำที่ต้องการค้นหาในอัลกุรอาน"}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
+                  <QuranSmartSearchPanel
+                    keywordQuery={keywordQuery}
+                    setKeywordQuery={setKeywordQuery}
+                    handleKeywordSearch={handleKeywordSearch}
+                    searchLoading={searchLoading}
+                    searchError={searchError}
+                    searchResults={searchResults}
+                    searchHasRun={searchHasRun}
+                    handleSelectSearchResult={(match) => {
+                      handleSelectSearchResult(match)
+                      setIsMobileNavOpen(false)
+                    }}
+                    onJumpToAyah={(sura, aya) => {
+                      if (handleJumpToAyah) handleJumpToAyah(sura, aya)
+                      else handleSelectSearchResult({ surah: { number: sura }, numberInSurah: aya })
+                      setIsMobileNavOpen(false)
+                    }}
+                    translationKey={translationKey}
+                  />
                 )}
               </div>
           </aside>

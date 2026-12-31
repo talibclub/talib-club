@@ -108,6 +108,132 @@ export default async function handler(req, res) {
   }
 
   const body = parseBody(req);
+
+  // Mode: Zero-Hallucination Smart Semantic Quran Search
+  // AI only returns sura:aya references + Thai summary; every verse's Arabic text
+  // and official Thai translation is verified live from QuranEnc (King Fahd Complex).
+  if (body.mode === 'quran-search') {
+    const queryText = String(body.query || '').trim().slice(0, 300);
+    if (queryText.length < 2) return send(res, 400, { error: 'missing_query' });
+
+    const quranSystemPrompt = [
+      'You are an Islamic Quranic reference finder for Thai Muslims (Talib Club).',
+      'The user asks a question or describes a topic/meaning in Thai, Arabic, or English to find relevant Quranic ayahs.',
+      'CRITICAL RULES:',
+      '1. Return ONLY valid JSON with keys: "summary" (string in polite, accurate Thai explaining the answer based on mainstream Sunni/Salaf tafsir), "references" (array of 1 to 6 objects: {"sura": integer 1-114, "aya": integer >= 1, "reason": short Thai explanation of how this ayah answers the query}), and "keywords" (array of 1-3 short Thai keywords for fallback text search).',
+      '2. NEVER invent or guess surah/ayah numbers. Only return exact sura:aya numbers you are certain of.',
+      '3. Do NOT include Arabic verse text or full translations in the JSON (the server fetches verbatim verified text from QuranEnc).',
+      '4. If the question is not related to the Quran or Islam, politely explain in "summary" and return empty "references".',
+    ].join('\n');
+
+    const payload = {
+      model: DEFAULT_MODEL,
+      messages: [
+        { role: 'system', content: quranSystemPrompt },
+        { role: 'user', content: queryText },
+      ],
+      max_tokens: 900,
+      temperature: 0.1,
+      response_format: { type: 'json_object' },
+    };
+
+    try {
+      const upstream = await fetch(BASE, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${key}`,
+          'Content-Type': 'application/json',
+          'HTTP-Referer': ALLOWED_ORIGIN,
+          'X-Title': 'Talib Club Quran Search',
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if (!upstream.ok) {
+        const raw = (await upstream.text().catch(() => '')).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+        if (upstream.status === 401 || upstream.status === 403) {
+          return send(res, upstream.status, { error: 'ai_auth_failed' });
+        }
+        return send(res, upstream.status, { error: 'ai_upstream_error', status: upstream.status, detail: raw.slice(0, 300) });
+      }
+
+      const aiData = await upstream.json();
+      const rawContent = aiData?.choices?.[0]?.message?.content || '{}';
+      let parsed = {};
+      try {
+        const cleaned = rawContent.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+        parsed = JSON.parse(cleaned);
+      } catch {
+        parsed = {};
+      }
+
+      const summary = String(parsed.summary || '').trim().slice(0, 1200);
+      const keywords = Array.isArray(parsed.keywords)
+        ? parsed.keywords.map((k) => String(k || '').trim()).filter(Boolean).slice(0, 3)
+        : [];
+      const rawRefs = Array.isArray(parsed.references) ? parsed.references : [];
+
+      // Deduplicate and validate sura/aya ranges before server-side verification
+      const seen = new Set();
+      const validRefs = [];
+      for (const r of rawRefs) {
+        const sura = Number.parseInt(r?.sura, 10);
+        const aya = Number.parseInt(r?.aya, 10);
+        if (!Number.isInteger(sura) || sura < 1 || sura > 114) continue;
+        if (!Number.isInteger(aya) || aya < 1 || aya > 286) continue;
+        const refKey = `${sura}:${aya}`;
+        if (seen.has(refKey)) continue;
+        seen.add(refKey);
+        validRefs.push({
+          sura,
+          aya,
+          reason: String(r?.reason || '').trim().slice(0, 240),
+        });
+        if (validRefs.length >= 6) break;
+      }
+
+      // Server-side Zero-Hallucination verification via QuranEnc (King Fahd Complex Thai translation)
+      const verifiedVerses = (
+        await Promise.all(
+          validRefs.map(async (ref) => {
+            try {
+              const controller = new AbortController();
+              const timer = setTimeout(() => controller.abort(), 7000);
+              const qRes = await fetch(
+                `https://quranenc.com/api/v1/translation/aya/thai_complex/${ref.sura}/${ref.aya}`,
+                { signal: controller.signal }
+              );
+              clearTimeout(timer);
+              if (!qRes.ok) return null;
+              const qJson = await qRes.json();
+              const result = qJson?.result;
+              if (!result?.arabic_text || !result?.translation) return null;
+              return {
+                sura: ref.sura,
+                aya: ref.aya,
+                reason: ref.reason,
+                arabic_text: String(result.arabic_text),
+                translation: String(result.translation),
+                verified: true,
+              };
+            } catch {
+              return null;
+            }
+          })
+        )
+      ).filter(Boolean);
+
+      return send(res, 200, {
+        summary,
+        verses: verifiedVerses,
+        keywords,
+        source: 'ai-verified',
+      });
+    } catch (error) {
+      return send(res, 502, { error: String(error?.message || error) });
+    }
+  }
+
   const messages = Array.isArray(body.messages) ? body.messages.slice(-MAX_MESSAGES) : [];
   if (!messages.length) return send(res, 400, { error: 'missing_messages' });
 

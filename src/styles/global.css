@@ -1098,8 +1098,7 @@ button.dashboard-card:hover {
 }
 
 .dashboard-card i {
-  font-size: 24px;
-  color: var(--teal)
+  font-size: 20px;
 }
 
 .dashboard-card h2 {

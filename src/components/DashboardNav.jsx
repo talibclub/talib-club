@@ -108,23 +108,26 @@ export default function DashboardNav({
       onClick={() => handleClick(item.view)}
       style={{
         borderRadius: 16,
-        border: item.featured ? "0.5px solid rgba(15, 110, 86, 0.35)" : "0.5px solid var(--br)",
+        border: item.featured ? "1px solid rgba(15, 110, 86, 0.32)" : "0.5px solid var(--br)",
       }}
     >
-      <div
-        style={{
-          width: 40,
-          height: 40,
-          borderRadius: 11,
-          background: item.featured ? "var(--teal)" : "var(--teal-bg)",
-          color: item.featured ? "#fff" : "var(--teal)",
-          display: "grid",
-          placeItems: "center",
-          fontSize: 19,
-          marginBottom: 4,
-        }}
-      >
-        <i className={item.icon} />
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", marginBottom: 6 }}>
+        <div
+          style={{
+            width: 40,
+            height: 40,
+            borderRadius: 11,
+            background: item.featured ? "var(--teal)" : "var(--teal-bg)",
+            color: item.featured ? "#fff" : "var(--teal)",
+            display: "grid",
+            placeItems: "center",
+            fontSize: 19,
+            flexShrink: 0,
+          }}
+        >
+          <i className={item.icon} style={{ color: item.featured ? "#fff" : "var(--teal)", fontSize: 19 }} />
+        </div>
+        <i className="ti ti-chevron-right" style={{ fontSize: 15, color: "var(--t3)", opacity: 0.65 }} />
       </div>
       <h2 style={{ fontSize: 14.5, fontWeight: 600, lineHeight: 1.35, margin: 0 }}>
         {item.label}

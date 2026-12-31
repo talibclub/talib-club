@@ -1,7 +1,4 @@
 import { useEffect, useState } from "react"
-import toast from "react-hot-toast"
-import { confirmAction } from "../utils/feedback.jsx"
-import { invalidateContentCache } from "../lib/contentStore.js"
 import AdminArticles from "./admin/AdminArticles.jsx"
 import AdminLibrary from "./admin/AdminLibrary.jsx"
 import AdminMedia from "./admin/AdminMedia.jsx"
@@ -22,7 +19,7 @@ const TABS = [
   { id: "media", label: "มีเดีย", icon: "ti-player-play" },
   { id: "scholars", label: "อุลามาอฺ", icon: "ti-users" },
   { id: "book_campaigns", label: "แจกหนังสือ", icon: "ti-book" },
-  { id: "openhouse", label: "นิทรรศการ (Open House)", icon: "ti-map" },
+  { id: "openhouse", label: "นิทรรศการ", icon: "ti-map" },
   { id: "taxonomy", label: "หมวด/ตัวเลือก", icon: "ti-tags" },
   { id: "tracking", label: "Tracking", icon: "ti-package" },
   { id: "site", label: "ตั้งค่าเว็บ", icon: "ti-settings" },
@@ -31,6 +28,9 @@ const TABS = [
 export default function Admin({ go, authState, initialTab = "dashboard" }) {
   const [tab, setTab] = useState(initialTab || "dashboard")
   const currentUser = authState?.profile?.displayName || authState?.user?.displayName || ""
+  const roleLabel = authState?.profile?.role
+    ? authState.profile.role.charAt(0).toUpperCase() + authState.profile.role.slice(1)
+    : "Staff"
 
   const handleClearCache = () => {
     Object.keys(localStorage).forEach(key => {
@@ -47,40 +47,40 @@ export default function Admin({ go, authState, initialTab = "dashboard" }) {
 
   return (
     <div className="admin-page-shell">
-      <div className="admin-header">
+      <div className="admin-header workspace-hero-bar">
         <div className="admin-header-info">
-          <span className="badge badge-teal" style={{ marginBottom: 10, display: "inline-block", padding: "4px 10px", fontSize: 12 }}>Staff only</span>
-          <div className="admin-header-title">
-            <i className="ti ti-shield-check" style={{ color: "var(--teal)", padding: 8, background: "var(--teal-bg)", borderRadius: 12 }}></i>
-            Admin Panel
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+            <span className="badge badge-teal" style={{ padding: "3px 10px", fontSize: 11.5 }}>{roleLabel}</span>
+            {currentUser && (
+              <span style={{ fontSize: 12, color: "var(--t3)" }}>{currentUser}</span>
+            )}
           </div>
-          <p className="admin-header-desc">จัดการเนื้อหาและข้อมูลหลักของ Talib Club</p>
+          <div className="admin-header-title">
+            <span className="workspace-hero-icon">
+              <i className="ti ti-shield-check"></i>
+            </span>
+            <span>Admin Panel</span>
+          </div>
+          <p className="admin-header-desc">ศูนย์จัดการเนื้อหา สถิติการใช้งาน และตั้งค่าระบบของ Talib Club</p>
         </div>
-        <div className="admin-header-actions">
-          <button className="btn btn-outline" onClick={handleClearCache} style={{ display: "inline-flex", alignItems: "center", gap: 6, height: 36, padding: "0 14px", borderRadius: 999 }} title="ล้างแคชเพื่อดึงข้อมูลใหม่ล่าสุด">
-            <i className="ti ti-refresh"></i> ล้างแคช
-          </button>
-          <button className="btn btn-outline" onClick={() => go("staff")} style={{ display: "inline-flex", alignItems: "center", gap: 6, height: 36, padding: "0 14px", borderRadius: 999 }}>
-            <i className="ti ti-arrow-left"></i> Staff
+
+        <div className="admin-header-actions workspace-action-pair">
+          <button
+            type="button"
+            className="btn btn-outline workspace-action-btn"
+            onClick={handleClearCache}
+            title="ล้างแคชเพื่อดึงข้อมูลใหม่ล่าสุด"
+          >
+            <i className="ti ti-refresh"></i>
+            <span>ล้างแคช</span>
           </button>
           <button
-            className="btn btn-outline"
-            onClick={async () => {
-              const ok = await confirmAction({
-                title: "ออกจากระบบ?",
-                message: "คุณต้องการออกจากระบบบัญชีผู้ดูแลระบบใช่หรือไม่?",
-                confirmText: "ออกจากระบบ",
-                danger: true,
-              })
-              if (!ok) return
-              await authState?.logout?.()
-              invalidateContentCache()
-              toast.success("ออกจากระบบแล้ว")
-              go("home")
-            }}
-            style={{ display: "inline-flex", alignItems: "center", gap: 6, height: 36, padding: "0 14px", borderRadius: 999, color: "var(--red)", borderColor: "var(--red2)" }}
+            type="button"
+            className="btn btn-outline workspace-action-btn"
+            onClick={() => go("staff")}
           >
-            <i className="ti ti-logout"></i> ออกจากระบบ
+            <i className="ti ti-arrow-left"></i>
+            <span>พื้นที่สตาฟ</span>
           </button>
         </div>
       </div>
@@ -115,6 +115,7 @@ export default function Admin({ go, authState, initialTab = "dashboard" }) {
               return (
                 <button
                   key={t.id}
+                  type="button"
                   onClick={() => go("admin", { tab: t.id }, { replace: true, noScroll: true })}
                   className={`admin-side-btn ${isActive ? "active" : ""}`}
                 >

@@ -1,7 +1,5 @@
 import { useEffect, useState } from "react"
 import toast from 'react-hot-toast'
-import { invalidateContentCache } from "../lib/contentStore.js"
-import { confirmAction } from "../utils/feedback.jsx"
 import Quran from "./Quran.jsx"
 
 // Sub-panels
@@ -76,29 +74,7 @@ export default function MemberDashboard({ authState, go, initialView = "overview
     }
   }
 
-  const handleLogout = async () => {
-    const ok = await confirmAction({
-      title: "ออกจากระบบ?",
-      message: "คุณแน่ใจหรือไม่ว่าต้องการออกจากระบบ?",
-      confirmText: "ออกจากระบบ",
-      danger: true
-    });
-    if (!ok) return;
-    const toastId = toast.loading("กำลังออกจากระบบ...");
-    setTimeout(async () => {
-      try {
-        invalidateContentCache();
-        if (authState?.logout) await authState.logout();
-        toast.success("ออกจากระบบสำเร็จ", { id: toastId });
-        go("home");
-      } catch (error) {
-        if (import.meta.env.DEV) {
-          console.error("Logout failed:", error);
-        }
-        toast.error("เกิดข้อผิดพลาดในการออกจากระบบ", { id: toastId });
-      }
-    }, 400);
-  };
+  const initialChar = String(name || "ส").trim().charAt(0).toUpperCase() || "ส"
 
   return (
     <div className="member-page">
@@ -157,23 +133,52 @@ export default function MemberDashboard({ authState, go, initialView = "overview
         </div>
       )}
       {view === "overview" && (
-        <div className="member-hero">
-          <div>
-            <span className="badge badge-teal">{authState?.isStaff ? (role.charAt(0).toUpperCase() + role.slice(1)) : "Member"}</span>
-            <h1>ยินดีต้อนรับ, {name}</h1>
-            <p>พื้นที่สมาชิกสำหรับติดตามการอ่าน บันทึกหนังสือ และจัดการข้อมูลบัญชี Talib Club</p>
+        <header className="workspace-hero-bar member-hero-refined">
+          <div className="member-hero-identity">
+            <span className="member-hero-avatar" aria-hidden="true">
+              {user?.photoURL ? (
+                <img src={user.photoURL} alt="" />
+              ) : (
+                initialChar
+              )}
+            </span>
+            <div className="admin-header-info">
+              <div style={{ display: "inline-flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
+                <span className="badge badge-teal" style={{ padding: "2px 9px", fontSize: 11 }}>
+                  {authState?.isStaff ? (role.charAt(0).toUpperCase() + role.slice(1)) : "Member"}
+                </span>
+                {user?.email && (
+                  <span style={{ fontSize: 11.5, color: "var(--t3)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {user.email}
+                  </span>
+                )}
+              </div>
+              <h1 className="member-hero-name">ยินดีต้อนรับ, {name}</h1>
+              <p className="member-hero-sub">ติดตามการอ่าน บันทึกอายะฮ์ สมุดโน้ต และจัดการข้อมูลบัญชี Talib Club</p>
+            </div>
           </div>
-          <div className="member-actions">
-            {authState?.isStaff && (
-              <button className="btn btn-teal" style={{ height: 36, padding: "0 16px", borderRadius: 999 }} onClick={() => go("staff")}>
-                <i className="ti ti-briefcase"></i>พื้นที่สตาฟ
+
+          {authState?.isStaff && (
+            <div className="workspace-action-pair">
+              <button
+                type="button"
+                className="btn btn-outline workspace-action-btn"
+                onClick={() => go("admin")}
+              >
+                <i className="ti ti-shield-check"></i>
+                <span>Admin Panel</span>
               </button>
-            )}
-            <button className="btn btn-outline" style={{ height: 36, padding: "0 16px", borderRadius: 999 }} onClick={handleLogout}>
-              <i className="ti ti-logout"></i>ออกจากระบบ
-            </button>
-          </div>
-        </div>
+              <button
+                type="button"
+                className="btn btn-teal workspace-action-btn"
+                onClick={() => go("staff")}
+              >
+                <i className="ti ti-briefcase"></i>
+                <span>พื้นที่สตาฟ</span>
+              </button>
+            </div>
+          )}
+        </header>
       )}
 
       {view === "overview" && (

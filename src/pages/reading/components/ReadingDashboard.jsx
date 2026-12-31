@@ -52,21 +52,28 @@ export default function ReadingDashboard(props) {
       {showTutorial && <TutorialModal onClose={() => setShowTutorial(false)} />}
 
       {/* Home Header */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 24, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 14, marginBottom: 22, flexWrap: "wrap" }}>
         <div>
-          <span style={{ fontSize: 11, color: "var(--teal)", fontWeight: 600, textTransform: "uppercase" }}>Talib Private Reader</span>
-          <h1 style={{ fontSize: 24, marginTop: 4 }}>ห้องอ่านหนังสือส่วนตัว</h1>
-          <p style={{ fontSize: 12, color: "var(--t2)" }}>Gamified Reading App - บันทึกเวลาอ่านอัตโนมัติ สะสมไอเทม และทำภารกิจรายวัน</p>
+          <span style={{ fontSize: 11, color: "var(--teal)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.04em" }}>Talib Private Reader</span>
+          <h1 style={{ fontSize: "clamp(22px, 3vw, 26px)", marginTop: 4, marginBottom: 4 }}>ห้องอ่านหนังสือส่วนตัว</h1>
+          <p style={{ fontSize: 12.5, color: "var(--t2)", margin: 0 }}>บันทึกเวลาอ่านอัตโนมัติ สะสมสถิติต่อเนื่อง และทำภารกิจรายวัน</p>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           <button
+            type="button"
+            className="btn btn-outline"
             onClick={() => setShowTutorial(true)}
-            style={{ background: "none", border: "none", color: "var(--teal)", fontSize: 12, cursor: "pointer", display: "flex", alignItems: "center", gap: 4, fontFamily: "'Prompt', sans-serif" }}
+            style={{ height: 36, padding: "0 14px", borderRadius: 10, fontSize: 12.5, display: "inline-flex", alignItems: "center", gap: 6, color: "var(--teal)", borderColor: "rgba(15, 110, 86, 0.28)" }}
           >
-            <i className="ti ti-help-circle"></i> วิธีใช้งาน
+            <i className="ti ti-help-circle" style={{ fontSize: 15 }}></i> วิธีใช้งาน
           </button>
-          <button className="btn btn-outline" onClick={() => go("member", { view: "overview" })} style={{ fontSize: 12, padding: "8px 16px" }}>
-            <i className="ti ti-layout-dashboard" style={{ marginRight: 6 }}></i>แดชบอร์ดหลัก
+          <button
+            type="button"
+            className="btn btn-outline"
+            onClick={() => go("member", { view: "overview" })}
+            style={{ height: 36, padding: "0 14px", borderRadius: 10, fontSize: 12.5, display: "inline-flex", alignItems: "center", gap: 6 }}
+          >
+            <i className="ti ti-layout-dashboard" style={{ fontSize: 15 }}></i> แดชบอร์ดหลัก
           </button>
         </div>
       </div>
@@ -93,35 +100,79 @@ export default function ReadingDashboard(props) {
           {/* Active Bookshelf Shelf Section */}
           <div style={{ marginBottom: 8 }}>
             {/* Tab navigation */}
-            <div style={{ display: "flex", gap: 6, marginBottom: 16, borderBottom: "1px solid var(--br2)", paddingBottom: 10, flexWrap: "wrap", alignItems: "center" }}>
-              <button
-                onClick={() => setReadingTab("reading")}
-                className={`reader-btn ${readingTab === "reading" ? "on" : ""}`}
-                style={{ fontSize: 11, padding: "5px 12px", border: "none", cursor: "pointer", borderRadius: 20 }}
-              >
-                กำลังอ่าน ({myActiveBooks.length})
-              </button>
-              <button
-                onClick={() => setReadingTab("finished")}
-                className={`reader-btn ${readingTab === "finished" ? "on" : ""}`}
-                style={{ fontSize: 11, padding: "5px 12px", border: "none", cursor: "pointer", borderRadius: 20 }}
-              >
-                อ่านจบแล้ว ({myFinishedBooks.length})
-              </button>
-              <button
-                onClick={() => setReadingTab("stats")}
-                className={`reader-btn ${readingTab === "stats" ? "on" : ""}`}
-                style={{ fontSize: 11, padding: "5px 12px", border: "none", cursor: "pointer", borderRadius: 20 }}
-              >
-                สถิติสะสม 📊
-              </button>
+            <div style={{ display: "flex", gap: 10, marginBottom: 16, borderBottom: "0.5px solid var(--br2)", paddingBottom: 12, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
+              <div style={{ display: "inline-grid", gridTemplateColumns: "repeat(3, auto)", gap: 4, padding: 3, borderRadius: 11, background: "var(--bg2)", border: "0.5px solid var(--br)" }}>
+                <button
+                  type="button"
+                  onClick={() => setReadingTab("reading")}
+                  style={{
+                    height: 30,
+                    padding: "0 12px",
+                    border: "none",
+                    borderRadius: 8,
+                    fontSize: 12,
+                    fontWeight: readingTab === "reading" ? 600 : 500,
+                    cursor: "pointer",
+                    fontFamily: "inherit",
+                    background: readingTab === "reading" ? "var(--teal)" : "transparent",
+                    color: readingTab === "reading" ? "#fff" : "var(--t2)",
+                    transition: "all 0.16s ease",
+                  }}
+                >
+                  กำลังอ่าน ({myActiveBooks.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReadingTab("finished")}
+                  style={{
+                    height: 30,
+                    padding: "0 12px",
+                    border: "none",
+                    borderRadius: 8,
+                    fontSize: 12,
+                    fontWeight: readingTab === "finished" ? 600 : 500,
+                    cursor: "pointer",
+                    fontFamily: "inherit",
+                    background: readingTab === "finished" ? "var(--teal)" : "transparent",
+                    color: readingTab === "finished" ? "#fff" : "var(--t2)",
+                    transition: "all 0.16s ease",
+                  }}
+                >
+                  อ่านจบแล้ว ({myFinishedBooks.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReadingTab("stats")}
+                  style={{
+                    height: 30,
+                    padding: "0 12px",
+                    border: "none",
+                    borderRadius: 8,
+                    fontSize: 12,
+                    fontWeight: readingTab === "stats" ? 600 : 500,
+                    cursor: "pointer",
+                    fontFamily: "inherit",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 5,
+                    background: readingTab === "stats" ? "var(--teal)" : "transparent",
+                    color: readingTab === "stats" ? "#fff" : "var(--t2)",
+                    transition: "all 0.16s ease",
+                  }}
+                >
+                  <i className="ti ti-chart-bar" style={{ fontSize: 14 }} />
+                  <span>สถิติสะสม</span>
+                </button>
+              </div>
 
               <button
+                type="button"
                 onClick={() => setShowAddForm(!showAddForm)}
                 className="btn btn-outline"
-                style={{ fontSize: 11, padding: "6px 14px", borderRadius: 20, marginLeft: "auto" }}
+                style={{ height: 36, padding: "0 14px", borderRadius: 10, fontSize: 12, display: "inline-flex", alignItems: "center", gap: 6 }}
               >
-                <i className={`ti ${showAddForm ? "ti-minus" : "ti-plus"}`}></i> {showAddForm ? "ปิดช่องเพิ่มหนังสือ" : "เพิ่มหนังสือเข้าชั้น"}
+                <i className={`ti ${showAddForm ? "ti-minus" : "ti-plus"}`} style={{ fontSize: 14 }}></i>
+                <span>{showAddForm ? "ปิดช่องเพิ่มหนังสือ" : "เพิ่มหนังสือเข้าชั้น"}</span>
               </button>
             </div>
 
@@ -281,27 +332,33 @@ export default function ReadingDashboard(props) {
                         </div>
                       </div>
 
-                      <div style={{ display: "flex", gap: 6 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                         <button
+                          type="button"
                           onClick={() => startReading(item)}
                           className="btn btn-teal"
-                          style={{ flex: 1, padding: "6px 0", fontSize: 11, display: "flex", alignItems: "center", justifyContent: "center", gap: 4 }}
+                          style={{ flex: 1, height: 36, padding: "0 10px", borderRadius: 10, fontSize: 12, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, whiteSpace: "nowrap" }}
                         >
-                          <i className="ti ti-device-desktop"></i> เปิดห้องอ่าน (จับเวลา)
+                          <i className="ti ti-device-desktop" style={{ fontSize: 15 }}></i>
+                          <span>เปิดห้องอ่าน</span>
                         </button>
                         <button
+                          type="button"
                           onClick={() => setEditingShelfItem(item)}
                           className="btn btn-outline"
-                          style={{ padding: "6px 8px", fontSize: 11, color: "var(--teal)", borderColor: "rgba(5, 150, 105, 0.35)", display: "flex", alignItems: "center", justifyContent: "center" }}
+                          style={{ width: 36, height: 36, padding: 0, borderRadius: 10, flexShrink: 0, fontSize: 15, color: "var(--teal)", borderColor: "rgba(15, 110, 86, 0.28)", display: "inline-flex", alignItems: "center", justifyContent: "center" }}
                           title="แก้ไขข้อมูลหนังสือ / เปลี่ยนลิงก์ไฟล์"
+                          aria-label="แก้ไขข้อมูลหนังสือ"
                         >
                           <i className="ti ti-pencil"></i>
                         </button>
                         <button
+                          type="button"
                           onClick={() => removeShelfItem(item.id)}
                           className="btn btn-outline"
-                          style={{ padding: "6px 8px", fontSize: 11, color: "#e05555", borderColor: "rgba(224,85,85,0.3)", display: "flex", alignItems: "center", justifyContent: "center" }}
+                          style={{ width: 36, height: 36, padding: 0, borderRadius: 10, flexShrink: 0, fontSize: 15, color: "var(--red)", borderColor: "rgba(224,85,85,0.28)", display: "inline-flex", alignItems: "center", justifyContent: "center" }}
                           title="ลบหนังสือออกจากชั้น"
+                          aria-label="ลบหนังสือออกจากชั้น"
                         >
                           <i className="ti ti-trash"></i>
                         </button>
@@ -351,27 +408,33 @@ export default function ReadingDashboard(props) {
                             <span style={{ color: "var(--t3)", fontStyle: "italic" }}>ยังไม่ได้ทำควิซทบทวน</span>
                           )}
                         </div>
-                        <div style={{ display: "flex", gap: 6, marginTop: 12 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 12 }}>
                           <button
+                            type="button"
                             onClick={() => setActiveQuizShelfItem(item)}
                             className="btn btn-teal"
-                            style={{ flex: 2, padding: "6px 0", fontSize: 11, display: "flex", alignItems: "center", justifyContent: "center", gap: 4 }}
+                            style={{ flex: 1, height: 36, padding: "0 10px", borderRadius: 10, fontSize: 12, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, whiteSpace: "nowrap" }}
                           >
-                            <i className="ti ti-help"></i> ทำแบบทดสอบ
+                            <i className="ti ti-help" style={{ fontSize: 15 }}></i>
+                            <span>ทำแบบทดสอบ</span>
                           </button>
                           <button
+                            type="button"
                             onClick={() => setEditingShelfItem(item)}
                             className="btn btn-outline"
-                            style={{ padding: "6px 9px", fontSize: 11, color: "var(--teal)", borderColor: "rgba(5, 150, 105, 0.35)", display: "flex", alignItems: "center", justifyContent: "center" }}
+                            style={{ width: 36, height: 36, padding: 0, borderRadius: 10, flexShrink: 0, fontSize: 15, color: "var(--teal)", borderColor: "rgba(15, 110, 86, 0.28)", display: "inline-flex", alignItems: "center", justifyContent: "center" }}
                             title="แก้ไขข้อมูลหนังสือ / เปลี่ยนลิงก์ไฟล์"
+                            aria-label="แก้ไขข้อมูลหนังสือ"
                           >
                             <i className="ti ti-pencil"></i>
                           </button>
                           <button
+                            type="button"
                             onClick={() => removeShelfItem(item.id)}
                             className="btn btn-outline"
-                            style={{ padding: "6px 9px", fontSize: 11, color: "#e05555", borderColor: "rgba(224,85,85,0.3)", display: "flex", alignItems: "center", justifyContent: "center" }}
+                            style={{ width: 36, height: 36, padding: 0, borderRadius: 10, flexShrink: 0, fontSize: 15, color: "var(--red)", borderColor: "rgba(224,85,85,0.28)", display: "inline-flex", alignItems: "center", justifyContent: "center" }}
                             title="ลบหนังสือออกจากชั้น"
+                            aria-label="ลบหนังสือออกจากชั้น"
                           >
                             <i className="ti ti-trash"></i>
                           </button>
@@ -432,32 +495,43 @@ export default function ReadingDashboard(props) {
 
         {/* Right Column: Gamification Stats (Sidebar) */}
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-          {/* Gamified Streak Row (Duolingo Style - Sidebar Compact Version) */}
-          <section className="card streak-panel" style={{ display: "flex", flexDirection: "column", gap: 12, padding: 18, marginBottom: 0 }}>
+          {/* Gamified Streak Row (Compact Editorial Card) */}
+          <section className="card streak-panel" style={{ display: "flex", flexDirection: "column", alignItems: "stretch", gap: 12, padding: 18, marginBottom: 0 }}>
             <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-              <div className="streak-flame" style={{ flexShrink: 0, width: 40, height: 40, fontSize: 20 }}>
+              <div className="streak-flame" style={{ flexShrink: 0, width: 42, height: 42, fontSize: 20, borderRadius: 12 }}>
                 <i className="ti ti-flame"></i>
               </div>
               <div className="streak-main" style={{ flex: 1, minWidth: 0 }}>
-                <span className="badge badge-teal" style={{ fontSize: 9, padding: "2px 6px" }}>ความต่อเนื่องในการอ่านสะสม</span>
-                <h2 style={{ fontSize: 16, marginTop: 4, fontWeight: 600 }}>{streak.current} วันต่อเนื่อง</h2>
+                <span className="badge badge-teal" style={{ fontSize: 10, padding: "2px 8px" }}>ความต่อเนื่องในการอ่านสะสม</span>
+                <h2 style={{ fontSize: 18, marginTop: 4, marginBottom: 0, fontWeight: 700 }}>{streak.current} วันต่อเนื่อง</h2>
               </div>
             </div>
 
-            <div style={{ fontSize: 11, color: "var(--t2)" }}>
-              เป้าหมายวันนี้ {formatReadingMinutes(todaySeconds)}/{DAILY_READING_GOAL_MINUTES} นาที
-              {streak.todayVerified ? " (สำเร็จแล้ววันนี้! 🔥)" : ""}
-            </div>
-            <div className="streak-progress" style={{ height: 6, background: "var(--bg3)", borderRadius: 3, overflow: "hidden", marginTop: 2 }}>
-              <div style={{ width: `${goalPercent}%`, height: "100%", background: "var(--teal)", borderRadius: 3 }}></div>
+            <div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11.5, color: "var(--t2)", marginBottom: 6 }}>
+                <span>เป้าหมายวันนี้</span>
+                <strong style={{ color: "var(--text)", fontWeight: 600 }}>
+                  {formatReadingMinutes(todaySeconds)} / {DAILY_READING_GOAL_MINUTES} นาที
+                  {streak.todayVerified ? " (สำเร็จแล้ว)" : ""}
+                </strong>
+              </div>
+              <div className="streak-progress" style={{ width: "100%", height: 7, background: "var(--bg3)", borderRadius: 99, overflow: "hidden", marginTop: 0 }}>
+                <div style={{ width: `${goalPercent}%`, height: "100%", background: "var(--teal)", borderRadius: 99, transition: "width 0.3s ease" }}></div>
+              </div>
             </div>
 
-            <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
-              <div className="btn btn-outline" style={{ flex: 1, padding: "6px 8px", fontSize: 10, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 4, opacity: 0.8, pointerEvents: "none", cursor: "default", whiteSpace: "nowrap" }}>
-                <i className="ti ti-snowflake" style={{ color: "#64c8ff" }}></i>น้ำแข็ง {streakSettings.freezeCredits}
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
+              <div className="btn btn-outline" style={{ height: 34, padding: "0 10px", borderRadius: 10, fontSize: 11.5, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 5, opacity: 0.85, pointerEvents: "none", cursor: "default", whiteSpace: "nowrap" }}>
+                <i className="ti ti-snowflake" style={{ color: "#3b82f6", fontSize: 14 }}></i>น้ำแข็ง {streakSettings.freezeCredits}
               </div>
-              <button className="btn btn-outline" onClick={() => protectToday("leave")} disabled={streak.todayVerified || streak.todayProtected || streakSettings.leaveCredits <= 0} style={{ flex: 1, padding: "6px 8px", fontSize: 10, display: "flex", alignItems: "center", justifyContent: "center", gap: 4, whiteSpace: "nowrap" }}>
-                <i className="ti ti-calendar-pause" style={{ color: "#3b73c4" }}></i>ลากิจ {streakSettings.leaveCredits}
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={() => protectToday("leave")}
+                disabled={streak.todayVerified || streak.todayProtected || streakSettings.leaveCredits <= 0}
+                style={{ height: 34, padding: "0 10px", borderRadius: 10, fontSize: 11.5, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 5, whiteSpace: "nowrap" }}
+              >
+                <i className="ti ti-calendar-pause" style={{ color: "var(--teal)", fontSize: 14 }}></i>ลากิจ {streakSettings.leaveCredits}
               </button>
             </div>
 

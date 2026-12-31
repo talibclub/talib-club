@@ -68,7 +68,12 @@ export default function AdminDashboard({ onNavigateTab }) {
         let intervals = 12
         let intervalMs = 60 * 60 * 1000
 
-        if (timeRange === "12h") {
+        if (timeRange === "today") {
+          startDate = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate(), 0, 0, 0, 0)
+          formatKey = (d) => `${d.getHours().toString().padStart(2, "0")}:00`
+          intervals = Math.max(1, new Date().getHours() + 1)
+          intervalMs = 60 * 60 * 1000
+        } else if (timeRange === "12h") {
           startDate = new Date(startDate.getTime() - 12 * 60 * 60 * 1000)
           formatKey = (d) => `${d.getHours().toString().padStart(2, "0")}:00`
           intervals = 12
@@ -255,12 +260,22 @@ export default function AdminDashboard({ onNavigateTab }) {
   }, [selectedVisitor, allVisitors])
 
   const timeRangeLabel = {
+    "today": "วันนี้ (ตั้งแต่ 00:00)",
     "12h": "12 ชั่วโมงย้อนหลัง (รายชั่วโมง)",
     "1d": "24 ชั่วโมงย้อนหลัง (รายชั่วโมง)",
     "7d": "7 วันย้อนหลัง (รายวัน)",
     "30d": "30 วันย้อนหลัง (รายวัน)",
     "1y": "1 ปีเต็ม (รายเดือน)",
   }[timeRange]
+
+  const shortRangeLabel = {
+    "today": "วันนี้",
+    "12h": "12 ชม. ล่าสุด",
+    "1d": "24 ชม. ล่าสุด",
+    "7d": "7 วันล่าสุด",
+    "30d": "30 วันล่าสุด",
+    "1y": "1 ปีล่าสุด",
+  }[timeRange] || "ช่วงที่เลือก"
 
   const [fixing, setFixing] = useState(false)
   const fixDb = async () => {
@@ -295,33 +310,44 @@ export default function AdminDashboard({ onNavigateTab }) {
 
   return (
     <div>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 24 }}>
+      <div className="admin-section-header">
         <div>
-          <h2><i className="ti ti-chart-bar" style={{ color: "var(--teal)", marginRight: 8 }}></i> ภาพรวมระบบ (Dashboard)</h2>
-          <p style={{ marginTop: 6 }}>สถิติการใช้งาน พฤติกรรมการเข้าชม และข้อมูลทั้งหมดในระบบ</p>
+          <h2 className="admin-section-title">
+            <i className="ti ti-chart-bar" style={{ color: "var(--teal)" }}></i>
+            <span>ภาพรวมระบบ</span>
+          </h2>
+          <p className="admin-section-desc">สถิติผู้ใช้งาน พฤติกรรมการเข้าชม และการดาวน์โหลดทั้งหมด</p>
         </div>
-        <button onClick={fixDb} disabled={fixing} className="btn btn-sm" style={{ background: "var(--red)", color: "white", padding: "8px 16px", borderRadius: 10, border: "none", cursor: "pointer" }}>
-          {fixing ? "กำลังเคลียร์..." : "ซ่อมแซมตัวเลขสถิติ"}
+        <button
+          type="button"
+          onClick={fixDb}
+          disabled={fixing}
+          className="btn btn-outline admin-maintenance-btn"
+          title="ลบข้อมูลที่ถูกซ่อน (soft delete) เพื่อซ่อมตัวเลขสถิติให้ตรงความจริง"
+        >
+          <i className={`ti ${fixing ? "ti-loader-2 spin" : "ti-tool"}`} />
+          <span>{fixing ? "กำลังเคลียร์..." : "ซ่อมแซมตัวเลขสถิติ"}</span>
         </button>
       </div>
 
       <div className="admin-stats-grid">
-        <div className="card" style={{ padding: 20, textAlign: "center", borderTop: "4px solid var(--teal)" }}>
-          <div style={{ fontSize: 13, color: "var(--t2)", marginBottom: 8 }}>ผู้ใช้งานทั้งหมด</div>
-          <div style={{ fontSize: 32, fontWeight: 700, color: "var(--text)" }}>{loading ? "..." : stats.users}</div>
-        </div>
-        <div className="card" style={{ padding: 20, textAlign: "center", borderTop: "4px solid #f5a623" }}>
-          <div style={{ fontSize: 13, color: "var(--t2)", marginBottom: 8 }}>สมาชิกใหม่ ({timeRangeLabel})</div>
-          <div style={{ fontSize: 32, fontWeight: 700, color: "var(--text)" }}>{loading ? "..." : stats.newUsers}</div>
-        </div>
-        <div className="card" style={{ padding: 20, textAlign: "center", borderTop: "4px solid #8e44ad" }}>
-          <div style={{ fontSize: 13, color: "var(--t2)", marginBottom: 8 }}>กิจกรรม/การเปิดหน้า ({timeRangeLabel})</div>
-          <div style={{ fontSize: 32, fontWeight: 700, color: "var(--text)" }}>{loading ? "..." : stats.sessions}</div>
-        </div>
-        <div className="card" style={{ padding: 20, textAlign: "center", borderTop: "4px solid #e05555" }}>
-          <div style={{ fontSize: 13, color: "var(--t2)", marginBottom: 8 }}>ยอดลงทะเบียนรับหนังสือ</div>
-          <div style={{ fontSize: 32, fontWeight: 700, color: "var(--text)" }}>{loading ? "..." : stats.campaigns}</div>
-        </div>
+        {[
+          { label: "ผู้ใช้งานทั้งหมด", sub: "สมาชิกสะสมในระบบ", value: stats.users, icon: "ti-users" },
+          { label: "สมาชิกใหม่", sub: shortRangeLabel, value: stats.newUsers, icon: "ti-user-plus" },
+          { label: "การเปิดหน้าเว็บ", sub: shortRangeLabel, value: stats.sessions, icon: "ti-activity" },
+          { label: "ลงทะเบียนรับหนังสือ", sub: "ยอดแคมเปญสะสม", value: stats.campaigns, icon: "ti-gift" },
+        ].map((kpi) => (
+          <div key={kpi.label} className="card admin-kpi-card">
+            <div className="admin-kpi-top">
+              <span className="admin-kpi-icon">
+                <i className={`ti ${kpi.icon}`} />
+              </span>
+              <span className="admin-kpi-sub">{kpi.sub}</span>
+            </div>
+            <div className="admin-kpi-val">{loading ? "..." : kpi.value.toLocaleString("th-TH")}</div>
+            <div className="admin-kpi-label">{kpi.label}</div>
+          </div>
+        ))}
       </div>
 
       {/* Quick Content Jump Cards */}
@@ -366,6 +392,7 @@ export default function AdminDashboard({ onNavigateTab }) {
               cursor: loading ? "not-allowed" : "pointer"
             }}
           >
+            <option value="today">วันนี้ (ตั้งแต่ 00:00)</option>
             <option value="12h">12 ชั่วโมงย้อนหลัง</option>
             <option value="1d">24 ชั่วโมงย้อนหลัง</option>
             <option value="7d">7 วันล่าสุด</option>
@@ -397,7 +424,7 @@ export default function AdminDashboard({ onNavigateTab }) {
                     return [value, name]
                   }}
                 />
-                <Bar dataKey="users" name="สมาชิกใหม่" fill="#f5a623" radius={[4, 4, 0, 0]} barSize={20} />
+                <Bar dataKey="users" name="สมาชิกใหม่" fill="#c8963e" radius={[4, 4, 0, 0]} barSize={20} />
                 <Bar dataKey="reads" name="การเข้าชมเว็บ" fill="var(--teal)" radius={[4, 4, 0, 0]} barSize={20} />
               </BarChart>
             </ResponsiveContainer>
