@@ -13,6 +13,7 @@ import {
   exportVisitsToCsv,
 } from "../../utils/visitAnalytics.js"
 import DownloadAnalyticsPanel from "./components/DownloadAnalyticsPanel.jsx"
+import AppSelect from "../../components/AppSelect.jsx"
 
 const ACTIVITY_FILTER_OPTIONS = [
   { id: "all", label: "ทุกกิจกรรม" },
@@ -34,6 +35,7 @@ export default function AdminDashboard({ onNavigateTab }) {
   const [visitorFilter, setVisitorFilter] = useState("")
   const [audienceFilter, setAudienceFilter] = useState("all") // all | member | guest
   const [activityFilter, setActivityFilter] = useState("all")
+  const [visibleLogs, setVisibleLogs] = useState(25)
   const [selectedVisitor, setSelectedVisitor] = useState(null)
   const [chartData, setChartData] = useState([])
   const [allVisitors, setAllVisitors] = useState([])
@@ -251,6 +253,10 @@ export default function AdminDashboard({ onNavigateTab }) {
     })
   }, [allVisitors, visitorFilter, audienceFilter, activityFilter])
 
+  useEffect(() => {
+    setVisibleLogs(25)
+  }, [visitorFilter, audienceFilter, activityFilter, timeRange])
+
   const selectedVisitorTimeline = useMemo(() => {
     if (!selectedVisitor) return []
     if (selectedVisitor.uid && selectedVisitor.uid !== "unknown") {
@@ -378,27 +384,27 @@ export default function AdminDashboard({ onNavigateTab }) {
       <div className="card" style={{ padding: 20, position: "relative" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20, flexWrap: "wrap", gap: 10 }}>
           <h3 style={{ fontSize: 16, margin: 0 }}>สถิติการใช้งาน และ สมาชิกใหม่</h3>
-          <select
-            value={timeRange}
-            onChange={e => setTimeRange(e.target.value)}
-            disabled={loading}
-            style={{
-              padding: "6px 12px",
-              borderRadius: 8,
-              border: "1px solid var(--br)",
-              background: "var(--bg2)",
-              fontSize: 13,
-              color: "var(--text)",
-              cursor: loading ? "not-allowed" : "pointer"
-            }}
-          >
-            <option value="today">วันนี้ (ตั้งแต่ 00:00)</option>
-            <option value="12h">12 ชั่วโมงย้อนหลัง</option>
-            <option value="1d">24 ชั่วโมงย้อนหลัง</option>
-            <option value="7d">7 วันล่าสุด</option>
-            <option value="30d">30 วันล่าสุด</option>
-            <option value="1y">1 ปีล่าสุด</option>
-          </select>
+          <div style={{ minWidth: 185 }}>
+            <AppSelect
+              value={timeRange}
+              onChange={(val) => !loading && setTimeRange(val)}
+              ariaLabel="เลือกช่วงเวลาสถิติ"
+              icon="ti-calendar"
+              size="md"
+              radius={10}
+              fullWidth
+              minMenuWidth={195}
+              align="right"
+              options={[
+                { value: "today", label: "วันนี้ (ตั้งแต่ 00:00)" },
+                { value: "12h", label: "12 ชั่วโมงย้อนหลัง" },
+                { value: "1d", label: "24 ชั่วโมงย้อนหลัง" },
+                { value: "7d", label: "7 วันล่าสุด" },
+                { value: "30d", label: "30 วันล่าสุด" },
+                { value: "1y", label: "1 ปีล่าสุด" },
+              ]}
+            />
+          </div>
         </div>
 
         {loading && (
@@ -530,127 +536,205 @@ export default function AdminDashboard({ onNavigateTab }) {
       <DownloadAnalyticsPanel allVisitors={allVisitors} />
 
       {/* Detailed Activity Log */}
-      <div className="card" style={{ padding: 20, marginTop: 20 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
-          <div>
-            <h3 style={{ fontSize: 16, margin: 0, display: "flex", alignItems: "center", gap: 8 }}>
+      <div className="card act-log-card">
+        <div className="act-log-header">
+          <div className="dl-analytics-title-wrap">
+            <h3 className="dl-analytics-title">
               <i className="ti ti-activity" style={{ color: "var(--teal)" }} />
-              ประวัติการใช้งานแบบละเอียด ({filteredVisitors.length} รายการ)
+              <span>ประวัติการใช้งานแบบละเอียด</span>
+              <span className="dl-analytics-count-badge">{filteredVisitors.length.toLocaleString("th-TH")} รายการ</span>
             </h3>
-            <p style={{ fontSize: 12, color: "var(--t3)", margin: "4px 0 0" }}>
-              คลิกที่แถวใดก็ได้เพื่อดูไทม์ไลน์เส้นทางการใช้งานทั้งหมดของคนนั้น
+            <p className="dl-analytics-subtitle">
+              แตะรายการใดก็ได้เพื่อดูไทม์ไลน์เส้นทางการใช้งานทั้งหมดของคนนั้น
             </p>
           </div>
           <button
             type="button"
-            className="btn btn-outline btn-sm"
+            className="btn btn-outline btn-sm act-export-btn"
             disabled={filteredVisitors.length === 0}
             onClick={() => exportVisitsToCsv(filteredVisitors)}
-            style={{ padding: "7px 14px", fontSize: 12, borderRadius: 10 }}
           >
-            <i className="ti ti-download" /> Export CSV
+            <i className="ti ti-download" />
+            <span>Export CSV</span>
           </button>
         </div>
 
-        {/* Filter Bar */}
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16 }}>
-          <input
-            type="text"
-            value={visitorFilter}
-            onChange={(e) => setVisitorFilter(e.target.value)}
-            placeholder="ค้นหาชื่อ, อีเมล, URL, OS หรือเบราว์เซอร์..."
-            aria-label="ค้นหาประวัติการใช้งาน"
-            style={{
-              flex: "1 1 220px",
-              padding: "8px 12px",
-              borderRadius: 10,
-              border: "0.5px solid var(--br)",
-              background: "var(--bg2)",
-              color: "var(--text)",
-              fontSize: 13,
-            }}
-          />
-          <select
-            value={audienceFilter}
-            onChange={(e) => setAudienceFilter(e.target.value)}
-            aria-label="กรองกลุ่มผู้ใช้งาน"
-            style={{ padding: "8px 12px", borderRadius: 10, border: "0.5px solid var(--br)", background: "var(--bg2)", color: "var(--text)", fontSize: 13 }}
-          >
-            <option value="all">ผู้ใช้ทั้งหมด</option>
-            <option value="member">เฉพาะสมาชิก</option>
-            <option value="guest">ผู้เยี่ยมชมทั่วไป</option>
-          </select>
-          <select
-            value={activityFilter}
-            onChange={(e) => setActivityFilter(e.target.value)}
-            aria-label="กรองประเภทกิจกรรม"
-            style={{ padding: "8px 12px", borderRadius: 10, border: "0.5px solid var(--br)", background: "var(--bg2)", color: "var(--text)", fontSize: 13 }}
-          >
-            {ACTIVITY_FILTER_OPTIONS.map(opt => (
-              <option key={opt.id} value={opt.id}>{opt.label}</option>
-            ))}
-          </select>
+        {/* Modern Balanced Filter Toolbar */}
+        <div className="act-toolbar">
+          <div className="dl-search-wrap">
+            <i className="ti ti-search dl-search-icon" aria-hidden="true" />
+            <input
+              type="text"
+              value={visitorFilter}
+              onChange={(e) => setVisitorFilter(e.target.value)}
+              placeholder="ค้นหาชื่อ, อีเมล, URL, OS หรือเบราว์เซอร์..."
+              aria-label="ค้นหาประวัติการใช้งาน"
+              className="dl-search-input"
+            />
+            {visitorFilter && (
+              <button
+                type="button"
+                onClick={() => setVisitorFilter("")}
+                className="dl-search-clear"
+                aria-label="ล้างคำค้นหา"
+              >
+                <i className="ti ti-x" />
+              </button>
+            )}
+          </div>
+
+          <div className="act-filter-controls">
+            <div className="act-audience-seg" role="tablist" aria-label="กรองกลุ่มผู้ใช้งาน">
+              {[
+                { id: "all", label: "ทั้งหมด" },
+                { id: "member", label: "สมาชิก" },
+                { id: "guest", label: "ทั่วไป" },
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={audienceFilter === opt.id}
+                  onClick={() => setAudienceFilter(opt.id)}
+                  className={`dl-seg-btn ${audienceFilter === opt.id ? "active" : ""}`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="act-activity-select">
+              <AppSelect
+                value={activityFilter}
+                onChange={(val) => setActivityFilter(val)}
+                ariaLabel="กรองประเภทกิจกรรม"
+                icon="ti-filter"
+                size="md"
+                radius={10}
+                fullWidth
+                minMenuWidth={185}
+                align="right"
+                options={ACTIVITY_FILTER_OPTIONS.map((opt) => ({ value: opt.id, label: opt.label }))}
+              />
+            </div>
+          </div>
         </div>
 
         {loading ? (
-          <div style={{ color: "var(--t2)", fontSize: 14, padding: "20px 0" }}>กำลังโหลดข้อมูล...</div>
-        ) : filteredVisitors.length === 0 ? (
-          <div style={{ color: "var(--t3)", fontSize: 14, padding: "24px 0", textAlign: "center" }}>ไม่พบประวัติการใช้งานที่ตรงเงื่อนไข</div>
-        ) : (
-          <div style={{ overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-              <thead>
-                <tr style={{ borderBottom: "1px solid var(--br)", color: "var(--t2)", textAlign: "left" }}>
-                  <th style={{ padding: "10px 8px", fontWeight: 600 }}>เวลา</th>
-                  <th style={{ padding: "10px 8px", fontWeight: 600 }}>ผู้ใช้งาน</th>
-                  <th style={{ padding: "10px 8px", fontWeight: 600 }}>กิจกรรม &amp; หน้าเว็บ</th>
-                  <th style={{ padding: "10px 8px", fontWeight: 600 }}>อุปกรณ์ / เบราว์เซอร์</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredVisitors.slice(0, 200).map(v => {
-                  const isMember = v.uid !== "unknown"
-                  return (
-                    <tr
-                      key={v.id}
-                      onClick={() => setSelectedVisitor(v)}
-                      style={{ borderBottom: "0.5px solid var(--br2)", cursor: "pointer", transition: "background 0.14s" }}
-                      onMouseEnter={(e) => { e.currentTarget.style.background = "var(--bg2)" }}
-                      onMouseLeave={(e) => { e.currentTarget.style.background = "transparent" }}
-                    >
-                      <td style={{ padding: "10px 8px", color: "var(--t2)", whiteSpace: "nowrap", fontSize: 12 }}>
-                        {v.date.toLocaleString("th-TH", { dateStyle: "short", timeStyle: "medium" })}
-                      </td>
-                      <td style={{ padding: "10px 8px" }}>
-                        <div style={{ fontWeight: 500, color: isMember ? "var(--teal)" : "var(--t2)", display: "flex", alignItems: "center", gap: 5 }}>
-                          <i className={`ti ${isMember ? "ti-user-check" : "ti-user"}`} style={{ fontSize: 14 }} />
-                          <span>{isMember ? v.displayName : "ผู้เยี่ยมชมทั่วไป"}</span>
-                        </div>
-                        {isMember && v.email && v.email !== "unknown" && (
-                          <div style={{ fontSize: 11, color: "var(--t3)", marginTop: 1 }}>{v.email}</div>
-                        )}
-                      </td>
-                      <td style={{ padding: "10px 8px", maxWidth: 340 }}>
-                        <div style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11.5, fontWeight: 600, color: v.activity.color, background: "var(--bg2)", padding: "2px 8px", borderRadius: 99, marginBottom: 3 }}>
-                          <i className={`ti ${v.activity.icon}`} style={{ fontSize: 12 }} />
-                          {v.activity.label}
-                        </div>
-                        <div style={{ fontSize: 12, color: "var(--text)", wordBreak: "break-all" }}>
-                          {v.decodedPath}
-                        </div>
-                      </td>
-                      <td style={{ padding: "10px 8px", whiteSpace: "nowrap", fontSize: 12, color: "var(--t2)" }}>
-                        <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-                          <i className={`ti ${v.uaInfo.icon}`} style={{ color: "var(--teal)", fontSize: 14 }} />
-                          {v.uaInfo.os} · {v.uaInfo.browser}
-                        </span>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+          <div className="dl-empty-state">
+            <i className="ti ti-loader-2 spin" style={{ fontSize: 18, color: "var(--teal)" }} />
+            <span>กำลังโหลดประวัติการใช้งาน...</span>
           </div>
+        ) : filteredVisitors.length === 0 ? (
+          <div className="dl-empty-state">ไม่พบประวัติการใช้งานที่ตรงเงื่อนไข</div>
+        ) : (
+          <>
+            {/* Desktop Clean Table (> 760px) */}
+            <div className="act-desktop-table-wrap">
+              <table className="act-table">
+                <thead>
+                  <tr>
+                    <th>เวลา</th>
+                    <th>ผู้ใช้งาน</th>
+                    <th>กิจกรรม &amp; หน้าเว็บ</th>
+                    <th>อุปกรณ์ / เบราว์เซอร์</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredVisitors.slice(0, visibleLogs).map(v => {
+                    const isMember = v.uid !== "unknown"
+                    return (
+                      <tr key={v.id} onClick={() => setSelectedVisitor(v)}>
+                        <td className="act-cell-time">
+                          {v.date.toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" })}
+                        </td>
+                        <td>
+                          <div className={`act-user-name ${isMember ? "is-member" : ""}`}>
+                            <i className={`ti ${isMember ? "ti-user-check" : "ti-user"}`} />
+                            <span>{isMember ? v.displayName : "ผู้เยี่ยมชมทั่วไป"}</span>
+                          </div>
+                          {isMember && v.email && v.email !== "unknown" && (
+                            <div className="act-user-email">{v.email}</div>
+                          )}
+                        </td>
+                        <td>
+                          <div className="act-activity-cell">
+                            <span className="act-badge" style={{ color: v.activity.color }}>
+                              <i className={`ti ${v.activity.icon}`} />
+                              <span>{v.activity.label}</span>
+                            </span>
+                            <span className="act-path">{v.decodedPath}</span>
+                          </div>
+                        </td>
+                        <td className="act-cell-device">
+                          <span className="act-device-pill">
+                            <i className={`ti ${v.uaInfo.icon}`} />
+                            <span>{v.uaInfo.os} · {v.uaInfo.browser}</span>
+                          </span>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile & Narrow Card Feed (<= 760px — zero clipping) */}
+            <div className="act-mobile-cards">
+              {filteredVisitors.slice(0, visibleLogs).map(v => {
+                const isMember = v.uid !== "unknown"
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    className="act-card"
+                    onClick={() => setSelectedVisitor(v)}
+                  >
+                    <div className="act-card-top">
+                      <span className="act-badge" style={{ color: v.activity.color }}>
+                        <i className={`ti ${v.activity.icon}`} />
+                        <span>{v.activity.label}</span>
+                      </span>
+                      <span className="act-card-time">
+                        {v.date.toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" })}
+                      </span>
+                    </div>
+
+                    <div className="act-card-user">
+                      <div className={`act-user-name ${isMember ? "is-member" : ""}`}>
+                        <i className={`ti ${isMember ? "ti-user-check" : "ti-user"}`} />
+                        <span>{isMember ? v.displayName : "ผู้เยี่ยมชมทั่วไป"}</span>
+                      </div>
+                      {isMember && v.email && v.email !== "unknown" && (
+                        <div className="act-user-email">{v.email}</div>
+                      )}
+                    </div>
+
+                    <div className="act-card-footer">
+                      <span className="act-card-path">{v.decodedPath}</span>
+                      <span className="act-device-pill">
+                        <i className={`ti ${v.uaInfo.icon}`} />
+                        <span>{v.uaInfo.os} · {v.uaInfo.browser}</span>
+                      </span>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+
+            {filteredVisitors.length > visibleLogs && (
+              <div className="act-load-more">
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={() => setVisibleLogs((prev) => prev + 25)}
+                  style={{ height: 36, padding: "0 18px", borderRadius: 10, fontSize: 12.5 }}
+                >
+                  แสดงเพิ่มอีก {Math.min(25, filteredVisitors.length - visibleLogs)} รายการ (เหลือ {(filteredVisitors.length - visibleLogs).toLocaleString("th-TH")} รายการ)
+                </button>
+              </div>
+            )}
+          </>
         )}
       </div>
 

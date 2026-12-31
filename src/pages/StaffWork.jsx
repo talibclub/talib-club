@@ -507,60 +507,92 @@ export default function StaffWork({ authState, go }) {
         document.body
       )}
 
-      {/* ━━━ UPPER BANNER ━━━ */}
-      <div className="card staff-work-hero" style={{ padding: "clamp(12px, 3vw, 24px)", marginBottom: "24px" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
-          <div>
-            <button className="btn btn-outline" onClick={() => go("staff")} style={{ marginBottom: "12px", padding: "5px 12px", fontSize: "12px", display: "inline-flex", alignItems: "center", gap: 6 }}>
-              <i className="ti ti-arrow-left"></i> กลับ
-            </button>
-            <h1>ศูนย์ปฏิบัติงาน Talib Club</h1>
-            <p style={{ marginTop: "4px" }}>ทีมงาน: <strong style={{ color: "var(--teal)" }}>{currentUser}</strong> ({isAdmin ? "แอดมิน" : "ผู้จัดทำ"})</p>
+      {/* ━━━ UNIFIED WORKSPACE HERO ━━━ */}
+      <header className="workspace-hero-bar">
+        <div className="admin-header-info">
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+            <span className="badge badge-teal" style={{ padding: "3px 10px", fontSize: 11.5 }}>
+              {isAdmin ? "แอดมิน" : "ผู้จัดทำ"}
+            </span>
+            <span style={{ fontSize: 12, color: "var(--t3)" }}>ทีมงาน: {currentUser}</span>
           </div>
-          <button className={`pill ${myTasksOnly ? "on-acc" : ""}`} onClick={() => setMyTasksOnly(!myTasksOnly)}>
-            {myTasksOnly ? "👁️ แสดงงานทั้งหมด" : "📌 ดูเฉพาะงานของฉัน"}
-          </button>
+          <h1 className="admin-header-title">
+            <span className="workspace-hero-icon">
+              <i className="ti ti-clipboard-check" />
+            </span>
+            <span>ศูนย์ปฏิบัติงาน Talib Club</span>
+          </h1>
+          <p className="admin-header-desc">ติดตามสถานะงาน ส่งไฟล์ มอบหมายงาน ปฏิทินโพสต์ และคิววารสารของทีม</p>
         </div>
 
-        <div className="staff-stat-grid small" style={{ marginTop: "24px" }}>
-          <div className="card staff-stat"><span>📥 รอตรวจสอบ</span><strong>{stats.pending}</strong></div>
-          <div className="card staff-stat warn"><span>⚠️ โดนตีกลับ</span><strong style={{ color: "#bd7a13" }}>{stats.rejected}</strong></div>
-          <div className="card staff-stat ok"><span>✅ ผ่านการอนุมัติ</span><strong>{stats.approved}</strong></div>
-          <div className="card staff-stat info"><span>📢 ลงงานสำเร็จ</span><strong>{stats.posted}</strong></div>
+        <div className="workspace-action-pair">
+          <button
+            type="button"
+            className={`btn ${myTasksOnly ? "btn-teal" : "btn-outline"} workspace-action-btn`}
+            onClick={() => setMyTasksOnly(!myTasksOnly)}
+          >
+            <i className={`ti ${myTasksOnly ? "ti-users" : "ti-user-check"}`} />
+            <span>{myTasksOnly ? "งานทั้งหมด" : "เฉพาะงานฉัน"}</span>
+          </button>
+          <button
+            type="button"
+            className="btn btn-outline workspace-action-btn"
+            onClick={() => go("staff")}
+          >
+            <i className="ti ti-arrow-left" />
+            <span>พื้นที่สตาฟ</span>
+          </button>
         </div>
+      </header>
+
+      {/* ━━━ BALANCED 2x2 / 4x1 KPI STRIP ━━━ */}
+      <div className="admin-stats-grid" style={{ marginBottom: 20 }}>
+        {[
+          { label: "รอตรวจสอบ", sub: "คิวตรวจงาน", value: stats.pending, icon: "ti-inbox", accent: "var(--teal)" },
+          { label: "โดนตีกลับ", sub: "ต้องแก้ไข", value: stats.rejected, icon: "ti-alert-circle", accent: "#c8963e" },
+          { label: "ผ่านการอนุมัติ", sub: "พร้อมเผยแพร่", value: stats.approved, icon: "ti-circle-check", accent: "var(--teal)" },
+          { label: "ลงงานสำเร็จ", sub: "เผยแพร่แล้ว", value: stats.posted, icon: "ti-send", accent: "var(--teal)" },
+        ].map((kpi) => (
+          <div key={kpi.label} className="card admin-kpi-card">
+            <div className="admin-kpi-top">
+              <span className="admin-kpi-icon" style={kpi.accent !== "var(--teal)" ? { color: kpi.accent, background: "rgba(200, 150, 62, 0.12)" } : undefined}>
+                <i className={`ti ${kpi.icon}`} />
+              </span>
+              <span className="admin-kpi-sub">{kpi.sub}</span>
+            </div>
+            <div className="admin-kpi-val" style={kpi.accent !== "var(--teal)" && kpi.value > 0 ? { color: kpi.accent } : undefined}>
+              {kpi.value}
+            </div>
+            <div className="admin-kpi-label">{kpi.label}</div>
+          </div>
+        ))}
       </div>
 
-      {/* ━━━ TABS NAVIGATION ━━━ */}
-      <div className="staff-tabs" style={{ display: "flex", flexWrap: "nowrap", gap: "20px", marginBottom: "24px", overflowX: "auto", whiteSpace: "nowrap", borderBottom: "1px solid var(--br2)", margin: "0 -clamp(12px, 3vw, 24px)", padding: "0 clamp(12px, 3vw, 24px)", WebkitOverflowScrolling: "touch", scrollbarWidth: "none" }}>
+      {/* ━━━ UNIFIED PILL TABS NAVIGATION ━━━ */}
+      <div className="staff-work-tabs" role="tablist" aria-label="เมนูศูนย์ปฏิบัติงาน">
         {[
-          { id: "dashboard", icon: "📊", label: "แดชบอร์ดติดตามงาน" },
-          { id: "submit", icon: "📤", label: "โยนไฟล์ส่งงาน" },
-          { id: "tasks", icon: "📋", label: "มอบหมายงาน" },
-          { id: "calendar", icon: "📅", label: "ปฏิทินลงโพสต์" },
-          { id: "magazine", icon: "📚", label: "คิววารสาร" },
-          ...(isAdmin ? [{ id: "admin", icon: "⚙️", label: "ตั้งค่าระบบ" }] : [])
-        ].map(t => (
-          <button
-            key={t.id}
-            onClick={() => setTab(t.id)}
-            style={{
-              background: "transparent",
-              border: "none",
-              borderBottom: tab === t.id ? "2px solid var(--teal)" : "2px solid transparent",
-              color: tab === t.id ? "var(--teal)" : "var(--t2)",
-              padding: "12px 4px",
-              fontSize: "14px",
-              fontWeight: tab === t.id ? 600 : 400,
-              cursor: "pointer",
-              transition: "all 0.2s",
-              display: "flex",
-              alignItems: "center",
-              gap: 6
-            }}
-          >
-            <span>{t.icon}</span> {t.label}
-          </button>
-        ))}
+          { id: "dashboard", icon: "ti-layout-dashboard", label: "แดชบอร์ดติดตามงาน" },
+          { id: "submit", icon: "ti-upload", label: "โยนไฟล์ส่งงาน" },
+          { id: "tasks", icon: "ti-checklist", label: "มอบหมายงาน" },
+          { id: "calendar", icon: "ti-calendar", label: "ปฏิทินลงโพสต์" },
+          { id: "magazine", icon: "ti-book", label: "คิววารสาร" },
+          ...(isAdmin ? [{ id: "admin", icon: "ti-settings", label: "ตั้งค่าระบบ" }] : [])
+        ].map(t => {
+          const isActive = tab === t.id
+          return (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => setTab(t.id)}
+              className={`staff-work-tab-pill ${isActive ? "active" : ""}`}
+            >
+              <i className={`ti ${t.icon}`} style={{ fontSize: 15 }} />
+              <span>{t.label}</span>
+            </button>
+          )
+        })}
       </div>
 
       <div style={{ minHeight: "400px" }}>

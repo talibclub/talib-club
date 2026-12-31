@@ -18,6 +18,7 @@ export default function AppSelect({
   align = "left", // "left" | "right"
   preferUp = false,
   fullWidth = false,
+  radius = 999,
   maxWidth,
   minMenuWidth = 200,
   className = "",
@@ -88,7 +89,7 @@ export default function AppSelect({
   const triggerStyle = {
     height,
     padding: size === "sm" ? "0 10px" : "0 12px",
-    borderRadius: 999,
+    borderRadius: radius,
     border: isGlass
       ? "1px solid rgba(255,255,255,0.18)"
       : isGhost

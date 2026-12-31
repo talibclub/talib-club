@@ -206,7 +206,7 @@ export default function Library({ go, authState, ctx }) {
         description="ดาวน์โหลด PDF หนังสือ ตำรา และวารสารอิสลามวิชาการ ฟรี จาก Talib Club"
         canonical={`${BASE_URL}/library`}
       />
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12, marginBottom: loading ? 4 : 20 }}>
+      <div className="library-header-row" style={{ marginBottom: loading ? 4 : 20 }}>
         <div>
           <h1 style={{ marginBottom: 6 }}>ห้องสมุด</h1>
           <p style={{ margin: 0 }}>หนังสือ วารสาร และสื่อดาวน์โหลดของ Talib Club</p>
@@ -215,26 +215,11 @@ export default function Library({ go, authState, ctx }) {
           href={ALMAKTABAH_URL}
           target="_blank"
           rel="noopener noreferrer"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 10,
-            padding: "10px 14px",
-            borderRadius: 14,
-            background: "var(--card)",
-            border: "0.5px solid var(--br)",
-            color: "var(--text)",
-            fontSize: 13,
-            fontWeight: 500,
-            textDecoration: "none",
-            flex: "1 1 280px",
-            maxWidth: 380,
-          }}
+          className="library-partner-card"
         >
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-            <span style={{ width: 28, height: 28, borderRadius: 8, background: "var(--teal-bg)", color: "var(--teal)", display: "grid", placeItems: "center", flexShrink: 0 }}>
-              <i className="ti ti-books" style={{ fontSize: 15 }} />
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 9, minWidth: 0 }}>
+            <span style={{ width: 30, height: 30, borderRadius: 9, background: "var(--teal-bg)", color: "var(--teal)", display: "grid", placeItems: "center", flexShrink: 0 }}>
+              <i className="ti ti-books" style={{ fontSize: 16 }} />
             </span>
             <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
               คลังเพิ่มเติม: <strong>อัลมักตะบะฮ์ อัษรียะฮ์</strong>

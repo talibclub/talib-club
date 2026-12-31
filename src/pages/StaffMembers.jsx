@@ -304,7 +304,7 @@ export default function StaffMembers({ authState, go }) {
       {/* Balanced Filter & Search Bar */}
       <div className="card staff-members-toolbar">
         <div className="staff-members-search-row">
-          <div className="dl-search-wrap" style={{ flex: "1 1 240px" }}>
+          <div className="dl-search-wrap">
             <i className="ti ti-search dl-search-icon" aria-hidden="true" />
             <input
               type="text"
@@ -331,7 +331,10 @@ export default function StaffMembers({ authState, go }) {
               value={sortBy}
               onChange={(val) => setSortBy(val)}
               ariaLabel="เรียงลำดับสมาชิก"
-              size="sm"
+              icon="ti-arrows-sort"
+              size="md"
+              radius={10}
+              fullWidth
               minMenuWidth={180}
               align="right"
               options={[
