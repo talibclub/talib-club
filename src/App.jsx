@@ -346,6 +346,7 @@ export default function App() {
     }
   }, [location.pathname, location.search, navigate])
 
+  const [countdownDismissed, setCountdownDismissed] = useState(false)
   const showNav = !NAV_HIDDEN_PAGES.has(page)
   const showFooter = !FOOTER_HIDDEN_PAGES.has(page)
   const showBottomNav = !BOTTOM_NAV_HIDDEN_PAGES.has(page)
@@ -370,31 +371,57 @@ export default function App() {
       )}
       <GlobalSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} go={go} />
       <FeedbackModal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} authState={authState} />
-      {countdownText && (
+      {countdownText && showNav && !countdownDismissed && (
         <div
           className="countdown-banner"
           onClick={() => go("reader")}
           style={{
             background: "linear-gradient(135deg, #dc2626, #991b1b)",
             color: "#fff",
-            padding: "10px 20px",
+            padding: "8px 40px 8px 16px",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            gap: 10,
+            gap: 8,
             cursor: "pointer",
             fontFamily: "'Prompt', sans-serif",
-            fontSize: 14,
+            fontSize: 13,
             fontWeight: 500,
-            boxShadow: "0 4px 20px rgba(220, 38, 38, 0.3)",
+            boxShadow: "0 4px 20px rgba(220, 38, 38, 0.25)",
             position: "sticky",
             top: 58,
             zIndex: 99,
           }}
         >
-          <i className="ti ti-alert-triangle" style={{ fontSize: 18, animation: "countdown-pulse 1s infinite" }} />
-          <span>⏰ เหลือเวลาอีก <strong style={{ fontSize: 20, fontFamily: "monospace", letterSpacing: 2, margin: "0 4px" }}>{countdownText}</strong> รีบอ่านหนังสือเพื่อรักษา Streak!</span>
-          <i className="ti ti-chevron-right" style={{ fontSize: 14, opacity: 0.7 }} />
+          <i className="ti ti-alert-triangle" style={{ fontSize: 16, animation: "countdown-pulse 1s infinite", flexShrink: 0 }} />
+          <span>เหลือเวลาอีก <strong style={{ fontSize: 16, fontFamily: "monospace", letterSpacing: 1.5, margin: "0 4px" }}>{countdownText}</strong> รีบอ่านหนังสือเพื่อรักษา Streak!</span>
+          <i className="ti ti-chevron-right" style={{ fontSize: 14, opacity: 0.75, flexShrink: 0 }} />
+          <button
+            type="button"
+            aria-label="ซ่อนแถบแจ้งเตือน Streak"
+            title="ซ่อนชั่วคราว"
+            onClick={(e) => {
+              e.stopPropagation()
+              setCountdownDismissed(true)
+            }}
+            style={{
+              position: "absolute",
+              right: 10,
+              top: "50%",
+              transform: "translateY(-50%)",
+              width: 26,
+              height: 26,
+              borderRadius: "50%",
+              border: "none",
+              background: "rgba(255,255,255,0.18)",
+              color: "#fff",
+              display: "grid",
+              placeItems: "center",
+              cursor: "pointer",
+            }}
+          >
+            <i className="ti ti-x" style={{ fontSize: 14 }} />
+          </button>
         </div>
       )}
       <main className={page === "duas" ? "sanctuary-main" : `${WIDE_PAGES.has(page) ? "wide" : ""} fade-in-active`}>

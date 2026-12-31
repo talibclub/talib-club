@@ -426,7 +426,8 @@ a,
 }
 
 /* Immersive Pure Mushaf Reading Mode — Hide Top & Bottom Bars Until User Requests Them */
-body.mushaf-immersive:not(.mushaf-chrome-visible) .app > nav {
+body.mushaf-immersive:not(.mushaf-chrome-visible) .app > nav,
+body.mushaf-immersive:not(.mushaf-chrome-visible) .countdown-banner {
   display: none !important;
 }
 
