@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import DOMPurify from "dompurify"
 import { useAudio } from '../../../context/AudioContext.jsx';
 import { SURA_LIST } from '../../../data/surahs.js';
 import { stripTajweedTags } from '../utils/quranUtils.js';
+import IslamicShareCardModal from '../../../components/IslamicShareCardModal.jsx';
 
 export default function AyahMenuModal({
   activeAyahMenu,
@@ -21,8 +22,14 @@ export default function AyahMenuModal({
   handleOpenBookmarkModal
 }) {
   const { playingAudio, audioState, play, pause, resume } = useAudio();
+  const [shareOpen, setShareOpen] = useState(false);
 
   if (!activeAyahMenu) return null;
+
+  const suraInfo = SURA_LIST.find(s => Number(s.number) === Number(activeAyahMenu.sura));
+  const rawArabicPlain = stripTajweedTags(activeAyahMenu.verse?.arabic_text_tajweed || activeAyahMenu.arabicText || "");
+  const shareTranslation = modalDetails?.translation || (getVerseTranslation ? getVerseTranslation(activeAyahMenu.sura, activeAyahMenu.aya) : "");
+  const suraDisplayName = suraInfo?.thaiName || suraInfo?.englishName || activeAyahMenu.sura;
 
   return (
     <>
@@ -42,22 +49,36 @@ export default function AyahMenuModal({
           <div className="card" style={{
             maxWidth: 480,
             width: "100%",
-            padding: 24,
+            padding: 20,
+            borderRadius: 20,
             display: "flex",
             flexDirection: "column",
-            gap: 16,
-            background: "var(--quran-card-bg)",
-            border: "0.5px solid var(--quran-br)",
-            boxShadow: "0 15px 35px rgba(0, 0, 0, 0.25)",
+            gap: 14,
+            background: "var(--card)",
+            border: "0.5px solid var(--br)",
+            boxShadow: "0 18px 42px rgba(0, 0, 0, 0.25)",
             animation: "scaleUp 0.15s cubic-bezier(0.16, 1, 0.3, 1)"
           }} onClick={e => e.stopPropagation()}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "0.5px solid var(--quran-br2)", paddingBottom: 10 }}>
-              <span style={{ fontSize: 12, color: "var(--quran-t2)", fontWeight: 600, fontFamily: "'Prompt', sans-serif" }}>
-                ซูเราะฮ์ {SURA_LIST.find(s => Number(s.number) === Number(activeAyahMenu.sura))?.englishName} อายะฮ์ที่ {activeAyahMenu.aya}
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "0.5px solid var(--br2)", paddingBottom: 10 }}>
+              <span style={{ fontSize: 13, color: "var(--text)", fontWeight: 600, fontFamily: "'Prompt', sans-serif" }}>
+                ซูเราะฮ์{suraDisplayName} · อายะฮ์ที่ {activeAyahMenu.aya}
               </span>
               <button
+                type="button"
                 onClick={() => setActiveAyahMenu(null)}
-                style={{ background: "none", border: "none", color: "var(--quran-t3)", cursor: "pointer", fontSize: 16 }}
+                aria-label="ปิด"
+                style={{
+                  width: 30,
+                  height: 30,
+                  borderRadius: "50%",
+                  border: "0.5px solid var(--br)",
+                  background: "var(--bg2)",
+                  color: "var(--t2)",
+                  display: "grid",
+                  placeItems: "center",
+                  cursor: "pointer",
+                  fontSize: 15,
+                }}
               >
                 <i className="ti ti-x"></i>
               </button>
@@ -152,65 +173,98 @@ export default function AyahMenuModal({
               )}
             </div>
 
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              {/* คั่นหน้า / ยกเลิกคั่นหน้า */}
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <button
+                type="button"
                 className="btn btn-teal"
                 style={{
                   width: "100%",
-                  fontSize: 12,
+                  fontSize: 12.5,
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
                   gap: 8,
-                  padding: "10px 0"
+                  padding: "10px 0",
+                  borderRadius: 12,
                 }}
                 onClick={() => {
                   updateLastRead(activeAyahMenu.sura, activeAyahMenu.aya)
                   setActiveAyahMenu(null)
                 }}
               >
-                <i className={(lastRead?.sura === activeAyahMenu.sura && lastRead?.aya === activeAyahMenu.aya) ? "ti ti-flag-2-filled" : "ti ti-flag-2"} style={{ fontSize: 14 }}></i>
+                <i className={(lastRead?.sura === activeAyahMenu.sura && lastRead?.aya === activeAyahMenu.aya) ? "ti ti-flag-2-filled" : "ti ti-flag-2"} style={{ fontSize: 15 }}></i>
                 {(lastRead?.sura === activeAyahMenu.sura && lastRead?.aya === activeAyahMenu.aya) ? "ยกเลิกคั่นหน้าการอ่านล่าสุด" : "คั่นหน้านี้เป็นจุดอ่านล่าสุด"}
               </button>
 
-              {/* บันทึกข้อคิด */}
-              <button
-                className="btn btn-outline"
-                style={{
-                  width: "100%",
-                  fontSize: 12,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 8,
-                  padding: "10px 0",
-                  borderColor: "var(--quran-br)"
-                }}
-                onClick={() => {
-                  const bookmark = getBookmarkForVerse(activeAyahMenu.aya, activeAyahMenu.sura)
-                  const tr = modalDetails.translation || getVerseTranslation(activeAyahMenu.sura, activeAyahMenu.aya)
-                  handleOpenBookmarkModal(
-                    {
-                      id: activeAyahMenu.verse.id,
-                      sura: activeAyahMenu.sura,
-                      aya: activeAyahMenu.aya,
-                      arabic_text: activeAyahMenu.arabicText,
-                      translation: tr || "เปิดโหมดคำแปลเพื่ออ่านคำแปลและการอธิบายความหมายย่อสำหรับอายะฮ์นี้"
-                    },
-                    bookmark
-                  )
-                  setActiveAyahMenu(null)
-                }}
-              >
-                <i className={getBookmarkForVerse(activeAyahMenu.aya, activeAyahMenu.sura) ? "ti ti-bookmark-filled" : "ti ti-bookmark"} style={{ fontSize: 14 }}></i>
-                {getBookmarkForVerse(activeAyahMenu.aya, activeAyahMenu.sura) ? "แก้ไขหรือลบบันทึกข้อคิด" : "เขียนบันทึกข้อคิด / ประโยชน์"}
-              </button>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  style={{
+                    width: "100%",
+                    fontSize: 12,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 6,
+                    padding: "9px 10px",
+                    borderRadius: 12,
+                  }}
+                  onClick={() => setShareOpen(true)}
+                >
+                  <i className="ti ti-share-3" style={{ fontSize: 14 }}></i>
+                  แชร์การ์ด
+                </button>
+
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  style={{
+                    width: "100%",
+                    fontSize: 12,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 6,
+                    padding: "9px 10px",
+                    borderRadius: 12,
+                    borderColor: "var(--br)",
+                  }}
+                  onClick={() => {
+                    const bookmark = getBookmarkForVerse(activeAyahMenu.aya, activeAyahMenu.sura)
+                    const tr = modalDetails.translation || getVerseTranslation(activeAyahMenu.sura, activeAyahMenu.aya)
+                    handleOpenBookmarkModal(
+                      {
+                        id: activeAyahMenu.verse.id,
+                        sura: activeAyahMenu.sura,
+                        aya: activeAyahMenu.aya,
+                        arabic_text: activeAyahMenu.arabicText,
+                        translation: tr || "เปิดโหมดคำแปลเพื่ออ่านคำแปลและการอธิบายความหมายย่อสำหรับอายะฮ์นี้"
+                      },
+                      bookmark
+                    )
+                    setActiveAyahMenu(null)
+                  }}
+                >
+                  <i className={getBookmarkForVerse(activeAyahMenu.aya, activeAyahMenu.sura) ? "ti ti-bookmark-filled" : "ti ti-bookmark"} style={{ fontSize: 14 }}></i>
+                  {getBookmarkForVerse(activeAyahMenu.aya, activeAyahMenu.sura) ? "แก้ไขบันทึก" : "บันทึกข้อคิด"}
+                </button>
+              </div>
             </div>
           </div>
         </div>,
-        document.querySelector(".app") || document.body
+        document.body
       )}
+      <IslamicShareCardModal
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        kind="quran"
+        badgeText="อัลกุรอานอัลกะรีม"
+        titleText={`ซูเราะฮ์${suraDisplayName} (${activeAyahMenu.sura}:${activeAyahMenu.aya})`}
+        arabicText={rawArabicPlain}
+        translationText={shareTranslation}
+        referenceText={`ซูเราะฮ์${suraDisplayName} [${activeAyahMenu.sura}:${activeAyahMenu.aya}]`}
+      />
     </>
   );
 }

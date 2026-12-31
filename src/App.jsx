@@ -12,6 +12,9 @@ import AppInstallSheet from "./components/AppInstallSheet.jsx"
 import ApkUpdateBanner from "./components/ApkUpdateBanner.jsx"
 import "./styles/install-sheet.css"
 import { useAudio } from "./context/AudioContext.jsx"
+import QuranAmbientPlayer from "./components/QuranAmbientPlayer.jsx"
+import AppSelect from "./components/AppSelect.jsx"
+import AudioScrubBar from "./components/AudioScrubBar.jsx"
 import { getPagePath } from "./utils/url.js"
 import { addDoc, collection, serverTimestamp } from "firebase/firestore"
 import { db } from "./lib/firebase.js"
@@ -112,6 +115,7 @@ const urlToPage = {
   "books": "books",
   "book-register": "book-register",
   "duas": "duas",
+  "prayer": "prayer",
 }
 
 export default function App() {
@@ -141,7 +145,29 @@ export default function App() {
   const [countdownText, setCountdownText] = useState("")
   const [searchOpen, setSearchOpen] = useState(false)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
-  const { playingAudio, audioState, autoplayNext, setAutoplayNext, pause, resume, stop } = useAudio()
+  const {
+    playingAudio,
+    audioState,
+    autoplayNext,
+    setAutoplayNext,
+    reciterId,
+    setReciter,
+    reciters,
+    playbackRate,
+    setPlaybackRate,
+    currentTime,
+    duration,
+    seek,
+    muted,
+    toggleMute,
+    ambientOpen,
+    setAmbientOpen,
+    nextTrack,
+    prevTrack,
+    pause,
+    resume,
+    stop,
+  } = useAudio()
 
   // Global Cmd+K / Ctrl+K shortcut for search (uses e.code so Thai/Arabic keyboard layouts work too!)
   useEffect(() => {
@@ -463,71 +489,274 @@ export default function App() {
       {page !== "reader" && page !== "duas" && page !== "article" && page !== "quran" && !playingAudio && <ScrollToTopFab />}
       {showBottomNav && <MobileBottomNav page={page} go={go} isLoggedIn={!!authState?.user} />}
       {playingAudio && (
-        <div className="floating-audio-player" style={{
-          position: "fixed",
-          bottom: 24,
-          right: 24,
-          zIndex: 9999,
-          background: "var(--card)",
-          border: "1.5px solid var(--teal)",
-          borderRadius: 16,
-          boxShadow: "0 10px 30px rgba(13, 148, 136, 0.25)",
-          padding: "12px 18px",
-          display: "flex",
-          alignItems: "center",
-          gap: 16,
-          animation: "pageFadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1)",
-          fontFamily: "'Prompt', sans-serif",
-          maxWidth: "calc(100vw - 48px)",
-          boxSizing: "border-box",
-        }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <div style={{
-              width: 38,
-              height: 38,
-              borderRadius: "50%",
-              background: "var(--teal-bg)",
-              color: "var(--teal)",
-              display: "grid",
-              placeItems: "center",
-              fontSize: 16,
-              animation: audioState === "playing" ? "countdown-pulse 2s infinite" : "none"
-            }}>
-              <i className="ti ti-music"></i>
+        <div
+          className="floating-audio-player"
+          style={{
+            position: "fixed",
+            bottom: showBottomNav ? 70 : 18,
+            left: "50%",
+            transform: "translateX(-50%)",
+            zIndex: 9999,
+            width: "min(680px, calc(100vw - 24px))",
+            background: "color-mix(in srgb, var(--card) 94%, transparent)",
+            backdropFilter: "blur(18px)",
+            WebkitBackdropFilter: "blur(18px)",
+            border: "0.5px solid var(--br)",
+            borderRadius: 18,
+            boxShadow: "0 16px 42px rgba(0, 0, 0, 0.16)",
+            padding: "10px 16px 11px",
+            display: "flex",
+            flexDirection: "column",
+            gap: 8,
+            fontFamily: "'Prompt', sans-serif",
+            boxSizing: "border-box",
+          }}
+        >
+          {/* Top Row: YouTube / Spotify Interactive Timeline Scrub Bar */}
+          <AudioScrubBar
+            currentTime={currentTime}
+            duration={duration}
+            onSeek={seek}
+            compact
+          />
+
+          {/* Bottom Row: 3-Zone International Media Dock */}
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+            {/* Left: Track & Qari */}
+            <div style={{ display: "flex", alignItems: "center", gap: 9, minWidth: 0, flex: "1 1 180px" }}>
+              <div
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 10,
+                  background: "var(--teal-bg)",
+                  color: "var(--teal)",
+                  display: "grid",
+                  placeItems: "center",
+                  fontSize: 16,
+                  flexShrink: 0,
+                }}
+              >
+                <i className="ti ti-wave-sine" />
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <strong
+                  style={{
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                    color: "var(--text)",
+                    whiteSpace: "nowrap",
+                    display: "block",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    maxWidth: 190,
+                  }}
+                >
+                  {playingAudio.suraName} [{playingAudio.sura}:{playingAudio.aya}]
+                </strong>
+                <AppSelect
+                  value={reciterId}
+                  onChange={setReciter}
+                  ariaLabel="เลือกกอรีอัลกุรอาน"
+                  size="sm"
+                  variant="ghost"
+                  preferUp
+                  maxWidth={180}
+                  minMenuWidth={240}
+                  options={reciters.map((r) => ({
+                    value: r.id,
+                    label: r.nameTh,
+                    sublabel: r.name,
+                  }))}
+                />
+              </div>
             </div>
-            <div>
-              <span style={{ fontSize: 9, color: "var(--t3)", display: "block", textTransform: "uppercase", letterSpacing: 0.5 }}>กำลังฟังเสียงอ่าน 📖</span>
-              <strong style={{ fontSize: 13, color: "var(--text)" }}>
-                ซูเราะฮ์ {playingAudio.suraName} [{playingAudio.sura}:{playingAudio.aya}]
-              </strong>
+
+            {/* Center: Core Transport Controls */}
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <button
+                type="button"
+                onClick={prevTrack}
+                title="อายะฮ์ก่อนหน้า"
+                aria-label="อายะฮ์ก่อนหน้า"
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: "50%",
+                  border: "none",
+                  background: "transparent",
+                  color: "var(--t2)",
+                  display: "grid",
+                  placeItems: "center",
+                  cursor: "pointer",
+                }}
+              >
+                <i className="ti ti-player-skip-back-filled" style={{ fontSize: 15 }} />
+              </button>
+
+              <button
+                type="button"
+                onClick={audioState === "playing" ? pause : resume}
+                title={audioState === "playing" ? "หยุดชั่วคราว" : "เล่นต่อ"}
+                aria-label={audioState === "playing" ? "หยุดชั่วคราว" : "เล่นต่อ"}
+                style={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: "50%",
+                  border: "none",
+                  background: "var(--teal)",
+                  color: "#fff",
+                  display: "grid",
+                  placeItems: "center",
+                  cursor: "pointer",
+                  boxShadow: "0 4px 12px rgba(15, 110, 86, 0.28)",
+                }}
+              >
+                <i
+                  className={`ti ${
+                    audioState === "playing" ? "ti-player-pause-filled" : "ti-player-play-filled"
+                  }`}
+                  style={{ fontSize: 16 }}
+                />
+              </button>
+
+              <button
+                type="button"
+                onClick={nextTrack}
+                title="อายะฮ์ถัดไป"
+                aria-label="อายะฮ์ถัดไป"
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: "50%",
+                  border: "none",
+                  background: "transparent",
+                  color: "var(--t2)",
+                  display: "grid",
+                  placeItems: "center",
+                  cursor: "pointer",
+                }}
+              >
+                <i className="ti ti-player-skip-forward-filled" style={{ fontSize: 15 }} />
+              </button>
             </div>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer", fontSize: 11, color: "var(--t2)", userSelect: "none" }}>
-              <input
-                type="checkbox"
-                checked={autoplayNext}
-                onChange={(e) => setAutoplayNext(e.target.checked)}
-                style={{ cursor: "pointer", accentColor: "var(--teal)" }}
-              />
-              <span>เล่นอายะฮ์ถัดไป</span>
-            </label>
-            <div style={{ width: 1, height: 16, background: "var(--br2)", margin: "0 4px" }} />
-            {audioState === "playing" ? (
-              <button className="btn btn-outline btn-sm" onClick={pause} style={{ padding: "4px 8px", borderRadius: 8, display: "grid", placeItems: "center", background: "none", border: "1px solid var(--br)" }}>
-                <i className="ti ti-player-pause" style={{ fontSize: 14 }}></i>
+
+            {/* Right: Speed, Repeat, Mute, Ambient, Close */}
+            <div className="fap-utils" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+              <button
+                type="button"
+                onClick={() => {
+                  const rates = [0.85, 1, 1.15, 1.25, 1.5]
+                  const idx = rates.indexOf(playbackRate)
+                  setPlaybackRate(rates[(idx + 1) % rates.length])
+                }}
+                title="ปรับความเร็วเสียง"
+                style={{
+                  height: 28,
+                  padding: "0 8px",
+                  borderRadius: 999,
+                  border: "0.5px solid var(--br)",
+                  background: "var(--bg2)",
+                  color: "var(--t2)",
+                  fontSize: 11,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                  fontFamily: "inherit",
+                  fontVariantNumeric: "tabular-nums",
+                }}
+              >
+                {playbackRate}x
               </button>
-            ) : (
-              <button className="btn btn-teal btn-sm" onClick={resume} style={{ padding: "4px 8px", borderRadius: 8, display: "grid", placeItems: "center" }}>
-                <i className="ti ti-player-play" style={{ fontSize: 14 }}></i>
+
+              <button
+                type="button"
+                onClick={() => setAutoplayNext(!autoplayNext)}
+                title={autoplayNext ? "เล่นต่อเนื่อง: เปิด" : "เล่นต่อเนื่อง: ปิด"}
+                style={{
+                  width: 30,
+                  height: 30,
+                  borderRadius: "50%",
+                  border: "none",
+                  background: autoplayNext ? "var(--teal-bg)" : "transparent",
+                  color: autoplayNext ? "var(--teal)" : "var(--t3)",
+                  display: "grid",
+                  placeItems: "center",
+                  cursor: "pointer",
+                }}
+              >
+                <i className="ti ti-repeat" style={{ fontSize: 15 }} />
               </button>
-            )}
-            <button className="btn btn-outline btn-sm" onClick={stop} style={{ padding: "4px 8px", borderRadius: 8, color: "var(--red)", borderColor: "rgba(220,38,38,0.2)", display: "grid", placeItems: "center", background: "none" }}>
-              <i className="ti ti-x" style={{ fontSize: 14 }}></i>
-            </button>
+
+              <button
+                type="button"
+                onClick={toggleMute}
+                title={muted ? "เปิดเสียง" : "ปิดเสียง"}
+                style={{
+                  width: 30,
+                  height: 30,
+                  borderRadius: "50%",
+                  border: "none",
+                  background: "transparent",
+                  color: muted ? "var(--red)" : "var(--t2)",
+                  display: "grid",
+                  placeItems: "center",
+                  cursor: "pointer",
+                }}
+              >
+                <i className={`ti ${muted ? "ti-volume-off" : "ti-volume"}`} style={{ fontSize: 15 }} />
+              </button>
+
+              <button
+                type="button"
+                className="fap-ambient-btn"
+                onClick={() => setAmbientOpen(true)}
+                title="โหมดบรรยากาศ (วิดีโอธรรมชาติ)"
+                style={{
+                  height: 30,
+                  padding: "0 10px",
+                  borderRadius: 999,
+                  border: "0.5px solid var(--br)",
+                  background: "var(--bg2)",
+                  color: "var(--teal)",
+                  fontSize: 11.5,
+                  fontWeight: 500,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 4,
+                  cursor: "pointer",
+                  fontFamily: "inherit",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                <i className="ti ti-movie" style={{ fontSize: 14 }} />
+                <span>บรรยากาศ</span>
+              </button>
+
+              <button
+                type="button"
+                className="fap-close-btn"
+                onClick={stop}
+                title="ปิดเครื่องเล่น"
+                aria-label="ปิดเครื่องเล่น"
+                style={{
+                  width: 30,
+                  height: 30,
+                  borderRadius: "50%",
+                  border: "none",
+                  background: "transparent",
+                  color: "var(--t3)",
+                  display: "grid",
+                  placeItems: "center",
+                  cursor: "pointer",
+                }}
+              >
+                <i className="ti ti-x" style={{ fontSize: 16 }} />
+              </button>
+            </div>
           </div>
         </div>
       )}
+      <QuranAmbientPlayer open={ambientOpen} onClose={() => setAmbientOpen(false)} />
       <PWAInstallBanner />
       <ApkUpdateBanner />
       <AppInstallSheet />

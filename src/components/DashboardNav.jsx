@@ -1,99 +1,84 @@
 import React from "react"
 
-export default function DashboardNav({ 
-  setView, 
-  go, 
-  lastRead, 
-  onOpenQuran, 
-  activeBooksCount = 0, 
-  userSavedVersesCount = 0 
+export default function DashboardNav({
+  setView,
+  go,
+  lastRead,
+  onOpenQuran,
+  activeBooksCount = 0,
+  userSavedVersesCount = 0,
 }) {
-  const navItems = [
+  // Grouped into 2 symmetrical editorial grids (6 tiles = 3x2 / 2x3 + 4 tiles = 2x2 / 4x1) — zero orphan dangling card!
+  const learningItems = [
     {
       icon: "ti ti-device-desktop",
       label: "ห้องอ่านหนังสือ & สถิติ",
-      desc: activeBooksCount > 0 
-        ? `กำลังอ่านค้างอยู่ ${activeBooksCount} เล่ม · จับเวลาสะสมไฟและทำภารกิจ` 
-        : "จับเวลาสะสม Streak, ทำภารกิจประจำวัน และร้านค้าไอเทม",
+      desc: activeBooksCount > 0
+        ? `กำลังอ่านค้างอยู่ ${activeBooksCount} เล่ม · สะสม Streak และทำภารกิจ`
+        : "จับเวลาสะสม Streak, ภารกิจประจำวัน และชั้นหนังสือ",
       view: "reader",
-      colorVar: "var(--teal)",
-      bgVar: "var(--teal-bg)",
+      featured: true,
     },
     {
       icon: "ti ti-book-2",
       label: "อัลกุรอานของฉัน",
-      desc: lastRead 
-        ? `อ่านค้างไว้: ซูเราะฮ์ ${lastRead.suraName || lastRead.sura} อายะฮ์ ${lastRead.aya}` 
-        : "อ่าน แปลไทย ตัฟซีรย่อ และค้นหาคำสำคัญ",
+      desc: lastRead
+        ? `อ่านค้างไว้: ซูเราะฮ์ ${lastRead.suraName || lastRead.sura} อายะฮ์ ${lastRead.aya}`
+        : "อ่าน แปลไทย ตัฟซีรย่อ และโหมดมุศฮัฟ 15 บรรทัด",
       view: "quran",
-      colorVar: "#f97316",
-      bgVar: "rgba(249,115,22,0.1)",
     },
     {
       icon: "ti ti-notebook",
       label: "อายะฮ์ที่บันทึกไว้",
-      desc: userSavedVersesCount > 0 
-        ? `บันทึกข้อคิดไว้แล้ว ${userSavedVersesCount} อายะฮ์` 
-        : "ข้อคิดและประโยชน์จากอัลกุรอาน",
+      desc: userSavedVersesCount > 0
+        ? `บันทึกข้อคิดไว้แล้ว ${userSavedVersesCount} อายะฮ์`
+        : "ข้อคิดและประโยชน์ที่จดบันทึกจากอัลกุรอาน",
       view: "saved-verses",
-      colorVar: "#60a5fa",
-      bgVar: "rgba(96,165,250,0.1)",
     },
     {
       icon: "ti ti-bookmark",
       label: "บทความที่บันทึกไว้",
-      desc: "บทความที่กดบันทึกไว้เพื่ออ่านภายหลัง",
+      desc: "บทความและงานแปลที่กดบันทึกไว้อ่านภายหลัง",
       view: "saved-articles",
-      colorVar: "#f59e0b",
-      bgVar: "rgba(245,158,11,0.1)",
-    },
-    {
-      icon: "ti ti-crown",
-      label: "ตารางอันดับ (Leaderboard)",
-      desc: "ดูอันดับการรักษาวินัยการอ่านของสมาชิกยอดเยี่ยม",
-      view: "leaderboard",
-      colorVar: "#ec4899",
-      bgVar: "rgba(236,72,153,0.1)",
     },
     {
       icon: "ti ti-feather",
-      label: "สมุดบันทึกข้อคิด (Reflections)",
-      desc: "รวบรวมข้อคิดจากการอ่านหนังสือและอายะฮ์อัลกุรอาน พร้อมการ์ดแบ่งปัน",
+      label: "สมุดบันทึกข้อคิด",
+      desc: "รวบรวมข้อคิดจากการอ่านหนังสือและอายะฮ์พร้อมแชร์",
       view: "reflections",
-      colorVar: "#a855f7",
-      bgVar: "rgba(168,85,247,0.1)",
     },
     {
       icon: "ti ti-books",
-      label: "คลังสมุดโน้ตส่วนตัว (Notebooks)",
-      desc: "สมุดจดบันทึกทั้งหมดของคุณ ทบทวน อ่านอย่างเดียว และส่งออกเป็นรูปภาพ",
+      label: "คลังสมุดโน้ตส่วนตัว",
+      desc: "สมุดจดบันทึกทั้งหมดของคุณและส่งออกเป็นรูปภาพ",
       view: "notebooks",
-      colorVar: "#14b8a6",
-      bgVar: "rgba(20,184,166,0.1)",
+    },
+  ]
+
+  const accountItems = [
+    {
+      icon: "ti ti-crown",
+      label: "ตารางอันดับ",
+      desc: "อันดับการรักษาวินัยการอ่านของสมาชิก",
+      view: "leaderboard",
+    },
+    {
+      icon: "ti ti-gift",
+      label: "แจกหนังสือ",
+      desc: "ลงทะเบียนรับหนังสือจากแคมเปญ Talib Club",
+      view: "books",
+    },
+    {
+      icon: "ti ti-package",
+      label: "ติดตามพัสดุ",
+      desc: "ตรวจสอบสถานะการจัดส่งหนังสือและของรางวัล",
+      view: "tracking",
     },
     {
       icon: "ti ti-user-circle",
       label: "โปรไฟล์ของฉัน",
-      desc: "จัดการข้อมูลบัญชีและรหัสสมาชิก",
+      desc: "จัดการข้อมูลบัญชี รหัสสมาชิก และการแจ้งเตือน",
       view: "profile",
-      colorVar: "#818cf8",
-      bgVar: "rgba(129,140,248,0.1)",
-    },
-    {
-      icon: "ti ti-book",
-      label: "แจกหนังสือ",
-      desc: "ลงทะเบียนรับหนังสือจาก Talib Club",
-      view: "books",
-      colorVar: "#10b981",
-      bgVar: "rgba(16,185,129,0.1)",
-    },
-    {
-      icon: "ti ti-package",
-      label: "ตรวจสอบสถานะพัสดุ",
-      desc: "ติดตามการจัดส่งหนังสือหรือของรางวัลของคุณ",
-      view: "tracking",
-      colorVar: "#8b5cf6",
-      bgVar: "rgba(139,92,246,0.1)",
     },
   ]
 
@@ -115,37 +100,66 @@ export default function DashboardNav({
     }
   }
 
+  const renderTile = (item) => (
+    <button
+      key={item.view}
+      type="button"
+      className="card dashboard-card dashboard-nav-tile"
+      onClick={() => handleClick(item.view)}
+      style={{
+        borderRadius: 16,
+        border: item.featured ? "0.5px solid rgba(15, 110, 86, 0.35)" : "0.5px solid var(--br)",
+      }}
+    >
+      <div
+        style={{
+          width: 40,
+          height: 40,
+          borderRadius: 11,
+          background: item.featured ? "var(--teal)" : "var(--teal-bg)",
+          color: item.featured ? "#fff" : "var(--teal)",
+          display: "grid",
+          placeItems: "center",
+          fontSize: 19,
+          marginBottom: 4,
+        }}
+      >
+        <i className={item.icon} />
+      </div>
+      <h2 style={{ fontSize: 14.5, fontWeight: 600, lineHeight: 1.35, margin: 0 }}>
+        {item.label}
+      </h2>
+      <p style={{ fontSize: 12, fontWeight: 300, color: "var(--t2)", lineHeight: 1.45, margin: 0 }}>
+        {item.desc}
+      </p>
+    </button>
+  )
+
   return (
-    <div className="dashboard-nav-grid">
-      {navItems.map((item) => (
-        <button
-          key={item.view}
-          className="card dashboard-card dashboard-nav-tile"
-          onClick={() => handleClick(item.view)}
+    <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
+      <section>
+        <h3 style={{ fontSize: 12.5, fontWeight: 600, color: "var(--t3)", letterSpacing: "0.02em", margin: "0 0 10px" }}>
+          การเรียนรู้และบันทึกส่วนตัว
+        </h3>
+        <div className="dashboard-nav-grid">
+          {learningItems.map(renderTile)}
+        </div>
+      </section>
+
+      <section>
+        <h3 style={{ fontSize: 12.5, fontWeight: 600, color: "var(--t3)", letterSpacing: "0.02em", margin: "0 0 10px" }}>
+          บัญชีและบริการสมาชิก
+        </h3>
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
+            gap: 12,
+          }}
         >
-          <div
-            style={{
-              width: 48,
-              height: 48,
-              borderRadius: 14,
-              background: item.bgVar,
-              color: item.colorVar,
-              display: "grid",
-              placeItems: "center",
-              fontSize: 22,
-              marginBottom: 4,
-            }}
-          >
-            <i className={item.icon} />
-          </div>
-          <h2 style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.3 }}>
-            {item.label}
-          </h2>
-          <p style={{ fontSize: 12, fontWeight: 300, color: "var(--t2)", lineHeight: 1.4 }}>
-            {item.desc}
-          </p>
-        </button>
-      ))}
+          {accountItems.map(renderTile)}
+        </div>
+      </section>
     </div>
   )
 }

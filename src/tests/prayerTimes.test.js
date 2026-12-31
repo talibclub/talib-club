@@ -41,4 +41,18 @@ describe("prayerTimes astronomical & Hijri utilities", () => {
     const hijri = formatHijriDateTh(new Date(2026, 11, 23), 0)
     expect(hijri).toContain("ฮ.ศ.")
   })
+
+  it("rolls over Hijri day at Maghrib instead of midnight", () => {
+    const maghribMin = 18 * 60 + 5 // 18:05
+    const beforeMaghrib = new Date(2026, 11, 23, 18, 4, 0)
+    const atMaghrib = new Date(2026, 11, 23, 18, 5, 0)
+    const afterMaghrib = new Date(2026, 11, 23, 21, 30, 0)
+
+    const dayBase = formatHijriDateTh(beforeMaghrib, 0, maghribMin)
+    const dayNextExpected = formatHijriDateTh(new Date(2026, 11, 24, 10, 0, 0), 0, maghribMin)
+
+    expect(dayBase).not.toBe(dayNextExpected)
+    expect(formatHijriDateTh(atMaghrib, 0, maghribMin)).toBe(dayNextExpected)
+    expect(formatHijriDateTh(afterMaghrib, 0, maghribMin)).toBe(dayNextExpected)
+  })
 })

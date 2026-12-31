@@ -249,13 +249,13 @@ public class WidgetConfigActivity extends Activity {
         previewBox.setBackgroundResource(p.bgRes);
         previewInner.setBackgroundResource(p.innerCardRes);
 
+        double lat = WidgetPrefs.getLat(this);
+        double lng = WidgetPrefs.getLng(this);
         int offset = WidgetPrefs.getHijriOffset(this);
-        String hijri = PrayerTimeCalculator.formatHijriDateTh(offset);
+        String hijri = PrayerTimeCalculator.formatHijriDateTh(offset, lat, lng);
         String offsetLabel = offset == 0 ? "ปกติ" : (offset > 0 ? "+" + offset + " วัน" : offset + " วัน");
         hijriPreview.setText(hijri + " (" + offsetLabel + ")");
 
-        double lat = WidgetPrefs.getLat(this);
-        double lng = WidgetPrefs.getLng(this);
         String city = WidgetPrefs.getCity(this);
         int qibla = PrayerTimeCalculator.calculateQiblaBearing(lat, lng);
         PrayerTimeCalculator.DayTimes dt = PrayerTimeCalculator.calculateForToday(lat, lng);

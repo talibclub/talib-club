@@ -101,9 +101,12 @@ export function formatCountdownTh(diffMinutes) {
   return `อีก ${Math.max(1, m)} นาที`
 }
 
-export function formatHijriDateTh(date = new Date(), dayOffset = 0) {
+export function formatHijriDateTh(date = new Date(), dayOffset = 0, maghribMinutes = null) {
   const d = new Date(date.getTime())
-  d.setDate(d.getDate() + dayOffset)
+  const nowMinutes = d.getHours() * 60 + d.getMinutes()
+  const maghribShift =
+    Number.isFinite(maghribMinutes) && nowMinutes >= maghribMinutes ? 1 : 0
+  d.setDate(d.getDate() + dayOffset + maghribShift)
   const jd = Math.floor(julianDate(d.getFullYear(), d.getMonth() + 1, d.getDate()) + 0.5)
   let l = jd - 1948440 + 10632
   const n = Math.floor((l - 1) / 10631)

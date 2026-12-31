@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
+import AppSelect from "../components/AppSelect.jsx"
 import {
   PRAYER_NAMES_TH,
   THAI_PRESET_CITIES,
@@ -36,9 +37,12 @@ export default function Prayer({ go }) {
     () => calculateQiblaBearing(coords.lat, coords.lng),
     [coords.lat, coords.lng]
   )
-  const hijriDate = useMemo(() => formatHijriDateTh(now, hijriOffset), [now, hijriOffset])
-
   const curMin = now.getHours() * 60 + now.getMinutes()
+  const isAfterMaghrib = curMin >= prayerMinutes[3]
+  const hijriDate = useMemo(
+    () => formatHijriDateTh(now, hijriOffset, prayerMinutes[3]),
+    [now, hijriOffset, prayerMinutes]
+  )
   let nextIndex = 0
   let diffMinutes = 0
   let foundNext = false
@@ -126,33 +130,41 @@ export default function Prayer({ go }) {
   const arrowRotation = heading != null ? (qiblaBearing - heading + 360) % 360 : qiblaBearing
 
   return (
-    <div style={{ maxWidth: 720, margin: "0 auto", padding: "20px 16px 80px" }}>
-      <div className="card" style={{ padding: 20, marginBottom: 16 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
+    <div style={{ maxWidth: 820, margin: "0 auto", padding: "4px 0 64px" }}>
+      {/* Unified Editorial Page Header */}
+      <div style={{ marginBottom: 20 }}>
+        <h1 style={{ fontSize: "clamp(24px, 3.6vw, 30px)", margin: "0 0 6px" }}>เวลาละหมาด &amp; ทิศกิบลัต</h1>
+        <p style={{ margin: 0, fontSize: 14.5, color: "var(--t2)" }}>
+          สูตรมาตรฐานสำนักจุฬาราชมนตรี (20° / 18°) · {coords.name}
+        </p>
+      </div>
+
+      <div className="card" style={{ padding: 20, marginBottom: 16, borderRadius: 18 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
           <div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: "var(--teal)" }}>
+            <div style={{ fontSize: 12.5, fontWeight: 600, color: "var(--teal)" }}>
               {hijriDate}
             </div>
-            <h1 style={{ fontSize: 22, margin: "4px 0 4px" }}>เวลาละหมาด &amp; ทิศกิบลัต</h1>
-            <div style={{ fontSize: 12, color: "var(--t3)" }}>
-              สูตรมาตรฐานสำนักจุฬาราชมนตรี (20° / 18°) · {coords.name}
+            <div style={{ fontSize: 12, color: "var(--t3)", marginTop: 2 }}>
+              เปลี่ยนวันฮิจเราะฮ์อัตโนมัติตอนเวลามัฆริบ ({formatMinutes(prayerMinutes[3])})
             </div>
           </div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button type="button" className="btn btn-teal btn-sm" onClick={detectGps}>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <button type="button" className="btn btn-teal btn-sm" onClick={detectGps} style={{ borderRadius: 999, height: 32, padding: "0 14px" }}>
               <i className="ti ti-current-location" style={{ marginRight: 5 }} />
               ใช้ GPS อัตโนมัติ
             </button>
-            <select
+            <AppSelect
               value={coords.id === "gps" ? "" : coords.id}
-              onChange={(e) => selectCity(e.target.value)}
-              style={{ borderRadius: 10, padding: "6px 10px", fontSize: 12, border: "1px solid var(--br2)", background: "var(--bg)", color: "var(--text)" }}
-            >
-              <option value="" disabled>เลือกจังหวัด</option>
-              {THAI_PRESET_CITIES.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </select>
+              onChange={(val) => selectCity(val)}
+              ariaLabel="เลือกจังหวัด"
+              placeholder="เลือกจังหวัด"
+              icon="ti-map-pin"
+              size="sm"
+              minMenuWidth={190}
+              align="right"
+              options={THAI_PRESET_CITIES.map((c) => ({ value: c.id, label: c.name }))}
+            />
           </div>
         </div>
         {gpsStatus && <div style={{ fontSize: 12, color: "var(--teal)", marginTop: 8 }}>{gpsStatus}</div>}
@@ -198,48 +210,56 @@ export default function Prayer({ go }) {
 
       {/* Qibla Compass + Hijri Adjustment */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 16 }}>
-        <div className="card" style={{ padding: 20, textAlign: "center" }}>
-          <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>เข็มทิศกิบลัต (Qibla)</div>
-          <div style={{ fontSize: 12, color: "var(--t3)", marginBottom: 14 }}>
-            ทิศทางจากตำแหน่งของคุณสู่กะอ์บะฮ์: <strong>{qiblaBearing}°</strong>
-          </div>
-          <div style={{
-            width: 140, height: 140, borderRadius: "50%", margin: "0 auto 14px",
-            border: "2px solid var(--teal)", background: "var(--bg2)",
-            display: "flex", alignItems: "center", justifyContent: "center", position: "relative",
-          }}>
-            <span style={{ position: "absolute", top: 6, fontSize: 11, fontWeight: 700, color: "var(--t3)" }}>N</span>
-            <svg width="56" height="56" viewBox="0 0 24 24" style={{ transform: `rotate(${arrowRotation}deg)`, transition: "transform 0.2s ease-out" }}>
-              <path d="M12 2L17 20L12 16.5L7 20L12 2Z" fill="var(--teal)" />
-            </svg>
-          </div>
-          {!compassActive ? (
-            <button type="button" className="btn btn-outline btn-sm" onClick={enableCompass}>
-              <i className="ti ti-compass" style={{ marginRight: 5 }} />
-              เปิดเข็มทิศหมุนสด (มือถือ)
-            </button>
-          ) : (
-            <div style={{ fontSize: 12, color: "var(--teal)" }}>
-              {heading != null ? `เข็มทิศทำงานอยู่ (ทิศเหนือ ${Math.round(heading)}°)` : "ถือมือถือขนานกับพื้นเพื่อหมุนเข็มทิศ"}
+        <div className="card" style={{ padding: 20, borderRadius: 18, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+          <div>
+            <div style={{ fontSize: 14.5, fontWeight: 600, marginBottom: 4 }}>เข็มทิศกิบลัต (Qibla)</div>
+            <div style={{ fontSize: 12, color: "var(--t3)", marginBottom: 16 }}>
+              ทิศทางจากตำแหน่งของคุณสู่กะอ์บะฮ์: <strong style={{ color: "var(--text)" }}>{qiblaBearing}°</strong>
             </div>
-          )}
+          </div>
+          <div style={{ textAlign: "center" }}>
+            <div style={{
+              width: 136, height: 136, borderRadius: "50%", margin: "0 auto 14px",
+              border: "1.5px solid var(--teal)", background: "var(--bg2)",
+              display: "flex", alignItems: "center", justifyContent: "center", position: "relative",
+            }}>
+              <span style={{ position: "absolute", top: 6, fontSize: 10.5, fontWeight: 700, color: "var(--t3)" }}>N</span>
+              <svg width="52" height="52" viewBox="0 0 24 24" style={{ transform: `rotate(${arrowRotation}deg)`, transition: "transform 0.2s ease-out" }}>
+                <path d="M12 2L17 20L12 16.5L7 20L12 2Z" fill="var(--teal)" />
+              </svg>
+            </div>
+            {!compassActive ? (
+              <button type="button" className="btn btn-outline btn-sm" onClick={enableCompass} style={{ borderRadius: 999 }}>
+                <i className="ti ti-compass" style={{ marginRight: 5 }} />
+                เปิดเข็มทิศหมุนสด (มือถือ)
+              </button>
+            ) : (
+              <div style={{ fontSize: 12, color: "var(--teal)" }}>
+                {heading != null ? `เข็มทิศทำงานอยู่ (ทิศเหนือ ${Math.round(heading)}°)` : "ถือมือถือขนานกับพื้นเพื่อหมุนเข็มทิศ"}
+              </div>
+            )}
+          </div>
         </div>
 
-        <div className="card" style={{ padding: 20, display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 12 }}>
+        <div className="card" style={{ padding: 20, borderRadius: 18, display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 12 }}>
           <div>
-            <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>ปฏิทินฮิจเราะห์</div>
+            <div style={{ fontSize: 14.5, fontWeight: 600, marginBottom: 4 }}>ปฏิทินฮิจเราะห์</div>
             <div style={{ fontSize: 18, fontWeight: 700, color: "var(--teal)", margin: "6px 0" }}>{hijriDate}</div>
             <div style={{ fontSize: 12, color: "var(--t3)" }}>
+              เปลี่ยนวันอัตโนมัติเมื่อเข้าเวลามัฆริบ ({formatMinutes(prayerMinutes[3])})
+              {isAfterMaghrib ? " · หลังมัฆริบแล้ว (เข้าสู่วันใหม่)" : ""}
+            </div>
+            <div style={{ fontSize: 12, color: "var(--t3)", marginTop: 4 }}>
               ปรับบวก/ลบวันได้เพื่อให้ตรงกับประกาศดูดวงจันทร์ของสำนักจุฬาราชมนตรี
             </div>
             <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
-              <button type="button" className="btn btn-outline btn-sm" onClick={() => adjustHijri(-1)}>-1 วัน</button>
-              <button type="button" className="btn btn-outline btn-sm" onClick={() => adjustHijri(0 - hijriOffset)}>รีเซ็ต</button>
-              <button type="button" className="btn btn-outline btn-sm" onClick={() => adjustHijri(1)}>+1 วัน</button>
+              <button type="button" className="btn btn-outline btn-sm" style={{ borderRadius: 999 }} onClick={() => adjustHijri(-1)}>-1 วัน</button>
+              <button type="button" className="btn btn-outline btn-sm" style={{ borderRadius: 999 }} onClick={() => adjustHijri(0 - hijriOffset)}>รีเซ็ต</button>
+              <button type="button" className="btn btn-outline btn-sm" style={{ borderRadius: 999 }} onClick={() => adjustHijri(1)}>+1 วัน</button>
             </div>
           </div>
 
-          <button type="button" className="btn btn-teal" onClick={() => go?.("duas")}>
+          <button type="button" className="btn btn-teal" style={{ borderRadius: 999 }} onClick={() => go?.("duas")}>
             <i className="ti ti-book-2" style={{ marginRight: 6 }} />
             เปิดอัซการ์ &amp; ดุอาอ์หลังละหมาด
           </button>

@@ -226,10 +226,10 @@ export default function Overview({ authState, go, setView, onOpenQuran, onOpenSa
 
   return (
     <div>
-      {/* Member Personal Progress Summary (4-col desktop / 2x2 tablet & mobile) */}
+      {/* Member Personal Progress Summary (4-col desktop / 2x2 tablet & mobile — unified Emerald theme) */}
       <div className="metrics-container member-summary-strip">
         <button type="button" className="card member-metric-card" onClick={() => go("reader")}>
-          <span className="member-metric-icon" style={{ background: "rgba(249,115,22,0.12)", color: "#f97316" }}>
+          <span className="member-metric-icon" style={{ background: "var(--teal-bg)", color: "var(--teal)" }}>
             <i className="ti ti-flame" />
           </span>
           <div>
@@ -249,7 +249,7 @@ export default function Overview({ authState, go, setView, onOpenQuran, onOpenSa
         </button>
 
         <button type="button" className="card member-metric-card" onClick={() => go("reader")}>
-          <span className="member-metric-icon" style={{ background: "rgba(168,85,247,0.12)", color: "#a855f7" }}>
+          <span className="member-metric-icon" style={{ background: "var(--teal-bg)", color: "var(--teal)" }}>
             <i className="ti ti-books" />
           </span>
           <div>
@@ -259,7 +259,7 @@ export default function Overview({ authState, go, setView, onOpenQuran, onOpenSa
         </button>
 
         <button type="button" className="card member-metric-card" onClick={() => onOpenSavedVerses ? onOpenSavedVerses() : setView("saved-verses")}>
-          <span className="member-metric-icon" style={{ background: "rgba(96,165,250,0.12)", color: "#3b82f6" }}>
+          <span className="member-metric-icon" style={{ background: "var(--teal-bg)", color: "var(--teal)" }}>
             <i className="ti ti-bookmark" />
           </span>
           <div>
@@ -321,48 +321,36 @@ export default function Overview({ authState, go, setView, onOpenQuran, onOpenSa
         </div>
         <p style={{ fontSize: 12, color: "var(--t2)", marginBottom: 18 }}>สะสมชั่วโมงการอ่าน ศึกษาพระพจนารถ และรักษาวินัยการเรียนรู้เพื่อปลดล็อครางวัล</p>
 
-        <div className="grid3" style={{ gap: 16 }}>
+        <div className="grid3" style={{ gap: 12 }}>
           {achievements.map(badge => (
             <div
               key={badge.id}
               className={`achievement-row ${badge.unlocked ? "unlocked" : "locked"}`}
               style={{
-                borderColor: badge.unlocked ? badge.color : "var(--br)",
-                boxShadow: badge.unlocked ? `0 4px 14px ${badge.color}15` : "none"
-              }}
-              onMouseEnter={(e) => {
-                if (badge.unlocked) {
-                  e.currentTarget.style.transform = "translateY(-4px)"
-                  e.currentTarget.style.boxShadow = `0 8px 24px ${badge.color}25`
-                }
-              }}
-              onMouseLeave={(e) => {
-                if (badge.unlocked) {
-                  e.currentTarget.style.transform = "translateY(0px)"
-                  e.currentTarget.style.boxShadow = `0 4px 14px ${badge.color}15`
-                }
+                borderRadius: 16,
+                borderColor: badge.unlocked ? "rgba(15, 110, 86, 0.35)" : "var(--br)",
+                boxShadow: "none",
               }}
             >
               <div
                 className="achievement-row-icon"
                 style={{
-                  background: badge.unlocked ? badge.color + "15" : "var(--br2)",
-                  color: badge.unlocked ? badge.color : "var(--t3)",
-                  filter: badge.unlocked ? "none" : "grayscale(100%)",
+                  background: badge.unlocked ? "var(--teal-bg)" : "var(--bg2)",
+                  color: badge.unlocked ? "var(--teal)" : "var(--t3)",
                 }}
               >
                 <i className={badge.icon} />
               </div>
-              <div style={{ flex: 1 }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                   <strong style={{ fontSize: 13, color: badge.unlocked ? "var(--text)" : "var(--t2)" }}>{badge.name}</strong>
                   {badge.unlocked ? (
-                    <i className="ti ti-circle-check" style={{ color: "var(--teal)", fontSize: 14 }}></i>
+                    <i className="ti ti-circle-check-filled" style={{ color: "var(--teal)", fontSize: 14, flexShrink: 0 }}></i>
                   ) : (
-                    <i className="ti ti-lock" style={{ color: "var(--t3)", fontSize: 12 }}></i>
+                    <i className="ti ti-lock" style={{ color: "var(--t3)", fontSize: 12, flexShrink: 0 }}></i>
                   )}
                 </div>
-                <p style={{ fontSize: 11, color: "var(--t2)", marginTop: 4, lineHeight: 1.4 }}>{badge.desc}</p>
+                <p style={{ fontSize: 11.5, color: "var(--t2)", marginTop: 3, lineHeight: 1.45 }}>{badge.desc}</p>
               </div>
             </div>
           ))}

@@ -121,54 +121,203 @@ export default function Auth({ authState, go }) {
         description="เข้าสู่ระบบหรือสมัครสมาชิก Talib Club เพื่อบันทึกบทความ อายะฮ์ ดาวน์โหลดตำราวิชาการ และใช้งานห้องอ่านหนังสือ"
         canonical={`${BASE_URL}/auth`}
       />
-      <div className="auth-intro">
-        <button className="btn btn-outline" onClick={() => go("home")} style={{ marginBottom: 18 }}>
-          <i className="ti ti-arrow-left" style={{ marginRight: 6 }}></i>กลับหน้าเว็บ
-        </button>
-        <h1>{mode === "login" ? "เข้าสู่ระบบ Talib Club" : "สมัครสมาชิก Talib Club"}</h1>
-        <p style={{ marginTop: 8, fontSize: 13, color: "var(--t2)" }}>
-          {mode === "login"
-            ? "เข้าสู่ระบบเพื่อดาวน์โหลดตำรา บันทึกบทความ และสะสมชั่วโมงการอ่านของคุณต่อจากเดิม"
-            : "สร้างบัญชีฟรีเพื่อเก็บคลังบทความ บันทึกข้อคิดอัลกุรอาน และใช้งานห้องอ่านหนังสือพร้อมสมุดโน้ต"}
-        </p>
-      </div>
 
       <form onSubmit={submit} className="card auth-card" noValidate>
-        <div className="auth-tabs" aria-label="เลือกโหมดบัญชี">
-          <button type="button" className={`pill ${mode === "login" ? "on" : ""}`} onClick={() => switchMode("login")}>
+        {/* Minimal Editorial Header — Balanced Copy, Zero Redundant Wordmark */}
+        <div style={{ textAlign: "center", marginBottom: 2 }}>
+          <div
+            style={{
+              width: 42,
+              height: 42,
+              margin: "0 auto 12px",
+              borderRadius: 13,
+              background: "var(--teal-bg)",
+              color: "var(--teal)",
+              display: "grid",
+              placeItems: "center",
+              fontSize: 20,
+            }}
+          >
+            <i className="ti ti-book-2" />
+          </div>
+          <h1 style={{ fontSize: 19, fontWeight: 600, margin: "0 0 6px", color: "var(--text)", letterSpacing: "-0.01em" }}>
+            {mode === "login" ? "ยินดีต้อนรับกลับมา" : "สร้างบัญชีสมาชิกใหม่"}
+          </h1>
+          <p
+            style={{
+              margin: "0 auto",
+              maxWidth: 270,
+              fontSize: 12.5,
+              color: "var(--t2)",
+              lineHeight: 1.6,
+              textWrap: "balance",
+            }}
+          >
+            {mode === "login"
+              ? "ดาวน์โหลดตำรา บันทึกอายะฮ์ และติดตามการอ่านของคุณต่อจากเดิม"
+              : "สมัครฟรีเพื่อบันทึกบทความ ข้อคิดอัลกุรอาน และใช้งานห้องอ่านหนังสือ"}
+          </p>
+        </div>
+
+        {/* Unified 2-Column Segmented Control */}
+        <div
+          role="tablist"
+          aria-label="เลือกโหมดบัญชี"
+          style={{
+            display: "grid",
+            gridTemplateColumns: "1fr 1fr",
+            gap: 3,
+            padding: 3,
+            borderRadius: 12,
+            background: "var(--bg2)",
+            border: "0.5px solid var(--br2)",
+          }}
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "login"}
+            onClick={() => switchMode("login")}
+            style={{
+              height: 36,
+              borderRadius: 9,
+              border: "none",
+              background: mode === "login" ? "var(--card)" : "transparent",
+              color: mode === "login" ? "var(--teal)" : "var(--t2)",
+              boxShadow: mode === "login" ? "0 1px 4px rgba(0,0,0,0.08)" : "none",
+              fontSize: 13,
+              fontWeight: mode === "login" ? 600 : 400,
+              cursor: "pointer",
+              fontFamily: "inherit",
+              transition: "all 0.16s ease",
+            }}
+          >
             เข้าสู่ระบบ
           </button>
-          <button type="button" className={`pill ${mode === "register" ? "on" : ""}`} onClick={() => switchMode("register")}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "register"}
+            onClick={() => switchMode("register")}
+            style={{
+              height: 36,
+              borderRadius: 9,
+              border: "none",
+              background: mode === "register" ? "var(--card)" : "transparent",
+              color: mode === "register" ? "var(--teal)" : "var(--t2)",
+              boxShadow: mode === "register" ? "0 1px 4px rgba(0,0,0,0.08)" : "none",
+              fontSize: 13,
+              fontWeight: mode === "register" ? 600 : 400,
+              cursor: "pointer",
+              fontFamily: "inherit",
+              transition: "all 0.16s ease",
+            }}
+          >
             สมัครสมาชิก
           </button>
+        </div>
+
+        {/* Crisp Tactile Google Sign-In Button */}
+        <button
+          type="button"
+          className="auth-google"
+          disabled={busy}
+          onClick={signInGoogle}
+          style={{
+            height: 44,
+            borderRadius: 12,
+            border: "1px solid var(--br)",
+            background: "var(--card)",
+            color: "var(--text)",
+            fontSize: 13.5,
+            fontWeight: 500,
+            fontFamily: "inherit",
+            cursor: "pointer",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 10,
+            boxShadow: "0 1px 2px rgba(0,0,0,0.03)",
+          }}
+        >
+          <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
+            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
+          </svg>
+          <span>ดำเนินการต่อด้วย Google</span>
+        </button>
+
+        <div className="auth-divider">
+          <span />
+          หรือใช้อีเมลบัญชี
+          <span />
         </div>
 
         {mode === "register" && (
           <label>
             <span style={labelStyle}>ชื่อที่แสดง</span>
-            <input autoComplete="name" value={displayName} onChange={e => setDisplayName(e.target.value)} placeholder="เช่น Ahmad Talib" />
+            <input
+              autoComplete="name"
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+              placeholder="เช่น Ahmad Talib"
+              style={inputStyle}
+            />
           </label>
         )}
 
         <label>
           <span style={labelStyle}>อีเมลบัญชี</span>
-          <input type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="name@example.com" />
+          <input
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="name@example.com"
+            style={inputStyle}
+          />
         </label>
 
-        <label>
-          <span style={labelStyle}>รหัสผ่าน</span>
+        <div>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
+            <label htmlFor="auth-password-input" style={{ ...labelStyle, marginBottom: 0 }}>
+              รหัสผ่าน
+            </label>
+            {mode === "login" && (
+              <button
+                type="button"
+                onClick={forgotPassword}
+                disabled={busy}
+                style={{
+                  border: "none",
+                  background: "transparent",
+                  color: "var(--teal)",
+                  cursor: "pointer",
+                  fontFamily: "'Prompt', sans-serif",
+                  fontSize: 12,
+                  fontWeight: 500,
+                  padding: 0,
+                }}
+              >
+                ลืมรหัสผ่าน?
+              </button>
+            )}
+          </div>
           <div style={{ position: "relative" }}>
             <input
+              id="auth-password-input"
               type={showPassword ? "text" : "password"}
               autoComplete={mode === "login" ? "current-password" : "new-password"}
               value={password}
-              onChange={e => setPassword(e.target.value)}
+              onChange={(e) => setPassword(e.target.value)}
               placeholder="อย่างน้อย 6 ตัวอักษร"
-              style={{ paddingRight: 42 }}
+              style={{ ...inputStyle, paddingRight: 42 }}
             />
             <button
               type="button"
-              onClick={() => setShowPassword(prev => !prev)}
+              onClick={() => setShowPassword((prev) => !prev)}
               aria-label={showPassword ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
               title={showPassword ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
               style={{
@@ -183,48 +332,95 @@ export default function Auth({ authState, go }) {
                 padding: 4,
                 display: "flex",
                 alignItems: "center",
-                justifyContent: "center"
+                justifyContent: "center",
               }}
             >
-              <i className={`ti ${showPassword ? "ti-eye-off" : "ti-eye"}`} style={{ fontSize: 17 }}></i>
+              <i className={`ti ${showPassword ? "ti-eye-off" : "ti-eye"}`} style={{ fontSize: 17 }} />
             </button>
           </div>
-        </label>
-
-        {mode === "login" && (
-          <button type="button" onClick={forgotPassword} disabled={busy} style={{
-            border: "none", background: "transparent", color: "var(--teal)", cursor: "pointer",
-            fontFamily: "'Prompt',sans-serif", fontSize: 12, padding: 0, alignSelf: "flex-start",
-          }}>
-            ลืมรหัสผ่าน?
-          </button>
-        )}
-
-        {status && <div className="auth-info">{status}</div>}
-        {error && <div className="auth-error">{error}</div>}
-
-        <button className="btn btn-main auth-submit" disabled={busy} type="submit">
-          {busy ? "กำลังดำเนินการ..." : mode === "login" ? "เข้าสู่ระบบ" : "สร้างบัญชีสมาชิก"}
-        </button>
-
-        <div className="auth-divider">
-          <span></span>
-          หรือใช้บัญชี Google
-          <span></span>
         </div>
 
-        <button type="button" className="btn auth-google" disabled={busy} onClick={signInGoogle}>
-          <i className="ti ti-brand-google"></i>
-          เข้าสู่ระบบด้วย Google
+        {status && (
+          <div
+            className="auth-info"
+            style={{
+              padding: "9px 12px",
+              borderRadius: 10,
+              background: "var(--teal-bg)",
+              border: "0.5px solid rgba(15, 110, 86, 0.25)",
+            }}
+          >
+            {status}
+          </div>
+        )}
+        {error && (
+          <div
+            className="auth-error"
+            style={{
+              padding: "9px 12px",
+              borderRadius: 10,
+              background: "var(--red-bg, rgba(220,38,38,0.08))",
+              border: "0.5px solid var(--red2, rgba(220,38,38,0.22))",
+            }}
+          >
+            {error}
+          </div>
+        )}
+
+        <button
+          className="btn btn-teal auth-submit"
+          disabled={busy}
+          type="submit"
+          style={{
+            height: 44,
+            borderRadius: 12,
+            fontSize: 13.5,
+            fontWeight: 600,
+          }}
+        >
+          {busy ? "กำลังดำเนินการ..." : mode === "login" ? "เข้าสู่ระบบ" : "สร้างบัญชีสมาชิก"}
         </button>
       </form>
+
+      <div style={{ textAlign: "center", marginTop: 14 }}>
+        <button
+          type="button"
+          onClick={() => go("home")}
+          style={{
+            border: "none",
+            background: "transparent",
+            color: "var(--t3)",
+            fontSize: 12.5,
+            cursor: "pointer",
+            fontFamily: "inherit",
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 5,
+            padding: "6px 12px",
+          }}
+        >
+          <i className="ti ti-arrow-left" style={{ fontSize: 14 }} />
+          กลับหน้าหลัก
+        </button>
+      </div>
     </div>
   )
 }
 
 const labelStyle = {
   display: "block",
-  fontSize: 12,
-  color: "var(--t2)",
+  fontSize: 12.5,
+  fontWeight: 500,
+  color: "var(--text)",
   marginBottom: 6,
+}
+
+const inputStyle = {
+  width: "100%",
+  height: 44,
+  borderRadius: 12,
+  padding: "0 14px",
+  fontSize: 14,
+  background: "var(--card)",
+  border: "1px solid var(--br)",
 }

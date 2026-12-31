@@ -41,6 +41,7 @@ export default function StaffDashboard({ authState, go }) {
         </div>
         <button
           className="btn btn-outline"
+          style={{ borderRadius: 999, height: 36, padding: "0 16px" }}
           onClick={async () => {
             const ok = await confirmAction({
               title: "ออกจากระบบ?",
@@ -65,22 +66,26 @@ export default function StaffDashboard({ authState, go }) {
         <ActionCard icon="ti-users" title="สมาชิก" text="ดูแลสมาชิก สิทธิ์ผู้ใช้งาน และตรวจสอบสถิติการเรียนรู้สะสม" onClick={() => go("staff-members")} />
       </div>
 
-      <h2 className="animate-fade-in-up" style={{ marginTop: 28, marginBottom: 12, animationDelay: "100ms" }}>เครื่องมือของสตาฟ</h2>
+      <h2 className="animate-fade-in-up" style={{ marginTop: 28, marginBottom: 12, fontSize: 16, fontWeight: 600, animationDelay: "100ms" }}>เครื่องมือของสตาฟ</h2>
       <div className="grid2 staff-tool-grid animate-fade-in-up" style={{ animationDelay: "150ms" }}>
         {STAFF_TOOLS.map(tool => (
           <button key={tool.title} className="card dashboard-card" onClick={() => tool.page && go(tool.page)} style={{
-            padding: 18,
+            padding: 20,
+            borderRadius: 18,
+            border: "0.5px solid var(--br)",
             textAlign: "left",
             cursor: tool.page ? "pointer" : "default",
             color: "var(--text)",
             fontFamily: "'Prompt',sans-serif",
           }}>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
-              <i className={`ti ${tool.icon}`} style={{ fontSize: 24, color: "var(--teal)" }}></i>
-              <span className="badge badge-acc">{tool.status}</span>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+              <span style={{ width: 42, height: 42, borderRadius: 12, background: "var(--teal-bg)", color: "var(--teal)", display: "grid", placeItems: "center", fontSize: 20 }}>
+                <i className={`ti ${tool.icon}`} />
+              </span>
+              <span className="badge badge-teal">{tool.status}</span>
             </div>
-            <h2 style={{ marginTop: 14 }}>{tool.title}</h2>
-            <p style={{ marginTop: 8 }}>{tool.desc}</p>
+            <h2 style={{ marginTop: 14, fontSize: 16, fontWeight: 600 }}>{tool.title}</h2>
+            <p style={{ marginTop: 6, fontSize: 13 }}>{tool.desc}</p>
           </button>
         ))}
       </div>
@@ -91,17 +96,21 @@ export default function StaffDashboard({ authState, go }) {
 function ActionCard({ icon, title, text, onClick, disabled }) {
   return (
     <button type="button" onClick={disabled ? undefined : onClick} disabled={disabled} className="card dashboard-card" style={{
-      padding: 18,
-      minHeight: 160,
+      padding: 20,
+      minHeight: 152,
+      borderRadius: 18,
+      border: "0.5px solid var(--br)",
       textAlign: "left",
       cursor: onClick && !disabled ? "pointer" : "default",
       opacity: disabled ? 0.65 : 1,
       color: "var(--text)",
       fontFamily: "'Prompt',sans-serif",
     }}>
-      <i className={`ti ${icon}`} style={{ fontSize: 24, color: "var(--teal)" }}></i>
-      <h2 style={{ marginTop: 14 }}>{title}</h2>
-      <p style={{ marginTop: 8 }}>{text}</p>
+      <span style={{ width: 42, height: 42, borderRadius: 12, background: "var(--teal-bg)", color: "var(--teal)", display: "grid", placeItems: "center", fontSize: 20 }}>
+        <i className={`ti ${icon}`} />
+      </span>
+      <h2 style={{ marginTop: 14, fontSize: 16, fontWeight: 600 }}>{title}</h2>
+      <p style={{ marginTop: 6, fontSize: 13 }}>{text}</p>
     </button>
   )
 }

@@ -21,32 +21,46 @@ export default function BookmarkModal({
         <div style={{
           position: "fixed",
           inset: 0,
-          background: "rgba(0, 0, 0, 0.6)",
-          backdropFilter: "blur(4px)",
+          background: "rgba(0, 0, 0, 0.55)",
+          backdropFilter: "blur(5px)",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
           zIndex: 100000,
           padding: 16
-        }}>
-          <div className="card" style={{
-            maxWidth: 540,
+        }} onClick={() => setActiveBookmarkModal(null)}>
+          <div className="card" onClick={(e) => e.stopPropagation()} style={{
+            maxWidth: 520,
             width: "100%",
-            padding: 24,
+            padding: 20,
+            borderRadius: 20,
             display: "flex",
             flexDirection: "column",
-            gap: 16,
-            background: "var(--quran-card-bg)",
-            border: "0.5px solid var(--quran-br)",
-            boxShadow: "0 20px 50px rgba(0, 0, 0, 0.3)"
+            gap: 14,
+            background: "var(--card)",
+            border: "0.5px solid var(--br)",
+            boxShadow: "0 20px 50px rgba(0, 0, 0, 0.28)"
           }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <h3 style={{ fontSize: 16, fontWeight: 600, color: "var(--quran-text)", margin: 0 }}>
+              <h3 style={{ fontSize: 15.5, fontWeight: 600, color: "var(--text)", margin: 0 }}>
                 {activeBookmarkModal.bookmarkId ? "แก้ไขบันทึกข้อคิดอายะฮ์" : "บันทึกข้อคิดและประโยชน์จากอายะฮ์"}
               </h3>
               <button
+                type="button"
                 onClick={() => setActiveBookmarkModal(null)}
-                style={{ background: "none", border: "none", fontSize: 18, cursor: "pointer", color: "var(--quran-t3)" }}
+                aria-label="ปิด"
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: "50%",
+                  border: "0.5px solid var(--br)",
+                  background: "var(--bg2)",
+                  color: "var(--t2)",
+                  display: "grid",
+                  placeItems: "center",
+                  cursor: "pointer",
+                  fontSize: 16,
+                }}
               >
                 <i className="ti ti-x"></i>
               </button>
@@ -124,7 +138,7 @@ export default function BookmarkModal({
             </div>
           </div>
         </div>,
-        document.querySelector(".app") || document.body
+        document.body
       )}
     </>
   );

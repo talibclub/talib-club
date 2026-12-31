@@ -206,7 +206,7 @@ export default function Library({ go, authState, ctx }) {
         description="ดาวน์โหลด PDF หนังสือ ตำรา และวารสารอิสลามวิชาการ ฟรี จาก Talib Club"
         canonical={`${BASE_URL}/library`}
       />
-      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: 12, marginBottom: loading ? 4 : 20 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12, marginBottom: loading ? 4 : 20 }}>
         <div>
           <h1 style={{ marginBottom: 6 }}>ห้องสมุด</h1>
           <p style={{ margin: 0 }}>หนังสือ วารสาร และสื่อดาวน์โหลดของ Talib Club</p>
@@ -216,22 +216,31 @@ export default function Library({ go, authState, ctx }) {
           target="_blank"
           rel="noopener noreferrer"
           style={{
-            display: "inline-flex",
+            display: "flex",
             alignItems: "center",
-            gap: 8,
-            padding: "9px 14px",
-            borderRadius: 12,
-            background: "var(--bg2)",
-            border: "1px solid var(--br)",
+            justifyContent: "space-between",
+            gap: 10,
+            padding: "10px 14px",
+            borderRadius: 14,
+            background: "var(--card)",
+            border: "0.5px solid var(--br)",
             color: "var(--text)",
             fontSize: 13,
             fontWeight: 500,
             textDecoration: "none",
+            flex: "1 1 280px",
+            maxWidth: 380,
           }}
         >
-          <i className="ti ti-books" style={{ color: "var(--teal)", fontSize: 16 }} />
-          <span>คลังหนังสือเพิ่มเติม: <strong>อัลมักตะบะฮ์ อัษรียะฮ์</strong></span>
-          <i className="ti ti-external-link" style={{ fontSize: 14, color: "var(--t3)" }} />
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+            <span style={{ width: 28, height: 28, borderRadius: 8, background: "var(--teal-bg)", color: "var(--teal)", display: "grid", placeItems: "center", flexShrink: 0 }}>
+              <i className="ti ti-books" style={{ fontSize: 15 }} />
+            </span>
+            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              คลังเพิ่มเติม: <strong>อัลมักตะบะฮ์ อัษรียะฮ์</strong>
+            </span>
+          </span>
+          <i className="ti ti-external-link" style={{ fontSize: 15, color: "var(--t3)", flexShrink: 0 }} />
         </a>
       </div>
       <ContentStatusBanner loading={loading} error={error} isUsingFallback={isUsingFallback} />
@@ -498,10 +507,27 @@ export default function Library({ go, authState, ctx }) {
       <PaginationBar currentPage={currentPage} totalPages={totalPages} onPageChange={p => updateFilters({ page: p })} />
 
       {/* DONATE */}
-      <div style={{ marginTop: 40, padding: "20px 24px", background: "var(--acc2)", border: ".5px solid var(--acc-br)", borderRadius: 14, textAlign: "center" }}>
-        <div style={{ fontSize: 14, fontWeight: 500, color: "var(--text)", marginBottom: 6 }}>ต้องการบริจาคหนังสือหรือวารสาร?</div>
-        <p style={{ fontSize: 12, marginBottom: 14 }}>ติดต่อทีม Talib Club เพื่อนำเนื้อหาของท่านมาเผยแพร่</p>
-        <a href="https://www.facebook.com/TalibPublisher" target="_blank" rel="noreferrer" className="btn btn-main" style={{ fontSize: 12, textDecoration: "none", display: "inline-block" }}>
+      <div className="card" style={{ marginTop: 36, padding: "24px 20px", borderRadius: 20, textAlign: "center", border: "0.5px solid var(--br)" }}>
+        <div style={{ fontSize: 15, fontWeight: 600, color: "var(--text)", marginBottom: 6 }}>ต้องการบริจาคหนังสือหรือวารสาร?</div>
+        <p style={{ fontSize: 12.5, color: "var(--t2)", marginBottom: 16 }}>ติดต่อทีม Talib Club เพื่อนำเนื้อหาของท่านมาเผยแพร่</p>
+        <a
+          href="https://www.facebook.com/TalibPublisher"
+          target="_blank"
+          rel="noreferrer"
+          className="btn btn-teal"
+          style={{
+            fontSize: 13,
+            borderRadius: 999,
+            height: 38,
+            padding: "0 24px",
+            textDecoration: "none",
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 6,
+          }}
+        >
+          <i className="ti ti-message-circle" style={{ fontSize: 15 }} />
           ติดต่อเรา
         </a>
       </div>

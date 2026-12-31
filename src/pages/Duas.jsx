@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import { useSearchParams } from "react-router-dom"
 import { doc, getDoc, updateDoc } from "firebase/firestore"
 import toast from "react-hot-toast"
@@ -8,7 +9,11 @@ import { AUTHENTIC_DUAS, DUA_CATEGORIES, ADHKAR_EDITIONS, getMorningAdhkar, getE
 import { getDuaAudioUrl } from "../data/duaAudio.js"
 import { usePWA } from "../hooks/usePWA.js"
 import { detectDevicePlatform, openInstallPicker } from "../utils/appInstall.js"
+import IslamicShareCardModal from "../components/IslamicShareCardModal.jsx"
+import AudioScrubBar from "../components/AudioScrubBar.jsx"
 import "../styles/duas.css"
+
+const DUA_SPEED_OPTIONS = [1.0, 1.15, 1.25, 1.4]
 
 const AR_SIZES = {
   sm: "clamp(20px, 5vw, 24px)",
@@ -106,8 +111,48 @@ export default function Duas({ go, theme, setTheme, authState }) {
   const audioSessionRef = useRef({ active: false, continuous: false, id: null, round: 0, totalRounds: 1 })
   const [playingId, setPlayingId] = useState(null)
   const [audioLoadingId, setAudioLoadingId] = useState(null)
+  const [duaAudioPaused, setDuaAudioPaused] = useState(false)
+  const [duaAudioMuted, setDuaAudioMuted] = useState(false)
   const [isContinuousPlay, setIsContinuousPlay] = useState(false)
   const [audioRoundInfo, setAudioRoundInfo] = useState(null) // { round, total }
+  const [duaAudioTime, setDuaAudioTime] = useState(0)
+  const [duaAudioDuration, setDuaAudioDuration] = useState(0)
+  const [shareDua, setShareDua] = useState(null)
+  const audioMutedRef = useRef(false)
+  const [audioSpeed, setAudioSpeed] = useState(() => {
+    try {
+      const saved = Number(localStorage.getItem("talib_dua_speed"))
+      if (DUA_SPEED_OPTIONS.includes(saved)) return saved
+    } catch { /* ignore */ }
+    return 1.15
+  })
+  const audioSpeedRef = useRef(audioSpeed)
+
+  useEffect(() => {
+    audioSpeedRef.current = audioSpeed
+    try { localStorage.setItem("talib_dua_speed", String(audioSpeed)) } catch { /* ignore */ }
+    if (audioRef.current) {
+      try { audioRef.current.playbackRate = audioSpeed } catch { /* ignore */ }
+    }
+  }, [audioSpeed])
+
+  const cycleAudioSpeed = useCallback(() => {
+    setAudioSpeed((cur) => {
+      const idx = DUA_SPEED_OPTIONS.indexOf(cur)
+      return DUA_SPEED_OPTIONS[(idx + 1) % DUA_SPEED_OPTIONS.length]
+    })
+  }, [])
+
+  const toggleMuteDuaAudio = useCallback(() => {
+    setDuaAudioMuted((prev) => {
+      const next = !prev
+      audioMutedRef.current = next
+      if (audioRef.current) {
+        try { audioRef.current.muted = next } catch { /* ignore */ }
+      }
+      return next
+    })
+  }, [])
 
   const stopAudio = useCallback(() => {
     audioSessionRef.current = { active: false, continuous: false, id: null, round: 0, totalRounds: 1 }
@@ -127,8 +172,44 @@ export default function Duas({ go, theme, setTheme, authState }) {
     }
     setPlayingId(null)
     setAudioLoadingId(null)
+    setDuaAudioPaused(false)
     setIsContinuousPlay(false)
     setAudioRoundInfo(null)
+    setDuaAudioTime(0)
+    setDuaAudioDuration(0)
+  }, [])
+
+  const togglePauseDuaAudio = useCallback(() => {
+    const el = audioRef.current
+    if (el) {
+      if (el.paused) {
+        el.play().then(() => setDuaAudioPaused(false)).catch(() => {})
+      } else {
+        el.pause()
+        setDuaAudioPaused(true)
+      }
+      return
+    }
+    if (typeof window !== "undefined" && window.speechSynthesis) {
+      if (window.speechSynthesis.paused) {
+        window.speechSynthesis.resume()
+        setDuaAudioPaused(false)
+      } else if (window.speechSynthesis.speaking) {
+        window.speechSynthesis.pause()
+        setDuaAudioPaused(true)
+      }
+    }
+  }, [])
+
+  const seekDuaAudio = useCallback((sec) => {
+    const el = audioRef.current
+    if (!el || !Number.isFinite(sec)) return
+    const dur = Number.isFinite(el.duration) ? el.duration : 0
+    const target = Math.max(0, dur > 0 ? Math.min(dur, sec) : sec)
+    try {
+      el.currentTime = target
+      setDuaAudioTime(target)
+    } catch { /* ignore */ }
   }, [])
 
   const startPlayOneRound = useCallback((dua, arOverride, onRoundFinished) => {
@@ -145,7 +226,7 @@ export default function Duas({ go, theme, setTheme, authState }) {
         window.speechSynthesis.cancel()
         const utter = new window.SpeechSynthesisUtterance(String(arText))
         utter.lang = "ar-SA"
-        utter.rate = 0.88
+        utter.rate = Math.min(1.5, Math.max(0.85, audioSpeedRef.current))
         utter.onstart = () => {
           setAudioLoadingId(null)
           setPlayingId(dua.id)
@@ -173,8 +254,21 @@ export default function Duas({ go, theme, setTheme, authState }) {
 
     try {
       const audio = new window.Audio(url)
+      audio.playbackRate = audioSpeedRef.current
+      audio.muted = audioMutedRef.current
       audioRef.current = audio
+      setDuaAudioPaused(false)
+      setDuaAudioTime(0)
+      setDuaAudioDuration(0)
       setAudioLoadingId(dua.id)
+      audio.ontimeupdate = () => {
+        if (audioRef.current !== audio) return
+        setDuaAudioTime(Number.isFinite(audio.currentTime) ? audio.currentTime : 0)
+      }
+      audio.onloadedmetadata = () => {
+        if (audioRef.current !== audio) return
+        setDuaAudioDuration(Number.isFinite(audio.duration) ? audio.duration : 0)
+      }
       audio.onplaying = () => {
         if (audioRef.current !== audio) return
         setAudioLoadingId(null)
@@ -804,6 +898,22 @@ export default function Duas({ go, theme, setTheme, authState }) {
                       <button
                         type="button"
                         className="adhkar-top-btn"
+                        onClick={() => setShareDua({
+                          badge: mode === "morning" ? "อัซกัรยามเช้า" : "อัซกัรยามเย็น",
+                          title: currentDua.title,
+                          ar: arText,
+                          translit: currentDua.translit,
+                          th: thText,
+                          source: currentDua.source || "",
+                        })}
+                        title="สร้างการ์ดแชร์บทนี้"
+                        aria-label="สร้างการ์ดแชร์บทนี้"
+                      >
+                        <i className="ti ti-share-3" style={{ fontSize: 16 }} />
+                      </button>
+                      <button
+                        type="button"
+                        className="adhkar-top-btn"
                         onClick={(e) => copyDua(e, currentDua, arText, thText)}
                         title="คัดลอกบทนี้"
                         aria-label="คัดลอกบทนี้"
@@ -882,8 +992,125 @@ export default function Duas({ go, theme, setTheme, authState }) {
               )}
             </div>
 
-            {/* Ergonomic Fixed Bottom Thumb Bar */}
+            {/* Ergonomic Fixed Bottom Thumb Bar + Unified Quran-Style Floating Audio Dock */}
             <div className="adhkar-bottom-dock">
+              {(playingId || audioLoadingId) && (() => {
+                const activeAudioId = playingId || audioLoadingId
+                const activeAudioIdx = activeList.findIndex((d) => d.id === activeAudioId)
+                const playingDua = activeAudioIdx >= 0 ? activeList[activeAudioIdx] : currentDua
+                const hasPrev = activeAudioIdx > 0
+                const hasNext = activeAudioIdx >= 0 && activeAudioIdx < activeList.length - 1
+                const skipTrack = (delta) => {
+                  const nextIdx = activeAudioIdx + delta
+                  if (nextIdx < 0 || nextIdx >= activeList.length) return
+                  setFocusIdx(nextIdx)
+                  stopAudio()
+                  playDhikrAt(activeList, nextIdx, isContinuousPlay)
+                }
+                return (
+                  <div
+                    className="dua-floating-player"
+                    onClick={(e) => e.stopPropagation()}
+                    role="region"
+                    aria-label="เครื่องเล่นเสียงอัซการ์"
+                  >
+                    {duaAudioDuration > 0 && (
+                      <AudioScrubBar
+                        currentTime={duaAudioTime}
+                        duration={duaAudioDuration}
+                        onSeek={seekDuaAudio}
+                        compact
+                      />
+                    )}
+                    <div className="dua-fp-row">
+                      <div className="dua-fp-info">
+                        <div className="dua-fp-icon">
+                          <i className={`ti ${audioLoadingId ? "ti-loader-2 spin" : "ti-wave-sine"}`} />
+                        </div>
+                        <div className="dua-fp-meta">
+                          <strong>{playingDua?.title || "กำลังเล่นเสียงอัซการ์"}</strong>
+                          <span>
+                            {mode === "morning" ? "อัซการ์ยามเช้า" : "อัซการ์ยามเย็น"}
+                            {activeAudioIdx >= 0 ? ` · บทที่ ${activeAudioIdx + 1}/${activeList.length}` : ""}
+                            {audioRoundInfo ? ` · รอบ ${audioRoundInfo.round}/${audioRoundInfo.total}` : ""}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="dua-fp-transport">
+                        <button
+                          type="button"
+                          className="dua-fp-icon-btn"
+                          disabled={!hasPrev}
+                          onClick={() => skipTrack(-1)}
+                          title="บทก่อนหน้า"
+                          aria-label="บทก่อนหน้า"
+                        >
+                          <i className="ti ti-player-skip-back-filled" />
+                        </button>
+                        <button
+                          type="button"
+                          className="dua-fp-play-btn"
+                          onClick={togglePauseDuaAudio}
+                          title={duaAudioPaused ? "เล่นต่อ" : "หยุดชั่วคราว"}
+                          aria-label={duaAudioPaused ? "เล่นต่อ" : "หยุดชั่วคราว"}
+                        >
+                          <i className={`ti ${duaAudioPaused ? "ti-player-play-filled" : "ti-player-pause-filled"}`} />
+                        </button>
+                        <button
+                          type="button"
+                          className="dua-fp-icon-btn"
+                          disabled={!hasNext}
+                          onClick={() => skipTrack(1)}
+                          title="บทถัดไป"
+                          aria-label="บทถัดไป"
+                        >
+                          <i className="ti ti-player-skip-forward-filled" />
+                        </button>
+                      </div>
+
+                      <div className="dua-fp-utils">
+                        <button
+                          type="button"
+                          className="dua-fp-speed"
+                          onClick={cycleAudioSpeed}
+                          title="ปรับความเร็วเสียง"
+                        >
+                          {audioSpeed}x
+                        </button>
+                        <button
+                          type="button"
+                          className={`dua-fp-icon-btn ${isContinuousPlay ? "is-active" : ""}`}
+                          onClick={(e) => togglePlayContinuous(e, activeList, activeAudioIdx >= 0 ? activeAudioIdx : safeFocusIdx)}
+                          title={isContinuousPlay ? "เล่นต่อเนื่อง: เปิด" : "เล่นต่อเนื่อง: ปิด"}
+                          aria-label="เล่นต่อเนื่อง"
+                        >
+                          <i className="ti ti-repeat" />
+                        </button>
+                        <button
+                          type="button"
+                          className={`dua-fp-icon-btn ${duaAudioMuted ? "is-muted" : ""}`}
+                          onClick={toggleMuteDuaAudio}
+                          title={duaAudioMuted ? "เปิดเสียง" : "ปิดเสียง"}
+                          aria-label={duaAudioMuted ? "เปิดเสียง" : "ปิดเสียง"}
+                        >
+                          <i className={`ti ${duaAudioMuted ? "ti-volume-off" : "ti-volume"}`} />
+                        </button>
+                        <button
+                          type="button"
+                          className="dua-fp-icon-btn"
+                          onClick={stopAudio}
+                          title="ปิดเครื่องเล่น"
+                          aria-label="ปิดเครื่องเล่น"
+                        >
+                          <i className="ti ti-x" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )
+              })()}
+
               <div className="adhkar-dock-inner">
                 <button
                   type="button"
@@ -1010,14 +1237,32 @@ export default function Duas({ go, theme, setTheme, authState }) {
                           )}
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        className="adhkar-top-btn"
-                        onClick={(e) => copyDua(e, dua, dua.ar, dua.th)}
-                        aria-label="คัดลอกบทดุอาอ์"
-                      >
-                        <i className="ti ti-copy" style={{ fontSize: 16 }} />
-                      </button>
+                      <div style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                        <button
+                          type="button"
+                          className="adhkar-top-btn"
+                          onClick={() => setShareDua({
+                            badge: dua.categoryLabel || "ดุอาอ์และอัซกัร",
+                            title: dua.title,
+                            ar: dua.ar,
+                            translit: dua.translit,
+                            th: dua.th,
+                            source: dua.source || "",
+                          })}
+                          title="สร้างการ์ดแชร์บทดุอาอ์"
+                          aria-label="สร้างการ์ดแชร์บทดุอาอ์"
+                        >
+                          <i className="ti ti-share-3" style={{ fontSize: 15 }} />
+                        </button>
+                        <button
+                          type="button"
+                          className="adhkar-top-btn"
+                          onClick={(e) => copyDua(e, dua, dua.ar, dua.th)}
+                          aria-label="คัดลอกบทดุอาอ์"
+                        >
+                          <i className="ti ti-copy" style={{ fontSize: 16 }} />
+                        </button>
+                      </div>
                     </div>
 
                     <div className="dua-ed-arabic" style={{ fontSize: AR_SIZES[arSize] }}>
@@ -1097,146 +1342,258 @@ export default function Duas({ go, theme, setTheme, authState }) {
         </div>
       )}
 
-      {/* Transparent Click-Outside Layer (No Dimmed Overlay) */}
-      {openSheet && (
-        <div className="adhkar-click-away" onClick={() => setOpenSheet(null)} aria-hidden="true" />
-      )}
+      {/* Portaled Overlays (Click-Away + Popovers + Index Drawer) so position:fixed ALWAYS sticks to viewport even when scrolled down */}
+      {openSheet && typeof document !== "undefined" && createPortal(
+        <>
+          <div className="adhkar-click-away" onClick={() => setOpenSheet(null)} aria-hidden="true" />
 
-      {/* ═══════════════════════════════════════════════════════
-          ANCHORED POPOVER: INSTALL TO PHONE (iOS / Android Guide)
-         ═══════════════════════════════════════════════════════ */}
-      {openSheet === "install" && (
-        <div className="adhkar-popover-panel" onClick={(e) => e.stopPropagation()}>
-          <div className="adhkar-sheet-head">
-            <h3>ติดตั้งอัซการ์ลงหน้าจอมือถือ</h3>
-            <button type="button" className="adhkar-top-btn" onClick={() => setOpenSheet(null)} aria-label="ปิด">
-              <i className="ti ti-x" />
-            </button>
-          </div>
-          <div style={{ fontSize: 12.5, color: "var(--t2)", lineHeight: 1.75, display: "flex", flexDirection: "column", gap: 8 }}>
-            <div><strong>iPhone (Safari):</strong> กดปุ่มแชร์ด้านล่าง → เลือก <strong>เพิ่มไปยังหน้าจอโฮม (Add to Home Screen)</strong></div>
-            <div><strong>Android (Chrome):</strong> กดเมนูจุด 3 จุดมุมขวาบน → เลือก <strong>ติดตั้งแอป / เพิ่มลงหน้าจอหลัก</strong> (กดค้างที่ไอคอนเพื่อเข้าอัซการ์เช้า–เย็นได้ใน 1 แตะ)</div>
-          </div>
-        </div>
-      )}
-
-      {/* ═══════════════════════════════════════════════════════
-          ANCHORED POPOVER: DISPLAY SETTINGS (Aa — No Dimmed Backdrop)
-         ═══════════════════════════════════════════════════════ */}
-      {openSheet === "settings" && (
-        <div className="adhkar-popover-panel" onClick={(e) => e.stopPropagation()}>
-          <div className="adhkar-sheet-head">
-            <h3>ตั้งค่าการอ่าน</h3>
-            <button type="button" className="adhkar-top-btn" onClick={() => setOpenSheet(null)} aria-label="ปิด">
-              <i className="ti ti-x" />
-            </button>
-          </div>
-
-          <div className="adhkar-setting-row">
-            <span>ขนาดอาหรับ</span>
-            <div style={{ display: "flex", gap: 5 }}>
-              {AR_SIZE_OPTIONS.map(opt => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  className={`adhkar-toggle-pill ${arSize === opt.id ? "on" : ""}`}
-                  onClick={() => setArSize(opt.id)}
-                >
-                  {opt.label}
+          {openSheet === "install" && (
+            <div className="adhkar-popover-panel" onClick={(e) => e.stopPropagation()}>
+              <div className="adhkar-sheet-head">
+                <h3>ติดตั้งอัซการ์ลงหน้าจอมือถือ</h3>
+                <button type="button" className="adhkar-top-btn" onClick={() => setOpenSheet(null)} aria-label="ปิด">
+                  <i className="ti ti-x" />
                 </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="adhkar-setting-row">
-            <span>แสดงคำอ่านไทยตลอด</span>
-            <button
-              type="button"
-              className={`adhkar-toggle-pill ${showTranslit ? "on" : ""}`}
-              onClick={() => setShowTranslit(v => !v)}
-            >
-              {showTranslit ? "เปิด" : "ปิด"}
-            </button>
-          </div>
-
-          <div className="adhkar-setting-row">
-            <span>แสดงความหมายตลอด</span>
-            <button
-              type="button"
-              className={`adhkar-toggle-pill ${showTranslation ? "on" : ""}`}
-              onClick={() => setShowTranslation(v => !v)}
-            >
-              {showTranslation ? "เปิด" : "ปิด"}
-            </button>
-          </div>
-
-          <div className="adhkar-setting-row">
-            <span>เลื่อนบทอัตโนมัติ</span>
-            <button
-              type="button"
-              className={`adhkar-toggle-pill ${autoAdvance ? "on" : ""}`}
-              onClick={() => setAutoAdvance(v => !v)}
-            >
-              {autoAdvance ? "เปิด" : "ปิด"}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* ═══════════════════════════════════════════════════════
-          CLEAN SIDE DRAWER: ADHKAR INDEX (No Dimmed Backdrop)
-         ═══════════════════════════════════════════════════════ */}
-      {openSheet === "index" && isGuidedAdhkar && (
-        <aside className="adhkar-side-drawer" onClick={(e) => e.stopPropagation()} aria-label="สารบัญบทอัซการ์">
-          <div className="adhkar-side-drawer-head">
-            <div>
-              <h3>
-                {mode === "morning" ? `อัซการ์ยามเช้า (${completedInMode}/${activeList.length})` : `อัซการ์ยามเย็น (${completedInMode}/${activeList.length})`}
-              </h3>
-              <div style={{ fontSize: 11.5, color: "var(--teal)", marginTop: 2 }}>
-                {activeEditionObj.label}
+              </div>
+              <div style={{ fontSize: 12.5, color: "var(--t2)", lineHeight: 1.75, display: "flex", flexDirection: "column", gap: 8 }}>
+                <div><strong>iPhone (Safari):</strong> กดปุ่มแชร์ด้านล่าง → เลือก <strong>เพิ่มไปยังหน้าจอโฮม (Add to Home Screen)</strong></div>
+                <div><strong>Android (Chrome):</strong> กดเมนูจุด 3 จุดมุมขวาบน → เลือก <strong>ติดตั้งแอป / เพิ่มลงหน้าจอหลัก</strong> (กดค้างที่ไอคอนเพื่อเข้าอัซการ์เช้า–เย็นได้ใน 1 แตะ)</div>
               </div>
             </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              {completedInMode > 0 && (
-                <button type="button" className="adhkar-toggle-pill" onClick={resetProgress}>
-                  รีเซ็ต
-                </button>
-              )}
-              <button type="button" className="adhkar-top-btn" onClick={() => setOpenSheet(null)} aria-label="ปิด">
-                <i className="ti ti-x" />
-              </button>
-            </div>
-          </div>
+          )}
 
-          <div className="adhkar-side-drawer-body">
-            <div className="adhkar-index-list">
-              {activeList.map((d, idx) => {
-                const c = counts[d.id] || 0
-                const dDone = c >= d.count
-                return (
-                  <button
-                    key={d.id}
-                    type="button"
-                    className={`adhkar-index-item ${idx === safeFocusIdx ? "current" : ""} ${dDone ? "done" : ""}`}
-                    onClick={() => {
-                      setFocusIdx(idx)
-                      setOpenSheet(null)
-                      window.scrollTo(0, 0)
-                    }}
-                  >
-                    <span className="adhkar-index-num">
-                      {dDone ? <i className="ti ti-check" style={{ fontSize: 13 }} /> : idx + 1}
-                    </span>
-                    <span className="adhkar-index-title">{d.title}</span>
-                    <span className="adhkar-index-badge">{c}/{d.count}</span>
+          {openSheet === "settings" && (
+            <div className="adhkar-popover-panel" onClick={(e) => e.stopPropagation()}>
+              <div className="adhkar-sheet-head">
+                <h3>ตั้งค่าการอ่าน</h3>
+                <button type="button" className="adhkar-top-btn" onClick={() => setOpenSheet(null)} aria-label="ปิด">
+                  <i className="ti ti-x" />
+                </button>
+              </div>
+
+              <div className="adhkar-setting-row">
+                <span>ขนาดอาหรับ</span>
+                <div style={{ display: "flex", gap: 5 }}>
+                  {AR_SIZE_OPTIONS.map(opt => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      className={`adhkar-toggle-pill ${arSize === opt.id ? "on" : ""}`}
+                      onClick={() => setArSize(opt.id)}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="adhkar-setting-row">
+                <span>แสดงคำอ่านไทยตลอด</span>
+                <button
+                  type="button"
+                  className={`adhkar-toggle-pill ${showTranslit ? "on" : ""}`}
+                  onClick={() => setShowTranslit(v => !v)}
+                >
+                  {showTranslit ? "เปิด" : "ปิด"}
+                </button>
+              </div>
+
+              <div className="adhkar-setting-row">
+                <span>แสดงความหมายตลอด</span>
+                <button
+                  type="button"
+                  className={`adhkar-toggle-pill ${showTranslation ? "on" : ""}`}
+                  onClick={() => setShowTranslation(v => !v)}
+                >
+                  {showTranslation ? "เปิด" : "ปิด"}
+                </button>
+              </div>
+
+              <div className="adhkar-setting-row">
+                <span>เลื่อนบทอัตโนมัติ</span>
+                <button
+                  type="button"
+                  className={`adhkar-toggle-pill ${autoAdvance ? "on" : ""}`}
+                  onClick={() => setAutoAdvance(v => !v)}
+                >
+                  {autoAdvance ? "เปิด" : "ปิด"}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {openSheet === "index" && isGuidedAdhkar && (
+            <aside className="adhkar-side-drawer" onClick={(e) => e.stopPropagation()} aria-label="สารบัญบทอัซการ์">
+              <div className="adhkar-side-drawer-head">
+                <div>
+                  <h3>
+                    {mode === "morning" ? `อัซการ์ยามเช้า (${completedInMode}/${activeList.length})` : `อัซการ์ยามเย็น (${completedInMode}/${activeList.length})`}
+                  </h3>
+                  <div style={{ fontSize: 11.5, color: "var(--teal)", marginTop: 2 }}>
+                    {activeEditionObj.label}
+                  </div>
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  {completedInMode > 0 && (
+                    <button type="button" className="adhkar-toggle-pill" onClick={resetProgress}>
+                      รีเซ็ต
+                    </button>
+                  )}
+                  <button type="button" className="adhkar-top-btn" onClick={() => setOpenSheet(null)} aria-label="ปิด">
+                    <i className="ti ti-x" />
                   </button>
-                )
-              })}
+                </div>
+              </div>
+
+              <div className="adhkar-side-drawer-body">
+                <div className="adhkar-index-list">
+                  {activeList.map((d, idx) => {
+                    const c = counts[d.id] || 0
+                    const dDone = c >= d.count
+                    return (
+                      <button
+                        key={d.id}
+                        type="button"
+                        className={`adhkar-index-item ${idx === safeFocusIdx ? "current" : ""} ${dDone ? "done" : ""}`}
+                        onClick={() => {
+                          setFocusIdx(idx)
+                          setOpenSheet(null)
+                          window.scrollTo(0, 0)
+                        }}
+                      >
+                        <span className="adhkar-index-num">
+                          {dDone ? <i className="ti ti-check" style={{ fontSize: 13 }} /> : idx + 1}
+                        </span>
+                        <span className="adhkar-index-title">{d.title}</span>
+                        <span className="adhkar-index-badge">{c}/{d.count}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            </aside>
+          )}
+        </>,
+        document.body
+      )}
+
+      {/* Floating Bottom Audio Player Dock in Library Mode (Portaled to document.body to escape .tc-route-view transform) */}
+      {!isGuidedAdhkar && (playingId || audioLoadingId) && typeof document !== "undefined" && createPortal((() => {
+        const activeAudioId = playingId || audioLoadingId
+        const activeAudioIdx = activeList.findIndex((d) => d.id === activeAudioId)
+        const playingDua =
+          (activeAudioIdx >= 0 ? activeList[activeAudioIdx] : null) ||
+          AUTHENTIC_DUAS.find((d) => d.id === activeAudioId)
+        const hasPrev = activeAudioIdx > 0
+        const hasNext = activeAudioIdx >= 0 && activeAudioIdx < activeList.length - 1
+        const skipLibraryTrack = (delta) => {
+          const nextIdx = activeAudioIdx + delta
+          if (nextIdx < 0 || nextIdx >= activeList.length) return
+          const nextDua = activeList[nextIdx]
+          if (nextDua) togglePlayDua(null, nextDua)
+        }
+        return (
+          <div
+            className="dua-floating-player is-fixed"
+            onClick={(e) => e.stopPropagation()}
+            role="region"
+            aria-label="เครื่องเล่นเสียงดุอาอ์"
+          >
+            {duaAudioDuration > 0 && (
+              <AudioScrubBar
+                currentTime={duaAudioTime}
+                duration={duaAudioDuration}
+                onSeek={seekDuaAudio}
+                compact
+              />
+            )}
+            <div className="dua-fp-row">
+              <div className="dua-fp-info">
+                <div className="dua-fp-icon">
+                  <i className={`ti ${audioLoadingId ? "ti-loader-2 spin" : "ti-wave-sine"}`} />
+                </div>
+                <div className="dua-fp-meta">
+                  <strong>{playingDua?.title || "กำลังเล่นเสียงดุอาอ์"}</strong>
+                  <span>{playingDua?.when || "คลังดุอาอ์และอัซการ์ศอเฮียะฮ์"}</span>
+                </div>
+              </div>
+
+              <div className="dua-fp-transport">
+                <button
+                  type="button"
+                  className="dua-fp-icon-btn"
+                  disabled={!hasPrev}
+                  onClick={() => skipLibraryTrack(-1)}
+                  title="บทก่อนหน้า"
+                  aria-label="บทก่อนหน้า"
+                >
+                  <i className="ti ti-player-skip-back-filled" />
+                </button>
+                <button
+                  type="button"
+                  className="dua-fp-play-btn"
+                  onClick={togglePauseDuaAudio}
+                  title={duaAudioPaused ? "เล่นต่อ" : "หยุดชั่วคราว"}
+                  aria-label={duaAudioPaused ? "เล่นต่อ" : "หยุดชั่วคราว"}
+                >
+                  <i className={`ti ${duaAudioPaused ? "ti-player-play-filled" : "ti-player-pause-filled"}`} />
+                </button>
+                <button
+                  type="button"
+                  className="dua-fp-icon-btn"
+                  disabled={!hasNext}
+                  onClick={() => skipLibraryTrack(1)}
+                  title="บทถัดไป"
+                  aria-label="บทถัดไป"
+                >
+                  <i className="ti ti-player-skip-forward-filled" />
+                </button>
+              </div>
+
+              <div className="dua-fp-utils">
+                <button
+                  type="button"
+                  className="dua-fp-speed"
+                  onClick={cycleAudioSpeed}
+                  title="ปรับความเร็วเสียง"
+                >
+                  {audioSpeed}x
+                </button>
+                <button
+                  type="button"
+                  className={`dua-fp-icon-btn ${duaAudioMuted ? "is-muted" : ""}`}
+                  onClick={toggleMuteDuaAudio}
+                  title={duaAudioMuted ? "เปิดเสียง" : "ปิดเสียง"}
+                  aria-label={duaAudioMuted ? "เปิดเสียง" : "ปิดเสียง"}
+                >
+                  <i className={`ti ${duaAudioMuted ? "ti-volume-off" : "ti-volume"}`} />
+                </button>
+                <button
+                  type="button"
+                  className="dua-fp-icon-btn"
+                  onClick={stopAudio}
+                  title="ปิดเครื่องเล่น"
+                  aria-label="ปิดเครื่องเล่น"
+                >
+                  <i className="ti ti-x" />
+                </button>
+              </div>
             </div>
           </div>
-        </aside>
-      )}
+        )
+      })(), document.body)}
+
+      <IslamicShareCardModal
+        open={Boolean(shareDua)}
+        onClose={() => setShareDua(null)}
+        kind="dua"
+        badgeText={shareDua?.badge}
+        titleText={shareDua?.title}
+        arabicText={shareDua?.ar}
+        transliteration={shareDua?.translit}
+        translationText={shareDua?.th}
+        referenceText={shareDua?.source}
+      />
     </div>
   )
 }

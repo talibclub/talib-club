@@ -2,50 +2,36 @@
 .openhouse-container {
   position: relative;
   min-height: calc(100vh - 60px);
-  padding: 40px 20px 80px;
-  overflow: hidden;
+  padding: 0 0 64px;
   color: var(--text);
 }
 
 .openhouse-bg {
-  position: absolute;
-  top: 0; left: 0; right: 0; bottom: 0;
-  background: radial-gradient(circle at top right, var(--teal-bg) 0%, transparent 40%),
-              radial-gradient(circle at bottom left, rgba(20, 184, 166, 0.05) 0%, transparent 50%);
-  background-color: var(--bg);
-  z-index: 1;
+  display: none;
 }
 
 .openhouse-header {
-  text-align: center;
-  margin-bottom: 50px;
+  text-align: left;
+  margin-bottom: 24px;
 }
 
 .openhouse-badge {
-  display: inline-block;
-  padding: 6px 14px;
-  background: var(--teal-bg);
-  color: var(--teal);
-  border-radius: 20px;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.5px;
-  margin-bottom: 16px;
-  border: 1px solid rgba(20, 184, 166, 0.2);
+  display: none;
 }
 
 .openhouse-title {
-  font-size: clamp(28px, 5vw, 38px);
+  font-size: clamp(24px, 3.6vw, 30px);
   font-weight: 700;
-  margin: 0 0 12px 0;
+  margin: 0 0 6px 0;
   color: var(--text);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.015em;
 }
 
 .openhouse-subtitle {
-  font-size: 16px;
+  font-size: 14.5px;
   color: var(--t2);
   margin: 0;
+  line-height: 1.6;
 }
 
 .section-heading {
@@ -66,26 +52,24 @@
 .zone-card {
   position: relative;
   background: var(--card);
-  border: 1px solid var(--br);
-  border-radius: 18px;
-  padding: 28px 24px;
+  border: 0.5px solid var(--br);
+  border-radius: 16px;
+  padding: 24px 20px;
   text-align: center;
   cursor: pointer;
-  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
   overflow: hidden;
-  box-shadow: var(--shadow);
 }
 
 .app.light .zone-card,
 body.light .zone-card {
   background: var(--card);
-  box-shadow: 0 10px 28px rgba(35, 31, 27, 0.06);
 }
 
 .zone-card:hover {
-  transform: translateY(-5px);
+  transform: translateY(-3px);
   border-color: var(--teal);
-  box-shadow: 0 15px 35px rgba(20, 184, 166, 0.1);
+  box-shadow: 0 10px 26px rgba(15, 110, 86, 0.08);
 }
 
 .zone-icon {
@@ -149,12 +133,12 @@ body.light .zone-card {
 }
 
 .booth-card {
-  background: var(--bg2);
-  border: 1px solid var(--br);
-  border-radius: 20px;
+  background: var(--card);
+  border: 0.5px solid var(--br);
+  border-radius: 16px;
   overflow: hidden;
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
   display: flex;
   flex-direction: column;
 }

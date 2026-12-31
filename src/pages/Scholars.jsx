@@ -141,21 +141,22 @@ export default function Scholars() {
 
       {/* DISCLAIMER BANNER */}
       <div style={{
-        background: "rgba(245, 158, 11, 0.08)",
-        border: "0.5px solid rgba(245, 158, 11, 0.25)",
+        background: "var(--card)",
+        border: "0.5px solid var(--br)",
+        borderLeft: "3px solid var(--teal)",
         padding: "12px 16px",
-        borderRadius: "8px",
-        marginBottom: "24px",
-        fontSize: "12px",
-        color: "var(--amber)",
-        lineHeight: "1.5",
+        borderRadius: 12,
+        marginBottom: 20,
+        fontSize: 12.5,
+        color: "var(--t2)",
+        lineHeight: 1.55,
         display: "flex",
         alignItems: "center",
-        gap: "10px"
+        gap: 10
       }}>
-        <i className="ti ti-info-circle" style={{ fontSize: "16px", flexShrink: 0 }}></i>
+        <i className="ti ti-info-circle" style={{ fontSize: 16, color: "var(--teal)", flexShrink: 0 }}></i>
         <span>
-          <strong>ชี้แจง:</strong> รายชื่อและฐานข้อมูลบุคคลด้านล่างนี้ยังอยู่ในขั้นตอนการปรับปรุงและอัปเดตข้อมูลให้สมบูรณ์ ทีมงานกำลังทยอยตรวจสอบรายละเอียดวิชาการทีละท่านอย่างรอบคอบ
+          <strong style={{ color: "var(--text)" }}>ชี้แจง:</strong> รายชื่อและฐานข้อมูลบุคคลด้านล่างนี้ยังอยู่ในขั้นตอนการปรับปรุงและอัปเดตข้อมูลให้สมบูรณ์ ทีมงานกำลังทยอยตรวจสอบรายละเอียดวิชาการทีละท่านอย่างรอบคอบ
         </span>
       </div>
       {/* ━━━ SEARCH & FILTER BAR ━━━ */}
@@ -403,13 +404,13 @@ function ScholarCard({ s, color, getAqClass, getMhClass, getMzClass, onOpenDetai
         if (hasDetails) onOpenDetail()
       }}
       style={{
-        padding: 16,
-        borderTop: `3px solid ${color}`,
+        padding: 18,
+        borderRadius: 16,
         display: "flex",
         flexDirection: "column",
         gap: 6,
         cursor: hasDetails ? "pointer" : "default",
-        transition: "transform 0.2s ease, box-shadow 0.2s ease",
+        transition: "transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease",
       }}
       onMouseEnter={(e) => {
         e.currentTarget.style.transform = "translateY(-4px)"

@@ -19,7 +19,7 @@ export function useQuranSettings() {
   const quranFont = "UthmanicHafs"
   
   const [tajweedEnabled, setTajweedEnabled] = useState(() => {
-    return localStorage.getItem("quran-tajweed-enabled") !== "false"
+    return localStorage.getItem("quran-tajweed-enabled") === "true"
   })
 
   useEffect(() => {

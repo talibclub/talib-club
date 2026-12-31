@@ -88,7 +88,7 @@ public class QiblaCompassActivity extends Activity implements SensorEventListene
         double lat = WidgetPrefs.getLat(this);
         double lng = WidgetPrefs.getLng(this);
         String city = WidgetPrefs.getCity(this);
-        String hijri = PrayerTimeCalculator.formatHijriDateTh(WidgetPrefs.getHijriOffset(this));
+        String hijri = PrayerTimeCalculator.formatHijriDateTh(WidgetPrefs.getHijriOffset(this), lat, lng);
         qiblaBearing = PrayerTimeCalculator.calculateQiblaBearing(lat, lng);
         PrayerTimeCalculator.DayTimes dt = PrayerTimeCalculator.calculateForToday(lat, lng);
 

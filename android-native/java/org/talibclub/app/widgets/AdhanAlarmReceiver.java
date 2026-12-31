@@ -235,7 +235,11 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
         PendingIntent stopPi = PendingIntent.getBroadcast(ctx, 7201, stopIntent, piFlags);
 
         String city = WidgetPrefs.getCity(ctx);
-        String hijri = PrayerTimeCalculator.formatHijriDateTh(WidgetPrefs.getHijriOffset(ctx));
+        String hijri = PrayerTimeCalculator.formatHijriDateTh(
+            WidgetPrefs.getHijriOffset(ctx),
+            WidgetPrefs.getLat(ctx),
+            WidgetPrefs.getLng(ctx)
+        );
         String title = "ถึงเวลาละหมาด" + prayerName + (timeStr.isEmpty() ? "" : " (" + timeStr + ")");
         String body = city + " · " + hijri + " — หัยยะอะลัศเศาะลาฮ์";
 

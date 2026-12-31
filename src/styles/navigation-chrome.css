@@ -399,12 +399,49 @@ a,
   }
 
   .floating-audio-player {
-    bottom: calc(74px + env(safe-area-inset-bottom, 0px)) !important;
-    right: 12px !important;
-    left: 12px !important;
+    bottom: calc(70px + env(safe-area-inset-bottom, 0px)) !important;
+    right: 10px !important;
+    left: 10px !important;
+    width: auto !important;
     max-width: none !important;
-    justify-content: space-between;
+    transform: none !important;
+    padding: 8px 12px 9px !important;
   }
+
+  .floating-audio-player .fap-utils {
+    width: 100%;
+    padding-top: 6px;
+    border-top: 0.5px solid var(--br2);
+    justify-content: flex-start;
+    gap: 6px !important;
+  }
+
+  .floating-audio-player .fap-ambient-btn {
+    margin-left: auto;
+  }
+
+  body.mushaf-immersive:not(.mushaf-chrome-visible) .floating-audio-player {
+    bottom: max(12px, env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+/* Immersive Pure Mushaf Reading Mode — Hide Top & Bottom Bars Until User Requests Them */
+body.mushaf-immersive:not(.mushaf-chrome-visible) .app > nav {
+  display: none !important;
+}
+
+body.mushaf-immersive:not(.mushaf-chrome-visible) .mobile-bottom-nav,
+body.mushaf-immersive:not(.mushaf-chrome-visible) .site-footer {
+  display: none !important;
+}
+
+body.mushaf-immersive:not(.mushaf-chrome-visible) main {
+  padding-top: 12px !important;
+  padding-bottom: 24px !important;
+}
+
+body.mushaf-immersive:not(.mushaf-chrome-visible) .app.has-bottom-nav {
+  padding-bottom: 0 !important;
 }
 
 /* --- Site-wide Editorial Footer --- */

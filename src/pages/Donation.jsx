@@ -70,24 +70,22 @@ export default function Donation() {
           grid-template-columns: 200px minmax(0, 1fr);
           gap: 28px;
           align-items: center;
-          padding: 26px;
+          padding: 24px;
           border-radius: 18px;
-          border: 1px solid var(--br);
-          border-top: 4px solid var(--teal);
-          background: linear-gradient(135deg, var(--teal-bg) 0%, var(--card) 58%);
+          border: 0.5px solid var(--br);
+          background: var(--card);
           margin-bottom: 20px;
         }
         .donate-qr-box {
           background: #fff;
-          padding: 14px;
+          padding: 12px;
           border-radius: 14px;
-          border: 1px solid var(--br);
+          border: 0.5px solid var(--br);
           display: flex;
           flex-direction: column;
           align-items: center;
           justify-content: center;
           text-align: center;
-          box-shadow: 0 4px 14px rgba(15, 110, 86, 0.07);
         }
         .donate-acct-strip {
           display: flex;
@@ -187,7 +185,7 @@ export default function Donation() {
                 type="button"
                 className="btn btn-teal"
                 onClick={() => handleCopy(acc.accountNumber)}
-                style={{ height: 38, padding: "0 16px", borderRadius: 10, fontSize: 13, flexShrink: 0 }}
+                style={{ height: 36, padding: "0 18px", borderRadius: 999, fontSize: 13, flexShrink: 0 }}
               >
                 <i className="ti ti-copy" /> คัดลอก
               </button>

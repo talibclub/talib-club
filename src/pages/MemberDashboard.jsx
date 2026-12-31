@@ -165,11 +165,11 @@ export default function MemberDashboard({ authState, go, initialView = "overview
           </div>
           <div className="member-actions">
             {authState?.isStaff && (
-              <button className="btn btn-teal" onClick={() => go("staff")}>
+              <button className="btn btn-teal" style={{ height: 36, padding: "0 16px", borderRadius: 999 }} onClick={() => go("staff")}>
                 <i className="ti ti-briefcase"></i>พื้นที่สตาฟ
               </button>
             )}
-            <button className="btn btn-outline" onClick={handleLogout}>
+            <button className="btn btn-outline" style={{ height: 36, padding: "0 16px", borderRadius: 999 }} onClick={handleLogout}>
               <i className="ti ti-logout"></i>ออกจากระบบ
             </button>
           </div>

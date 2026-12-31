@@ -93,7 +93,8 @@ export default function Nav({ page, go, theme, setTheme, authState, readingSessi
   const [menuOpen, setMenuOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
   const [notificationOpen, setNotificationOpen] = useState(false)
-  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 960)
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 1024)
+  const [isCompactDesktop, setIsCompactDesktop] = useState(() => window.innerWidth >= 1024 && window.innerWidth < 1360)
   const [dynamicNotifications, setDynamicNotifications] = useState([])
   const accountRef = useRef(null)
   const notificationRef = useRef(null)
@@ -511,8 +512,10 @@ export default function Nav({ page, go, theme, setTheme, authState, readingSessi
 
   useEffect(() => {
     const fn = () => {
-      const mobile = window.innerWidth < 960
+      const w = window.innerWidth
+      const mobile = w < 1024
       setIsMobile(mobile)
+      setIsCompactDesktop(w >= 1024 && w < 1360)
       if (!mobile) setMenuOpen(false)
     }
     window.addEventListener("resize", fn)
@@ -584,7 +587,9 @@ export default function Nav({ page, go, theme, setTheme, authState, readingSessi
     <>
       <nav style={{
         display: "flex", alignItems: "center", justifyContent: "space-between",
-        padding: "12px 20px", borderBottom: ".5px solid var(--br2)",
+        gap: isCompactDesktop ? 8 : 14,
+        padding: isCompactDesktop ? "10px 16px" : "11px 20px",
+        borderBottom: ".5px solid var(--br2)",
         position: "sticky", top: 0, zIndex: 100,
         background: "var(--nav-bg)", backdropFilter: "blur(14px)",
       }}>
@@ -609,22 +614,23 @@ export default function Nav({ page, go, theme, setTheme, authState, readingSessi
         </div>
 
         {!isMobile && (
-          <div style={{ display: "flex", gap: "8px" }}>
-            {NAV_LINKS.map(l => <DesktopNavButton key={l.id} item={l} page={page} nav={nav} />)}
+          <div style={{ display: "flex", alignItems: "center", gap: isCompactDesktop ? 2 : 6, minWidth: 0 }}>
+            {NAV_LINKS.map(l => <DesktopNavButton key={l.id} item={l} page={page} nav={nav} compact={isCompactDesktop} />)}
           </div>
         )}
 
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: isCompactDesktop ? 6 : 8, flexShrink: 0 }}>
           {onOpenSearch && (
             <button
               type="button"
               onClick={onOpenSearch}
               className="nav-search-btn"
+              style={isCompactDesktop ? { width: 34, height: 34, padding: 0, justifyContent: "center", borderRadius: 999 } : undefined}
               title={`ค้นหาทั้งเว็บ (${SEARCH_SHORTCUT_LABEL})`}
               aria-label="ค้นหาทั้งเว็บไซต์"
             >
               <i className="ti ti-search" style={{ fontSize: 16 }} />
-              {!isMobile && (
+              {!isMobile && !isCompactDesktop && (
                 <>
                   <span className="nav-search-text">ค้นหา...</span>
                   <kbd className="nav-search-kbd">{SEARCH_SHORTCUT_LABEL}</kbd>
@@ -641,9 +647,9 @@ export default function Nav({ page, go, theme, setTheme, authState, readingSessi
                 border: "0.5px solid rgba(15, 110, 86, 0.25)",
                 cursor: "pointer",
                 color: "var(--teal)",
-                padding: isMobile ? 0 : "0 11px",
+                padding: isMobile || isCompactDesktop ? 0 : "0 11px",
                 borderRadius: 20,
-                width: isMobile ? 34 : "auto",
+                width: isMobile || isCompactDesktop ? 34 : "auto",
                 height: 34,
                 display: "inline-flex",
                 alignItems: "center",
@@ -658,7 +664,7 @@ export default function Nav({ page, go, theme, setTheme, authState, readingSessi
               aria-label="เสนอฟีเจอร์หรือแจ้งปัญหา"
             >
               <i className="ti ti-message-plus" style={{ fontSize: 16 }} />
-              {!isMobile && <span>แจ้งปัญหา</span>}
+              {!isMobile && !isCompactDesktop && <span>แจ้งปัญหา</span>}
             </button>
           )}
           {authState?.user && (
@@ -764,11 +770,11 @@ export default function Nav({ page, go, theme, setTheme, authState, readingSessi
             )}
           </div>
           <button onClick={() => setTheme(theme === "light" ? "dark" : "light")} style={{
-            background: "var(--bg2)", border: "none", cursor: "pointer",
-            color: "var(--t3)", width: 34, height: 34, borderRadius: "50%",
+            background: "var(--bg2)", border: "0.5px solid var(--br)", cursor: "pointer",
+            color: theme === "dark" ? "var(--acc)" : "var(--t2)", width: 34, height: 34, borderRadius: "50%",
             display: "flex", alignItems: "center", justifyContent: "center"
           }} title="เปลี่ยนธีม" aria-label={theme === "light" ? "Switch to dark theme" : "Switch to light theme"}>
-            <i className={`ti ${theme === "light" ? "ti-moon" : "ti-sun"}`}></i>
+            <i className={`ti ${theme === "light" ? "ti-moon" : "ti-sun"}`} style={{ fontSize: 16 }}></i>
           </button>
         </div>
       </nav>
@@ -879,13 +885,13 @@ function isNavActive(page, id) {
   return false
 }
 
-function DesktopNavButton({ item, page, nav }) {
+function DesktopNavButton({ item, page, nav, compact = false }) {
   const active = isNavActive(page, item.id)
   return (
     <Link to={getPagePath(item.id)} onClick={() => { nav(item.id, null, true) }} style={{
       background: active ? "var(--bg2)" : "transparent",
-      border: "none", cursor: "pointer", padding: "6px 12px",
-      borderRadius: 8, fontSize: 13,
+      border: "none", cursor: "pointer", padding: compact ? "6px 8px" : "6px 11px",
+      borderRadius: 8, fontSize: compact ? 12.5 : 13,
       color: active ? "var(--text)" : "var(--t2)",
       fontWeight: active ? 500 : 400,
       fontFamily: "'Prompt',sans-serif",

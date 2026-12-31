@@ -51,6 +51,8 @@ export default function Quran({ initialSura, initialAyah, authState }) {
   const [showMobileSettings, setShowMobileSettings] = useState(false)
   const [focusReading, setFocusReading] = useState(false)
   const [benefitsExpanded, setBenefitsExpanded] = useState(false)
+  const [showColophon, setShowColophon] = useState(false)
+  const [mushafChromeVisible, setMushafChromeVisible] = useState(false)
   const [showObjective, setShowObjective] = useState(false)
   const [scrollPercent, setScrollPercent] = useState(0)
   const [showScrollTop, setShowScrollTop] = useState(false)
@@ -160,7 +162,7 @@ export default function Quran({ initialSura, initialAyah, authState }) {
     return () => window.removeEventListener("scroll", handleScroll)
   }, [])
 
-  // Fetch verses for page-based reading
+  // Fetch verses for 15-line Medina Mushaf page-based reading
   useEffect(() => {
     if (!selectedPage) return
     let active = true
@@ -169,8 +171,8 @@ export default function Quran({ initialSura, initialAyah, authState }) {
 
     const loadPageOffline = async () => {
       try {
-        const cached = await getOfflineItem('quran_pages', selectedPage)
-        if (cached && cached.length > 0 && active) {
+        const cached = await getOfflineItem('quran_pages_v3', selectedPage)
+        if (cached && cached.length > 0 && cached[0]?.words?.[0]?.codeV2 && active) {
           setPageVerses(cached)
           setSelectedSura(cached[0].sura)
           setPageLoading(false)
@@ -183,7 +185,7 @@ export default function Quran({ initialSura, initialAyah, authState }) {
     }
 
     const fetchPageOnline = () => {
-      const quranComUrl = `https://api.quran.com/api/v4/quran/verses/uthmani_tajweed?page_number=${selectedPage}`
+      const quranComUrl = `https://api.quran.com/api/v4/verses/by_page/${selectedPage}?words=true&word_fields=code_v2,line_number,text_uthmani&per_page=50`
 
       fetch(quranComUrl)
         .then(res => {
@@ -195,23 +197,32 @@ export default function Quran({ initialSura, initialAyah, authState }) {
           if (data.verses && data.verses.length > 0) {
             const versesMapped = data.verses.map(v => {
               const parts = v.verse_key.split(":")
-              const suraNum = parseInt(parts[0])
-              const ayaNum = parseInt(parts[1])
+              const suraNum = parseInt(parts[0], 10)
+              const ayaNum = parseInt(parts[1], 10)
               const suraInfo = SURA_LIST.find(s => s.number === suraNum)
-              const cleanText = cleanTajweedTags(v.text_uthmani_tajweed || "")
+              const words = (v.words || []).map((w) => ({
+                id: w.id,
+                text: w.text_uthmani || "",
+                codeV2: w.code_v2 || "",
+                line: w.line_number,
+                type: w.char_type_name,
+              }))
+              const joinedText = words.map((w) => w.text).join(" ")
               return {
                 id: v.id,
                 sura: suraNum,
                 aya: ayaNum,
-                arabic_text: cleanText,
-                arabic_text_tajweed: cleanText,
+                juz: v.juz_number || null,
+                words,
+                arabic_text: joinedText,
+                arabic_text_tajweed: joinedText,
                 suraName: suraInfo ? suraInfo.englishName : ""
               }
             })
             setPageVerses(versesMapped)
             setSelectedSura(versesMapped[0].sura)
             setPageLoading(false)
-            setOfflineItem('quran_pages', selectedPage, versesMapped).catch(() => {})
+            setOfflineItem('quran_pages_v3', selectedPage, versesMapped).catch(() => {})
           } else {
             throw new Error("No verses returned")
           }
@@ -274,12 +285,46 @@ export default function Quran({ initialSura, initialAyah, authState }) {
     showTajweedLegend, setShowTajweedLegend
   } = useQuranSettings()
 
-  // Reset selectedPage if mode leaves mushaf
+  // Immersive Pure Mushaf Mode: hide top & bottom navigation bars by default so the Mushaf fills the screen cleanly;
+  // user can tap "เมนู" in the Mushaf header anytime to reveal or re-hide them.
+  useEffect(() => {
+    if (mode === "mushaf") {
+      setMushafChromeVisible(false)
+      document.body.classList.add("mushaf-immersive")
+    } else {
+      document.body.classList.remove("mushaf-immersive", "mushaf-chrome-visible")
+    }
+    return () => {
+      document.body.classList.remove("mushaf-immersive", "mushaf-chrome-visible")
+    }
+  }, [mode])
+
+  useEffect(() => {
+    if (mode === "mushaf") {
+      document.body.classList.toggle("mushaf-chrome-visible", mushafChromeVisible)
+    }
+  }, [mode, mushafChromeVisible])
+
+  // Reset selectedPage if mode leaves mushaf, or auto-open the authentic 15-line Medina page when entering mushaf
   useEffect(() => {
     if (mode !== "mushaf") {
       setSelectedPage(null)
+      return
     }
-  }, [mode])
+    if (selectedPage) return
+    let active = true
+    fetch(`https://api.quran.com/api/v4/chapters/${selectedSura}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active) return
+        const startPage = Array.isArray(data?.chapter?.pages) ? Number(data.chapter.pages[0]) : null
+        if (startPage && startPage >= 1 && startPage <= 604) {
+          setSelectedPage(startPage)
+        }
+      })
+      .catch(() => {})
+    return () => { active = false }
+  }, [mode, selectedSura])
 
   const [verses, setVerses] = useState([])
   const [loading, setLoading] = useState(false)
@@ -704,12 +749,14 @@ export default function Quran({ initialSura, initialAyah, authState }) {
     )
   }
 
-  // Filter Surahs
+  // Filter Surahs (supports Thai name, Thai meaning, English name, Arabic, and Surah number)
   const filteredSurahs = SURA_LIST.filter(s => {
     const query = search.toLowerCase().trim()
     return !query ||
       s.englishName.toLowerCase().includes(query) ||
       s.englishNameTranslation.toLowerCase().includes(query) ||
+      (s.thaiName && s.thaiName.toLowerCase().includes(query)) ||
+      (s.thaiMeaning && s.thaiMeaning.toLowerCase().includes(query)) ||
       s.name.includes(query) ||
       String(s.number) === query
   })
@@ -864,21 +911,11 @@ export default function Quran({ initialSura, initialAyah, authState }) {
         canonical={`${BASE_URL}/quran?sura=${selectedSura}`}
       />
 
-      {/* HEADER TITLE (hidden in Focus Mode) */}
-      {!focusReading && (
-        <div style={{ marginBottom: 24 }}>
-          <h1 style={{ marginBottom: 6 }}>พระมหาคัมภีร์อัลกุรอาน</h1>
-          <p style={{ color: "var(--t2)" }}>
-            ระบบอ่านอัลกุรอานภาษาไทย พร้อมคำแปลความหมายต่ออายะฮ์ แผนภาพโครงสร้าง และเสียงอ่าน
-          </p>
-        </div>
-      )}
-
       {/* LAST READ BANNER (hidden in Focus Mode) */}
       {!focusReading && lastRead && (
         <div className="card" style={{
-          padding: "12px 18px",
-          marginBottom: 20,
+          padding: "10px 16px",
+          marginBottom: 14,
           background: "var(--teal-bg)",
           borderColor: "rgba(45, 190, 160, 0.2)",
           display: "flex",
@@ -886,7 +923,8 @@ export default function Quran({ initialSura, initialAyah, authState }) {
           alignItems: "center",
           flexWrap: "wrap",
           gap: 10,
-          textAlign: "left"
+          textAlign: "left",
+          borderRadius: 14,
         }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <i className="ti ti-flag-2" style={{ color: "var(--teal)", fontSize: 16 }}></i>
@@ -909,8 +947,8 @@ export default function Quran({ initialSura, initialAyah, authState }) {
       )}
 
       {/* CONTENT LAYOUT */}
-      <div style={{ display: "flex", gap: (sidebarCollapsed || focusReading) && !isMobile ? 0 : 24, flexDirection: isMobile ? "column" : "row", position: "relative" }}>
-        {!focusReading && (
+      <div style={{ display: "flex", gap: (sidebarCollapsed || focusReading || (mode === "mushaf" && !mushafChromeVisible)) && !isMobile ? 0 : 24, flexDirection: isMobile ? "column" : "row", position: "relative" }}>
+        {!focusReading && !(mode === "mushaf" && !mushafChromeVisible) && (
         <QuranSidebar 
           isMobile={isMobile}
           sidebarCollapsed={sidebarCollapsed}
@@ -1045,7 +1083,7 @@ export default function Quran({ initialSura, initialAyah, authState }) {
                 </button>
               </div>
             </div>
-          ) : (
+          ) : !(mode === "mushaf" && !mushafChromeVisible) ? (
           <QuranHeader
             currentSuraInfo={currentSuraInfo}
             selectedPage={selectedPage}
@@ -1076,8 +1114,10 @@ export default function Quran({ initialSura, initialAyah, authState }) {
             showTajweedLegend={showTajweedLegend}
             setShowTajweedLegend={setShowTajweedLegend}
             onEnterFocus={() => setFocusReading(true)}
+            sidebarCollapsed={sidebarCollapsed}
+            onExpandSidebar={() => setSidebarCollapsed(false)}
           />
-          )}
+          ) : null}
 
           {/* LOADING & ERROR STATES */}
           {loading && verses.length === 0 && (
@@ -1100,8 +1140,11 @@ export default function Quran({ initialSura, initialAyah, authState }) {
           {mode === "mindmap" && (
             <div ref={readingAreaRef} className="card" style={{
               padding: isMobile ? "16px" : "24px 28px",
+              maxWidth: 820,
+              marginInline: "auto",
+              width: "100%",
               border: "0.5px solid var(--br)",
-              borderRadius: "16px",
+              borderRadius: "20px",
               boxShadow: isMobile ? "0 2px 8px rgba(0,0,0,0.05)" : "var(--shadow)",
             }}>
               <SurahMindmap
@@ -1119,19 +1162,32 @@ export default function Quran({ initialSura, initialAyah, authState }) {
 
           {/* READING AREA */}
           {mode !== "mindmap" && !error && (verses.length > 0 || (mode === "mushaf" && selectedPage)) && (
-            <div ref={readingAreaRef} className="card" style={{
-              padding: isMobile ? "14px 12px" : "28px 32px",
-              maxWidth: focusReading ? 820 : "none",
-              marginInline: focusReading ? "auto" : undefined,
-              border: "0.5px solid var(--br)",
-              borderRadius: "16px",
-              boxShadow: isMobile ? "0 2px 8px rgba(0,0,0,0.05)" : "var(--shadow)",
-              display: "flex",
-              flexDirection: "column",
-              gap: 16,
-              position: "relative",
-              overflow: "hidden"
-            }}>
+            <div ref={readingAreaRef} className={mode === "mushaf" ? "" : "card"} style={
+              mode === "mushaf"
+                ? {
+                    padding: 0,
+                    maxWidth: 820,
+                    marginInline: "auto",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 14,
+                    position: "relative",
+                  }
+                : {
+                    padding: isMobile ? "14px 12px" : "28px 32px",
+                    maxWidth: 820,
+                    marginInline: "auto",
+                    width: "100%",
+                    border: "0.5px solid var(--br)",
+                    borderRadius: "20px",
+                    boxShadow: isMobile ? "0 2px 8px rgba(0,0,0,0.05)" : "var(--shadow)",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 16,
+                    position: "relative",
+                    overflow: "hidden"
+                  }
+            }>
               {/* Sleek Top Loading Bar */}
               {loading && (
                 <div style={{
@@ -1171,36 +1227,12 @@ export default function Quran({ initialSura, initialAyah, authState }) {
                   </div>
                 )}
 
-                {/* MUSHAF MODE (FLOW TEXT) */}
+                {/* MUSHAF MODE (TALIB EDITORIAL 15-LINE MEDINA PAGE) */}
                 {mode === "mushaf" ? (
-                  selectedPage ? (
-                    /* PAGE-BASED MUSHAF VIEW */
-                    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-                      {/* Page Navigation Header */}
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "0.5px solid var(--br2)", paddingBottom: 10 }}>
-                        <button
-                          className="btn btn-outline"
-                          disabled={selectedPage <= 1}
-                          onClick={() => setSelectedPage(prev => Math.max(1, prev - 1))}
-                          style={{ padding: "4px 12px", fontSize: 11 }}
-                        >
-                          <i className="ti ti-chevron-left" style={{ marginRight: 4 }}></i> หน้าก่อนหน้า
-                        </button>
-                        <span style={{ fontSize: 13, fontWeight: 600, color: "var(--quran-teal)" }}>
-                          หน้า {selectedPage}
-                        </span>
-                        <button
-                          className="btn btn-outline"
-                          disabled={selectedPage >= 604}
-                          onClick={() => setSelectedPage(prev => Math.min(604, prev + 1))}
-                          style={{ padding: "4px 12px", fontSize: 11 }}
-                        >
-                          หน้าถัดไป <i className="ti ti-chevron-right" style={{ marginLeft: 4 }}></i>
-                        </button>
-                      </div>
-
-                      {pageLoading && pageVerses.length === 0 ? (
-                        <div style={{ padding: 40, textAlign: "center" }}>
+                  <div style={{ display: "flex", flexDirection: "column" }}>
+                    {selectedPage ? (
+                      pageLoading && pageVerses.length === 0 ? (
+                        <div className="card" style={{ padding: 48, textAlign: "center", borderRadius: 20 }}>
                           <i className="ti ti-loader-2 spin" style={{ fontSize: 24, color: "var(--teal)", marginBottom: 8 }}></i>
                           <div style={{ fontSize: 12, color: "var(--t2)" }}>กำลังโหลดหน้า {selectedPage}...</div>
                         </div>
@@ -1211,20 +1243,7 @@ export default function Quran({ initialSura, initialAyah, authState }) {
                           transition: "opacity 0.25s ease",
                           pointerEvents: pageLoading ? "none" : "auto"
                         }}>
-                          {pageLoading && (
-                            <div style={{
-                              position: "absolute",
-                              top: -10,
-                              left: 0,
-                              right: 0,
-                              height: "3px",
-                              background: "linear-gradient(90deg, transparent, var(--teal), transparent)",
-                              backgroundSize: "200% 100%",
-                              animation: "loadingBar 1.5s infinite linear",
-                              zIndex: 5
-                            }} />
-                          )}
-                          <MushafView 
+                          <MushafView
                             verses={pageVerses}
                             arabicSize={arabicSize}
                             quranFont={quranFont}
@@ -1232,56 +1251,65 @@ export default function Quran({ initialSura, initialAyah, authState }) {
                             lastRead={lastRead}
                             tajweedEnabled={tajweedEnabled}
                             setActiveAyahMenu={setActiveAyahMenu}
+                            pageNumber={selectedPage}
+                            onPrevPage={selectedPage > 1 ? () => {
+                              setSelectedPage((prev) => Math.max(1, prev - 1))
+                              scrollToReadingArea()
+                            } : null}
+                            onNextPage={selectedPage < 604 ? () => {
+                              setSelectedPage((prev) => Math.min(604, prev + 1))
+                              scrollToReadingArea()
+                            } : null}
+                            onJumpPage={(p) => {
+                              setSelectedPage(p)
+                              scrollToReadingArea()
+                            }}
+                            chromeVisible={mushafChromeVisible}
+                            onToggleChrome={() => setMushafChromeVisible((v) => !v)}
+                            onPlayPage={() => {
+                              if (!pageVerses.length) return
+                              const first = pageVerses[0]
+                              const isPlayingPage =
+                                audioState === "playing" &&
+                                playingAudio &&
+                                pageVerses.some(
+                                  (v) =>
+                                    Number(v.sura) === Number(playingAudio.sura) &&
+                                    Number(v.aya) === Number(playingAudio.aya)
+                                )
+                              if (isPlayingPage) {
+                                pause()
+                              } else {
+                                const info = SURA_LIST.find((s) => Number(s.number) === Number(first.sura))
+                                play(first.sura, first.aya, info?.thaiName || info?.englishName || "", pageVerses, true)
+                              }
+                            }}
                             emptyMessage="ไม่พบข้อมูลหน้านี้ กรุณาลองเลือกหน้าใหม่อีกครั้ง"
                           />
                         </div>
-                      )}
-
-                      {/* Page Navigation Footer */}
-                      {!pageLoading && (
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "0.5px solid var(--br2)", paddingTop: 16 }}>
-                          <button
-                            className="btn btn-outline"
-                            disabled={selectedPage <= 1}
-                            onClick={() => {
-                              setSelectedPage(prev => Math.max(1, prev - 1))
-                              scrollToReadingArea()
-                            }}
-                            style={{ padding: "6px 14px", fontSize: 12 }}
-                          >
-                            <i className="ti ti-chevron-left" style={{ marginRight: 4 }}></i> หน้า {selectedPage - 1}
-                          </button>
-                          <span style={{ fontSize: 12, color: "var(--t2)" }}>
-                            หน้า {selectedPage} จาก 604
-                          </span>
-                          <button
-                            className="btn btn-outline"
-                            disabled={selectedPage >= 604}
-                            onClick={() => {
-                              setSelectedPage(prev => Math.min(604, prev + 1))
-                              scrollToReadingArea()
-                            }}
-                            style={{ padding: "6px 14px", fontSize: 12 }}
-                          >
-                            หน้า {selectedPage + 1} <i className="ti ti-chevron-right" style={{ marginLeft: 4 }}></i>
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <>
-                    {/* STANDARD SURAH-BASED MUSHAF VIEW */}
-                    <MushafView 
-                      verses={verses}
-                      arabicSize={arabicSize}
-                      quranFont={quranFont}
-                      isMobile={isMobile}
-                      lastRead={lastRead}
-                      tajweedEnabled={tajweedEnabled}
-                      setActiveAyahMenu={setActiveAyahMenu}
-                    />
-                    </>
-                  )
+                      )
+                    ) : (
+                      <MushafView
+                        verses={verses}
+                        arabicSize={arabicSize}
+                        quranFont={quranFont}
+                        isMobile={isMobile}
+                        lastRead={lastRead}
+                        tajweedEnabled={tajweedEnabled}
+                        setActiveAyahMenu={setActiveAyahMenu}
+                        onPlayPage={() => {
+                          if (!verses.length) return
+                          play(
+                            verses[0].sura,
+                            verses[0].aya,
+                            currentSuraInfo.thaiName || currentSuraInfo.englishName || "",
+                            verses,
+                            true
+                          )
+                        }}
+                      />
+                    )}
+                  </div>
                 ) : (
 
                   <>
@@ -1307,8 +1335,8 @@ export default function Quran({ initialSura, initialAyah, authState }) {
             </div>
           )}
 
-          {/* PREV / NEXT SURAH NAVIGATION BAR */}
-          {!selectedPage && (() => {
+          {/* PREV / NEXT SURAH NAVIGATION BAR (hidden in Pure Mushaf mode) */}
+          {mode !== "mushaf" && !selectedPage && (() => {
             const prevSura = selectedSura > 1 ? SURA_LIST.find(s => Number(s.number) === Number(selectedSura) - 1) : null
             const nextSura = selectedSura < 114 ? SURA_LIST.find(s => Number(s.number) === Number(selectedSura) + 1) : null
             const goSurah = (num) => {
@@ -1323,8 +1351,9 @@ export default function Quran({ initialSura, initialAyah, authState }) {
                 gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
                 gap: 10,
                 marginTop: 16,
-                maxWidth: focusReading ? 820 : "none",
-                marginInline: focusReading ? "auto" : undefined,
+                maxWidth: 820,
+                marginInline: "auto",
+                width: "100%",
               }}>
                 <button
                   type="button"
@@ -1333,6 +1362,7 @@ export default function Quran({ initialSura, initialAyah, authState }) {
                   onClick={() => prevSura && goSurah(prevSura.number)}
                   style={{
                     padding: "12px 14px",
+                    borderRadius: 16,
                     display: "flex",
                     alignItems: "center",
                     gap: 10,
@@ -1347,7 +1377,7 @@ export default function Quran({ initialSura, initialAyah, authState }) {
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontSize: 10.5, color: "var(--t3)" }}>ซูเราะฮ์ก่อนหน้า</div>
                     <div style={{ fontSize: 13, fontWeight: 600, color: "var(--text)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                      {prevSura ? `${prevSura.number}. ${prevSura.englishName}` : "เริ่มต้นอัลกุรอาน"}
+                      {prevSura ? `${prevSura.number}. ${prevSura.thaiName || prevSura.englishName}` : "เริ่มต้นอัลกุรอาน"}
                     </div>
                   </div>
                 </button>
@@ -1359,6 +1389,7 @@ export default function Quran({ initialSura, initialAyah, authState }) {
                   onClick={() => nextSura && goSurah(nextSura.number)}
                   style={{
                     padding: "12px 14px",
+                    borderRadius: 16,
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "flex-end",
@@ -1373,7 +1404,7 @@ export default function Quran({ initialSura, initialAyah, authState }) {
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontSize: 10.5, color: "var(--t3)" }}>ซูเราะฮ์ถัดไป</div>
                     <div style={{ fontSize: 13, fontWeight: 600, color: "var(--text)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                      {nextSura ? `${nextSura.number}. ${nextSura.englishName}` : "จบอัลกุรอาน"}
+                      {nextSura ? `${nextSura.number}. ${nextSura.thaiName || nextSura.englishName}` : "จบอัลกุรอาน"}
                     </div>
                   </div>
                   <i className="ti ti-chevron-right" style={{ fontSize: 18, color: "var(--teal)", flexShrink: 0 }} />
@@ -1382,18 +1413,22 @@ export default function Quran({ initialSura, initialAyah, authState }) {
             )
           })()}
 
-          {/* VERSE BENEFITS (فوائد الآيات) */}
-          {!loading && !error && verses.length > 0 && (() => {
+          {/* VERSE BENEFITS (فوائد الآيات — hidden in Pure Mushaf mode) */}
+          {mode !== "mushaf" && !loading && !error && verses.length > 0 && (() => {
             const suraBenefits = quranBenefits?.[selectedSura] || [];
             if (suraBenefits.length === 0) return null;
             return (
               <div
                 className="card"
                 style={{
-                  marginTop: 20,
-                  padding: "20px 24px",
-                  borderTop: "3px solid var(--quran-teal)",
-                  background: "var(--quran-teal-bg)"
+                  marginTop: 12,
+                  maxWidth: 820,
+                  marginInline: "auto",
+                  width: "100%",
+                  borderRadius: 16,
+                  padding: "14px 18px",
+                  border: "0.5px solid var(--br)",
+                  background: "var(--card)",
                 }}
               >
                 <div
@@ -1453,30 +1488,133 @@ export default function Quran({ initialSura, initialAyah, authState }) {
             );
           })()}
 
-          {/* LICENCE AND CREDIT BANNER */}
-          <div
-            style={{
-              marginTop: 24,
-              padding: "16px 20px",
-              borderRadius: 12,
-              border: "0.5px solid var(--quran-br)",
-              background: "var(--quran-card-bg)",
-              fontSize: "11px",
-              color: "var(--quran-t2)",
-              lineHeight: "1.6"
-            }}
-          >
-            <div style={{ fontWeight: 600, color: "var(--quran-text)", marginBottom: 4, display: "flex", alignItems: "center", gap: 6 }}>
-              <i className="ti ti-license" style={{ fontSize: 14, color: "var(--quran-teal)" }}></i>
-              แหล่งข้อมูลและลิขสิทธิ์ข้อมูลเผยแพร่
-            </div>
-            ข้อมูลแปลความหมายพระมหาคัมภีร์อัลกุรอานและตัฟซีรย่อภาษาไทยได้รับการสนับสนุนจาก <strong>โครงการสารานุกรมอัลกุรอาน (QuranEnc.com)</strong>
-            <ul style={{ paddingLeft: 16, marginTop: 4, display: "flex", flexDirection: "column", gap: 2, listStyleType: "none", textAlign: "left" }}>
-              <li>• สำนวนคำแปลภาษาไทย: ศูนย์แปล Rowwad Translation Center และ คณะผู้ทรงคุณวุฒิ (สมาคมศิษย์เก่ามหาวิทยาลัยในต่างประเทศ)</li>
-              <li>• บทอธิบายคำแปลย่อ (ตัฟซีรย่อ): หนังสือตัฟซีรอัลมุคตะศ็อร (Al-Mukhtasar fi Tafsir al-Qur&apos;an) แปลภาษาไทย</li>
-              <li>• พัฒนาโดยอ้างอิงข้อมูลเวอร์ชันล่าสุดของโครงการ ซึ่งไม่อนุญาตให้ดัดแปลงหรือตัดต่อเนื้อหาคัดลอกใดๆ เพื่อความถูกต้องของพระดำรัส</li>
-            </ul>
-          </div>
+          {/* COLLAPSIBLE EDITORIAL COLOPHON & SOURCE ATTRIBUTION (Hidden by default so reading stays serene) */}
+          {mode !== "mushaf" && (
+            <footer
+              style={{
+                marginTop: 24,
+                maxWidth: 820,
+                marginInline: "auto",
+                width: "100%",
+                textAlign: "center",
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => setShowColophon((v) => !v)}
+                aria-expanded={showColophon}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 5,
+                  padding: "6px 10px",
+                  borderRadius: 8,
+                  border: "none",
+                  background: "transparent",
+                  color: "var(--t3)",
+                  fontSize: 11.5,
+                  fontWeight: 400,
+                  cursor: "pointer",
+                  fontFamily: "inherit",
+                }}
+              >
+                <i className="ti ti-info-circle" style={{ fontSize: 13.5, opacity: 0.75 }} />
+                <span>แหล่งอ้างอิงตัวบทและคำแปลอัลกุรอาน</span>
+                <i className={`ti ${showColophon ? "ti-chevron-up" : "ti-chevron-down"}`} style={{ fontSize: 13, opacity: 0.7 }} />
+              </button>
+
+              {showColophon && (
+                <div
+                  style={{
+                    marginTop: 10,
+                    padding: "14px 16px",
+                    borderRadius: 16,
+                    background: "var(--card)",
+                    border: "0.5px solid var(--br)",
+                    textAlign: "left",
+                    fontSize: 12,
+                    color: "var(--t2)",
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 8,
+                      paddingBottom: 10,
+                      marginBottom: 4,
+                      borderBottom: "0.5px solid var(--br2)",
+                    }}
+                  >
+                    <span style={{ fontWeight: 600, color: "var(--text)", fontSize: 12 }}>
+                      แหล่งอ้างอิงและมาตรฐานข้อมูล
+                    </span>
+                    <span style={{ fontSize: 10.5, color: "var(--t3)" }}>
+                      คงต้นฉบับไม่ดัดแปลง
+                    </span>
+                  </div>
+
+                  <div style={{ display: "flex", flexDirection: "column" }}>
+                    {[
+                      {
+                        role: "ตัวบท & ฟอนต์มุศฮัฟ",
+                        source: "King Fahd Complex",
+                        href: "https://qurancomplex.gov.sa",
+                      },
+                      {
+                        role: "คำแปลภาษาไทย",
+                        source: "QuranEnc · Rowwad",
+                        href: "https://quranenc.com",
+                      },
+                      {
+                        role: "ตัฟซีรย่อภาษาไทย",
+                        source: "Al-Mukhtasar fi Tafsir",
+                        href: "https://quranenc.com",
+                      },
+                      {
+                        role: "เสียงอ่าน 16 กอรี",
+                        source: "EveryAyah · AlQuran.cloud",
+                        href: "https://everyayah.com",
+                      },
+                    ].map((row, idx, arr) => (
+                      <div
+                        key={row.role}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 12,
+                          padding: "8px 0",
+                          borderBottom: idx === arr.length - 1 ? "none" : "0.5px solid var(--br2)",
+                        }}
+                      >
+                        <span style={{ fontSize: 11.5, color: "var(--t3)" }}>{row.role}</span>
+                        <a
+                          href={row.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{
+                            fontSize: 11.5,
+                            fontWeight: 500,
+                            color: "var(--teal)",
+                            textDecoration: "none",
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 4,
+                            textAlign: "right",
+                          }}
+                        >
+                          <span>{row.source}</span>
+                          <i className="ti ti-external-link" style={{ fontSize: 12, opacity: 0.75 }} />
+                        </a>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </footer>
+          )}
 
         </div>
       </div>
@@ -1507,401 +1645,552 @@ export default function Quran({ initialSura, initialAyah, authState }) {
         handleOpenBookmarkModal={handleOpenBookmarkModal}
       />
 
-            {/* MOBILE BOTTOM SHEET NAVIGATION DRAWER */}
+      {/* MOBILE BOTTOM SHEET NAVIGATION DRAWER (Unified Single-Bar Talib Club Design) */}
       {isMobile && isMobileNavOpen && createPortal(
-        <div style={{
-          position: "fixed",
-          inset: 0,
-          background: "rgba(0, 0, 0, 0.4)",
-          backdropFilter: "blur(4px)",
-          zIndex: 100000,
-          display: "flex",
-          alignItems: "flex-end",
-          justifyContent: "center"
-        }}
-          onClick={() => setIsMobileNavOpen(false)}
-        >
-          <div
-            style={{
-              width: "100%",
-              maxHeight: "85vh",
-              background: "var(--quran-card-bg)",
-              borderRadius: "20px 20px 0 0",
-              display: "flex",
-              flexDirection: "column",
-              padding: "16px 20px 24px",
-              gap: 12,
-              animation: "slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1)",
-              boxShadow: "0 -10px 40px rgba(0,0,0,0.15)",
-              border: "1px solid var(--quran-br)",
-              borderBottom: "none"
-            }}
-            onClick={e => e.stopPropagation()}
-          >
-            {/* Drawer Drag bar & Close */}
-            <div style={{ display: "flex", justifyContent: "center", marginBottom: 4 }}>
-              <div style={{ width: 40, height: 4, borderRadius: 2, background: "var(--quran-br)" }}></div>
-            </div>
+        (() => {
+          const mobilePanel = sidebarTab === "search" ? "search" : navMode
+          const selectMobilePanel = (panel) => {
+            if (panel === "search") {
+              setSidebarTab("search")
+            } else {
+              setSidebarTab("surah")
+              setNavMode(panel)
+            }
+          }
+          const drawerTabs = [
+            { id: "surah", label: "ซูเราะฮ์" },
+            { id: "juz", label: "ยุซอ์" },
+            { id: "page", label: "หน้า" },
+            { id: "search", label: "ค้นหา" },
+          ]
 
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <h3 style={{ fontSize: "14px", fontWeight: 600, color: "var(--quran-text)", margin: 0 }}>เลือกซูเราะฮ์ / ค้นหา</h3>
-              <button
-                onClick={() => setIsMobileNavOpen(false)}
-                style={{ background: "none", border: "none", fontSize: "16px", cursor: "pointer", color: "var(--quran-t2)" }}
+          return (
+            <div
+              style={{
+                position: "fixed",
+                inset: 0,
+                background: "rgba(0, 0, 0, 0.45)",
+                backdropFilter: "blur(4px)",
+                zIndex: 100000,
+                display: "flex",
+                alignItems: "flex-end",
+                justifyContent: "center",
+              }}
+              onClick={() => setIsMobileNavOpen(false)}
+            >
+              <div
+                style={{
+                  width: "100%",
+                  maxHeight: "86vh",
+                  background: "var(--card)",
+                  borderRadius: "22px 22px 0 0",
+                  display: "flex",
+                  flexDirection: "column",
+                  padding: "12px 16px max(20px, env(safe-area-inset-bottom, 0px))",
+                  gap: 12,
+                  animation: "slideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1)",
+                  boxShadow: "0 -12px 40px rgba(0,0,0,0.18)",
+                  border: "0.5px solid var(--br)",
+                  borderBottom: "none",
+                }}
+                onClick={(e) => e.stopPropagation()}
               >
-                <i className="ti ti-x"></i>
-              </button>
-            </div>
+                {/* Drag Handle */}
+                <div style={{ display: "flex", justifyContent: "center" }}>
+                  <div style={{ width: 38, height: 4, borderRadius: 99, background: "var(--br)" }} />
+                </div>
 
-            {/* Sidebar Tabs inside Mobile Drawer */}
-            <div style={{ display: "flex", borderBottom: "0.5px solid var(--quran-br)" }}>
-              <button
-                className={`sidebar-tab-btn ${sidebarTab === "surah" ? "active" : ""}`}
-                onClick={() => setSidebarTab("surah")}
-              >
-                รายชื่อซูเราะฮ์
-              </button>
-              <button
-                className={`sidebar-tab-btn ${sidebarTab === "search" ? "active" : ""}`}
-                onClick={() => setSidebarTab("search")}
-              >
-                ค้นหาในอายะฮ์
-              </button>
-            </div>
+                {/* Title + Close */}
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <h3 style={{ fontSize: 15, fontWeight: 600, color: "var(--text)", margin: 0 }}>
+                    สารบัญอัลกุรอาน
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setIsMobileNavOpen(false)}
+                    aria-label="ปิด"
+                    style={{
+                      width: 32,
+                      height: 32,
+                      borderRadius: "50%",
+                      border: "0.5px solid var(--br)",
+                      background: "var(--bg2)",
+                      color: "var(--t2)",
+                      display: "grid",
+                      placeItems: "center",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <i className="ti ti-x" style={{ fontSize: 16 }} />
+                  </button>
+                </div>
 
-            {/* Content inside drawer */}
-            <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0, overflowY: "hidden" }}>
-              {sidebarTab === "surah" ? (
-                <div style={{ display: "flex", flexDirection: "column", gap: 10, flex: 1, minHeight: 0 }}>
-                  {/* Sub-Navigation Switcher (Surah | Juz | Page) */}
-                  <div style={{ display: "flex", gap: 4, background: "var(--quran-br2)", padding: 3, borderRadius: 8 }}>
-                    <button
-                      onClick={() => setNavMode("surah")}
-                      style={{
-                        flex: 1,
-                        padding: "5px 8px",
-                        borderRadius: 6,
-                        border: "none",
-                        background: navMode === "surah" ? "var(--quran-teal)" : "transparent",
-                        color: navMode === "surah" ? "#fff" : "var(--quran-t2)",
-                        fontSize: 11,
-                        cursor: "pointer",
-                        fontWeight: navMode === "surah" ? 500 : 300,
-                        transition: "all 0.15s"
-                      }}
-                    >
-                      ซูเราะฮ์
-                    </button>
-                    <button
-                      onClick={() => setNavMode("juz")}
-                      style={{
-                        flex: 1,
-                        padding: "5px 8px",
-                        borderRadius: 6,
-                        border: "none",
-                        background: navMode === "juz" ? "var(--quran-teal)" : "transparent",
-                        color: navMode === "juz" ? "#fff" : "var(--quran-t2)",
-                        fontSize: 11,
-                        cursor: "pointer",
-                        fontWeight: navMode === "juz" ? 500 : 300,
-                        transition: "all 0.15s"
-                      }}
-                    >
-                      ยุซอ์
-                    </button>
-                    <button
-                      onClick={() => setNavMode("page")}
-                      style={{
-                        flex: 1,
-                        padding: "5px 8px",
-                        borderRadius: 6,
-                        border: "none",
-                        background: navMode === "page" ? "var(--quran-teal)" : "transparent",
-                        color: navMode === "page" ? "#fff" : "var(--quran-t2)",
-                        fontSize: 11,
-                        cursor: "pointer",
-                        fontWeight: navMode === "page" ? 500 : 300,
-                        transition: "all 0.15s"
-                      }}
-                    >
-                      หน้า
-                    </button>
-                  </div>
+                {/* Single Unified 4-Column Segmented Bar (Zero Double-Stacked Tabs) */}
+                <div
+                  role="tablist"
+                  aria-label="โหมดสารบัญอัลกุรอาน"
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+                    gap: 3,
+                    padding: 3,
+                    borderRadius: 12,
+                    background: "var(--bg2)",
+                    border: "0.5px solid var(--br2)",
+                  }}
+                >
+                  {drawerTabs.map((t) => {
+                    const active = mobilePanel === t.id
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => selectMobilePanel(t.id)}
+                        style={{
+                          height: 32,
+                          borderRadius: 9,
+                          border: "none",
+                          background: active ? "var(--card)" : "transparent",
+                          color: active ? "var(--teal)" : "var(--t2)",
+                          boxShadow: active ? "0 1px 3px rgba(0,0,0,0.08)" : "none",
+                          fontSize: 12,
+                          fontWeight: active ? 600 : 400,
+                          cursor: "pointer",
+                          fontFamily: "inherit",
+                          transition: "all 0.15s ease",
+                        }}
+                      >
+                        {t.label}
+                      </button>
+                    )
+                  })}
+                </div>
 
-                  {navMode === "surah" && (
+                {/* Drawer Panel Content */}
+                <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0, gap: 10 }}>
+                  {mobilePanel === "surah" && (
                     <>
                       <div style={{ position: "relative" }}>
-                        <i className="ti ti-search" style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: "var(--quran-t3)", fontSize: 13 }}></i>
+                        <i
+                          className="ti ti-search"
+                          style={{
+                            position: "absolute",
+                            left: 12,
+                            top: "50%",
+                            transform: "translateY(-50%)",
+                            color: "var(--t3)",
+                            fontSize: 14,
+                            pointerEvents: "none",
+                          }}
+                        />
                         <input
-                          placeholder="ค้นหาชื่อซูเราะห์..."
+                          placeholder="ค้นหาชื่อซูเราะฮ์ (ไทย / อังกฤษ / เลข)..."
                           value={search}
-                          onChange={e => setSearch(e.target.value)}
-                          style={{ width: "100%", paddingLeft: 30, paddingRight: 10, height: 36, fontSize: 12, borderRadius: 8, border: "0.5px solid var(--quran-br)" }}
+                          onChange={(e) => setSearch(e.target.value)}
+                          style={{
+                            width: "100%",
+                            paddingLeft: 34,
+                            paddingRight: 12,
+                            height: 38,
+                            fontSize: 13,
+                            borderRadius: 11,
+                            border: "0.5px solid var(--br)",
+                            backgroundColor: "var(--bg2)",
+                          }}
                         />
                       </div>
 
-                      <div className="quran-sidebar" style={{ overflowY: "auto", flex: 1 }}>
-                        <div style={{ display: "flex", flexDirection: "column" }}>
-                          {filteredSurahs.map(s => (
-                            <div key={s.number} style={{ display: "flex", flexDirection: "column", marginBottom: "2px" }}>
+                      <div className="quran-sidebar" style={{ overflowY: "auto", flex: 1, display: "flex", flexDirection: "column", gap: 3 }}>
+                        {filteredSurahs.map((s) => {
+                          const isSelected = selectedSura === s.number
+                          return (
+                            <div key={s.number} style={{ display: "flex", flexDirection: "column" }}>
                               <div
-                                className={`surah-item`}
+                                className={`surah-item ${isSelected ? "active" : ""}`}
                                 onClick={() => {
-                                  setSelectedSura(s.number);
-                                  setTargetScrollAyah(null);
-                                  // Nav remains open so user can pick ayah
+                                  setSelectedPage(null)
+                                  setSelectedSura(s.number)
+                                  setTargetScrollAyah(null)
                                 }}
                                 style={{
-                                  padding: "14px 16px",
+                                  padding: "10px 12px",
+                                  borderRadius: 12,
                                   display: "flex",
                                   justifyContent: "space-between",
                                   alignItems: "center",
-                                  borderBottom: selectedSura === s.number ? "none" : "0.5px solid var(--quran-br2)",
-                                  background: selectedSura === s.number ? "var(--quran-teal-bg)" : "transparent",
-                                  borderRadius: selectedSura === s.number ? (targetScrollAyah ? "10px" : "10px 10px 0 0") : "0",
-                                  transition: "all 0.2s ease"
+                                  gap: 8,
                                 }}
                               >
-                                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                                  <span style={{ fontSize: "10px", color: "var(--quran-t3)", width: 18, textAlign: "center" }}>{s.number}</span>
-                                  <div style={{ textAlign: "left" }}>
-                                    <div style={{ fontSize: "12px", fontWeight: 500 }}>{s.englishName}</div>
-                                    <div style={{ fontSize: "9px", color: "var(--quran-t2)" }}>{s.englishNameTranslation}</div>
+                                <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+                                  <span
+                                    style={{
+                                      fontSize: 11,
+                                      fontWeight: 600,
+                                      width: 26,
+                                      height: 26,
+                                      borderRadius: 8,
+                                      background: isSelected ? "var(--teal)" : "var(--bg2)",
+                                      color: isSelected ? "#fff" : "var(--t3)",
+                                      display: "grid",
+                                      placeItems: "center",
+                                      flexShrink: 0,
+                                    }}
+                                  >
+                                    {s.number}
+                                  </span>
+                                  <div style={{ textAlign: "left", minWidth: 0 }}>
+                                    <div style={{ fontSize: 13, fontWeight: isSelected ? 600 : 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                                      {s.thaiName || s.englishName}
+                                    </div>
+                                    <div style={{ fontSize: 10.5, color: "var(--t3)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                                      {s.englishName} · {s.thaiMeaning || s.englishNameTranslation}
+                                    </div>
                                   </div>
                                 </div>
-                                <div style={{ textAlign: "right" }}>
-                                  <div style={{ fontSize: "14px", fontFamily: "'Amiri', serif" }}>{s.name}</div>
-                                  <div style={{ fontSize: "9px", color: "var(--quran-t3)" }}>{s.numberOfAyahs} อายะฮ์</div>
+                                <div style={{ textAlign: "right", flexShrink: 0 }}>
+                                  <div style={{ fontSize: 15, fontFamily: "'Amiri', serif", lineHeight: 1.2 }}>{s.name}</div>
+                                  <div style={{ fontSize: 9.5, color: "var(--t3)" }}>{s.numberOfAyahs} อายะฮ์</div>
                                 </div>
                               </div>
-                              {selectedSura === s.number && (
-                                <div style={{ padding: "12px 16px", background: "var(--quran-teal-bg)", borderRadius: "0 0 10px 10px", display: "flex", flexDirection: "column", gap: 8, borderTop: "0.5px dashed rgba(45, 190, 160, 0.3)" }}>
-                                  <div style={{ position: "relative", width: "100%" }}>
-                                    <select
-                                      value={targetScrollAyah || ""}
-                                      onChange={e => {
-                                        if (e.target.value) {
-                                          setTargetScrollAyah(parseInt(e.target.value));
-                                          setIsMobileNavOpen(false); // Close nav when Ayah is selected
-                                        }
+
+                              {isSelected && (
+                                <div
+                                  style={{
+                                    margin: "4px 2px 8px",
+                                    padding: 12,
+                                    borderRadius: 12,
+                                    background: "var(--bg2)",
+                                    border: "0.5px solid var(--br2)",
+                                    display: "flex",
+                                    flexDirection: "column",
+                                    gap: 10,
+                                  }}
+                                >
+                                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                                    <span style={{ fontSize: 11, color: "var(--t2)", fontWeight: 500 }}>
+                                      แตะเลขเพื่อกระโดดไปอายะฮ์ (1–{s.numberOfAyahs})
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => setIsMobileNavOpen(false)}
+                                      style={{
+                                        border: "none",
+                                        background: "var(--teal)",
+                                        color: "#fff",
+                                        borderRadius: 999,
+                                        padding: "4px 12px",
+                                        fontSize: 11,
+                                        fontWeight: 600,
+                                        cursor: "pointer",
+                                        fontFamily: "inherit",
                                       }}
-                                      style={{ width: "100%", padding: "10px 28px 10px 12px", fontSize: "13px", fontWeight: 500, borderRadius: "8px", border: "1px solid var(--quran-teal)", background: "var(--quran-bg)", color: "var(--quran-text)", cursor: "pointer", appearance: "none", WebkitAppearance: "none", MozAppearance: "none", outline: "none" }}
                                     >
-                                      <option value="">🎯 เลือกอายะฮ์...</option>
-                                      {Array.from({ length: s.numberOfAyahs }, (_, i) => i + 1).map(a => (
-                                        <option key={a} value={a}>อายะฮ์ที่ {a}</option>
-                                      ))}
-                                    </select>
-                                    <i className="ti ti-chevron-down" style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", fontSize: 11, pointerEvents: "none", color: "var(--quran-teal)" }}></i>
+                                      เปิดซูเราะฮ์นี้
+                                    </button>
                                   </div>
-                                  <button
-                                    onClick={() => setIsMobileNavOpen(false)}
-                                    style={{ width: "100%", padding: "10px", fontSize: 13, borderRadius: 8, background: "var(--quran-teal)", color: "#fff", border: "none", fontWeight: 600, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}
+                                  <div
+                                    style={{
+                                      display: "grid",
+                                      gridTemplateColumns: "repeat(7, minmax(0, 1fr))",
+                                      gap: 5,
+                                      maxHeight: 150,
+                                      overflowY: "auto",
+                                    }}
                                   >
-                                    <i className="ti ti-book" style={{ fontSize: 15 }}></i> ไปที่ซูเราะฮ์นี้ (ตั้งแต่หน้าแรก)
-                                  </button>
+                                    {Array.from({ length: s.numberOfAyahs }, (_, i) => i + 1).map((a) => (
+                                      <button
+                                        key={a}
+                                        type="button"
+                                        onClick={() => {
+                                          setTargetScrollAyah(a)
+                                          setIsMobileNavOpen(false)
+                                        }}
+                                        style={{
+                                          width: "100%",
+                                          aspectRatio: "1/1",
+                                          display: "flex",
+                                          alignItems: "center",
+                                          justifyContent: "center",
+                                          borderRadius: 8,
+                                          fontSize: 11.5,
+                                          fontWeight: targetScrollAyah === a ? 600 : 500,
+                                          background: targetScrollAyah === a ? "var(--teal)" : "var(--card)",
+                                          color: targetScrollAyah === a ? "#fff" : "var(--text)",
+                                          border: targetScrollAyah === a ? "none" : "0.5px solid var(--br)",
+                                          cursor: "pointer",
+                                        }}
+                                      >
+                                        {a}
+                                      </button>
+                                    ))}
+                                  </div>
                                 </div>
                               )}
                             </div>
-                          ))}
-                          {filteredSurahs.length === 0 && (
-                            <div style={{ padding: 20, textAlign: "center", fontSize: 12, color: "var(--quran-t3)" }}>ไม่พบผลลัพธ์</div>
-                          )}
-                        </div>
+                          )
+                        })}
+                        {filteredSurahs.length === 0 && (
+                          <div style={{ padding: 28, textAlign: "center", fontSize: 12, color: "var(--t3)" }}>
+                            ไม่พบซูเราะฮ์ที่ตรงกับคำค้นหา
+                          </div>
+                        )}
                       </div>
                     </>
                   )}
 
-                  {navMode === "juz" && (
-                    <div className="quran-sidebar" style={{ overflowY: "auto", flex: 1 }}>
-                      <div style={{ display: "flex", flexDirection: "column" }}>
-                        {JUZ_STARTS.map(j => (
-                          <div
-                            key={j.juz}
-                            className={`surah-item`}
-                            onClick={() => {
-                              setSelectedSura(j.sura)
-                              setTargetScrollAyah(j.ayah)
-                              setIsMobileNavOpen(false)
-                            }}
-                            style={{
-                              padding: "12px 14px",
-                              display: "flex",
-                              justifyContent: "space-between",
-                              alignItems: "center",
-                              borderBottom: "0.5px solid var(--quran-br)",
-                              borderRadius: 6
-                            }}
-                          >
-                            <div style={{ textAlign: "left" }}>
-                              <div style={{ fontSize: "12px", fontWeight: 500 }}>ยุซอ์ที่ {j.juz}</div>
-                              <div style={{ fontSize: "10px", color: "var(--quran-teal)" }}>เริ่มต้น ซูเราะฮ์ที่ {j.sura} อายะฮ์ {j.ayah}</div>
+                  {mobilePanel === "juz" && (
+                    <div className="quran-sidebar" style={{ overflowY: "auto", flex: 1, display: "flex", flexDirection: "column", gap: 3 }}>
+                      {JUZ_STARTS.map((j) => (
+                        <div
+                          key={j.juz}
+                          className="surah-item"
+                          onClick={() => {
+                            setSelectedPage(null)
+                            setSelectedSura(j.sura)
+                            setTargetScrollAyah(j.ayah)
+                            setIsMobileNavOpen(false)
+                          }}
+                          style={{
+                            padding: "11px 12px",
+                            borderRadius: 12,
+                            display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "center",
+                          }}
+                        >
+                          <div style={{ textAlign: "left" }}>
+                            <div style={{ fontSize: 13, fontWeight: 500 }}>ยุซอ์ที่ {j.juz}</div>
+                            <div style={{ fontSize: 11, color: "var(--teal)" }}>
+                              เริ่มซูเราะฮ์ที่ {j.sura} · อายะฮ์ {j.ayah}
                             </div>
-                            <i className="ti ti-chevron-right" style={{ fontSize: 12, color: "var(--quran-t3)" }}></i>
                           </div>
-                        ))}
-                      </div>
+                          <i className="ti ti-chevron-right" style={{ fontSize: 14, color: "var(--t3)" }} />
+                        </div>
+                      ))}
                     </div>
                   )}
 
-                  {navMode === "page" && (
-                    <div className="card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
-                      <div style={{ textAlign: "left" }}>
-                        <span style={{ fontSize: 11, color: "var(--quran-t2)", display: "block", marginBottom: 6 }}>เลือกหน้า (1 - 604)</span>
-                        <select
-                          value=""
-                          onChange={e => {
-                            if (e.target.value) handleSelectPage(e.target.value)
-                          }}
-                          style={{ width: "100%", height: 38, padding: "0 10px", fontSize: 12, borderRadius: 8, border: "0.5px solid var(--br)", background: "var(--inp)", color: "var(--text)" }}
-                        >
-                          <option value="">-- เลือกจากรายการ --</option>
-                          {Array.from({ length: 604 }, (_, i) => i + 1).map(p => (
-                            <option key={p} value={p}>หน้า {p}</option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div style={{ borderTop: "0.5px solid var(--quran-br2)", paddingTop: 10, textAlign: "left" }}>
-                        <span style={{ fontSize: 11, color: "var(--quran-t2)", display: "block", marginBottom: 6 }}>หรือ พิมพ์เลขหน้าโดยตรง</span>
+                  {mobilePanel === "page" && (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 14, padding: "4px 2px" }}>
+                      <div>
+                        <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500, display: "block", marginBottom: 6 }}>
+                          พิมพ์เลขหน้ามุศฮัฟ (1 – 604)
+                        </span>
                         <form
-                          onSubmit={e => {
+                          onSubmit={(e) => {
                             e.preventDefault()
                             if (pageInput) handleSelectPage(pageInput)
                           }}
-                          style={{ display: "flex", gap: 6 }}
+                          style={{ display: "flex", gap: 8 }}
                         >
                           <input
-                            placeholder="1 - 604"
+                            placeholder="เช่น 50"
                             type="number"
+                            inputMode="numeric"
                             min="1"
                             max="604"
                             value={pageInput}
-                            onChange={e => setPageInput(e.target.value)}
-                            style={{ flex: 1, height: 36, fontSize: 12, borderRadius: 8, border: "0.5px solid var(--quran-br)" }}
+                            onChange={(e) => setPageInput(e.target.value)}
+                            style={{
+                              flex: 1,
+                              height: 40,
+                              fontSize: 14,
+                              borderRadius: 11,
+                              border: "0.5px solid var(--br)",
+                              backgroundColor: "var(--bg2)",
+                              padding: "0 14px",
+                            }}
                           />
-                          <button className="btn btn-teal" style={{ height: 36, fontSize: 11, padding: "0 14px" }} type="submit">ไป</button>
+                          <button className="btn btn-teal" style={{ height: 40, fontSize: 13, padding: "0 20px", borderRadius: 11 }} type="submit">
+                            ไปหน้านี้
+                          </button>
                         </form>
                       </div>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                // KEYWORD SEARCH TAB
-                <div style={{ display: "flex", flexDirection: "column", gap: 10, flex: 1, minHeight: 0 }}>
-                  <form onSubmit={handleKeywordSearch} style={{ display: "flex", gap: 6 }}>
-                    <div style={{ position: "relative", flex: 1 }}>
-                      <i className="ti ti-search" style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: "var(--quran-t3)", fontSize: 13 }}></i>
-                      <input
-                        placeholder="เช่น สวรรค์, ความเมตตา, นบี..."
-                        value={keywordQuery}
-                        onChange={e => setKeywordQuery(e.target.value)}
-                        style={{ width: "100%", paddingLeft: 30, paddingRight: 10, height: 36, fontSize: 12, borderRadius: 8, border: "0.5px solid var(--quran-br)" }}
-                      />
-                    </div>
-                    <button className="btn btn-teal" style={{ height: 36, padding: "0 12px", fontSize: 12 }} type="submit">ค้นหา</button>
-                  </form>
 
-                  {searchLoading && (
-                    <div style={{ textAlign: "center", padding: 24 }}>
-                      <i className="ti ti-loader-2 spin" style={{ fontSize: 20, color: "var(--quran-teal)" }}></i>
-                      <div style={{ fontSize: 11, color: "var(--quran-t3)", marginTop: 6 }}>กำลังค้นหา...</div>
-                    </div>
-                  )}
-
-                  {searchError && (
-                    <div style={{ color: "var(--red)", fontSize: 11, padding: 8, textAlign: "center" }}>
-                      {searchError}
-                    </div>
-                  )}
-
-                  {!searchLoading && !searchError && (
-                    <div className="quran-sidebar" style={{ overflowY: "auto", flex: 1 }}>
-                      <div style={{ display: "flex", flexDirection: "column" }}>
-                        {searchResults.length > 0 && (
-                          <div style={{ padding: "10px 14px", fontSize: 11, fontWeight: 500, borderBottom: "0.5px solid var(--quran-br)", background: "var(--quran-teal-bg)", color: "var(--quran-teal)", textAlign: "left", borderRadius: "6px 6px 0 0" }}>
-                            พบคำสำคัญนี้ {searchResults.length} ครั้งในคัมภีร์
-                          </div>
-                        )}
-                        {searchResults.length > 0 ? (
-                          searchResults.map((match, i) => {
-                            const highlightText = (text, query) => {
-                              if (!query) return text
-                              const escapeRegExp = (string) => string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-                              const safeQuery = escapeRegExp(query)
-                              const parts = text.split(new RegExp(`(${safeQuery})`, "gi"))
-                              return parts.map((part, idx) =>
-                                part.toLowerCase() === query.toLowerCase()
-                                  ? <span key={idx} className="search-highlight">{part}</span>
-                                  : part
-                              )
-                            }
-
-                            return (
-                              <div
-                                key={`${match.surah.number}_${match.numberInSurah}_${i}`}
-                                className="search-result-item"
-                                onClick={() => {
-                                  handleSelectSearchResult(match);
-                                  setIsMobileNavOpen(false);
-                                }}
-                                style={{ padding: "12px", borderBottom: "0.5px solid var(--quran-br)" }}
-                              >
-                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-                                  <span style={{ fontSize: 10, fontWeight: 600, color: "var(--quran-teal)" }}>
-                                    ซูเราะฮ์ {match.surah.englishName} ({match.numberInSurah})
-                                  </span>
-                                  <span style={{ fontSize: 9, color: "var(--quran-t3)" }}>
-                                    [{match.surah.number}:{match.numberInSurah}]
-                                  </span>
-                                </div>
-                                <div style={{ fontSize: 11, color: "var(--quran-text)", lineHeight: 1.45, textAlign: "left" }}>
-                                  {highlightText(match.text, keywordQuery)}
-                                </div>
-                              </div>
-                            )
-                          })
-                        ) : (
-                          <div style={{ padding: 24, textAlign: "center", fontSize: 11, color: "var(--quran-t3)" }}>
-                            {searchHasRun ? "ไม่พบคำสำคัญนี้" : "พิมพ์คำค้นหาเพื่อเริ่มค้นหาอายะฮ์"}
-                          </div>
-                        )}
+                      <div style={{ borderTop: "0.5px solid var(--br2)", paddingTop: 12 }}>
+                        <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500, display: "block", marginBottom: 8 }}>
+                          ทางลัดหน้ายอดนิยม
+                        </span>
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
+                          {[
+                            { label: "อัล-ฟาติหะฮ์", page: 1 },
+                            { label: "อายะตุลกุรซีย์", page: 42 },
+                            { label: "อัล-กะฮ์ฟิ", page: 293 },
+                            { label: "ยาซีน", page: 440 },
+                            { label: "อัล-มุลก์", page: 562 },
+                            { label: "ยุซอ์อัมมะ", page: 582 },
+                          ].map((item) => (
+                            <button
+                              key={item.page}
+                              type="button"
+                              onClick={() => handleSelectPage(item.page)}
+                              style={{
+                                padding: "10px 12px",
+                                borderRadius: 12,
+                                border: "0.5px solid var(--br)",
+                                background: "var(--bg2)",
+                                color: "var(--text)",
+                                fontSize: 12.5,
+                                textAlign: "left",
+                                cursor: "pointer",
+                                fontFamily: "inherit",
+                                display: "flex",
+                                flexDirection: "column",
+                                gap: 2,
+                              }}
+                            >
+                              <span style={{ fontWeight: 500 }}>{item.label}</span>
+                              <span style={{ fontSize: 10.5, color: "var(--t3)" }}>หน้า {item.page}</span>
+                            </button>
+                          ))}
+                        </div>
                       </div>
                     </div>
                   )}
+
+                  {mobilePanel === "search" && (
+                    <>
+                      <form onSubmit={handleKeywordSearch} style={{ display: "flex", gap: 6 }}>
+                        <div style={{ position: "relative", flex: 1 }}>
+                          <i
+                            className="ti ti-search"
+                            style={{
+                              position: "absolute",
+                              left: 12,
+                              top: "50%",
+                              transform: "translateY(-50%)",
+                              color: "var(--t3)",
+                              fontSize: 14,
+                              pointerEvents: "none",
+                            }}
+                          />
+                          <input
+                            placeholder="ค้นหาคำในคำแปล เช่น สวรรค์, ความเมตตา..."
+                            value={keywordQuery}
+                            onChange={(e) => setKeywordQuery(e.target.value)}
+                            style={{
+                              width: "100%",
+                              paddingLeft: 34,
+                              paddingRight: 10,
+                              height: 38,
+                              fontSize: 13,
+                              borderRadius: 11,
+                              border: "0.5px solid var(--br)",
+                              backgroundColor: "var(--bg2)",
+                            }}
+                          />
+                        </div>
+                        <button className="btn btn-teal" style={{ height: 38, padding: "0 14px", fontSize: 12.5, borderRadius: 11 }} type="submit">
+                          ค้นหา
+                        </button>
+                      </form>
+
+                      {searchLoading && (
+                        <div style={{ textAlign: "center", padding: 28 }}>
+                          <i className="ti ti-loader-2 spin" style={{ fontSize: 20, color: "var(--teal)" }} />
+                          <div style={{ fontSize: 12, color: "var(--t3)", marginTop: 6 }}>กำลังค้นหา...</div>
+                        </div>
+                      )}
+
+                      {searchError && (
+                        <div style={{ color: "var(--red)", fontSize: 12, padding: 12, textAlign: "center" }}>
+                          {searchError}
+                        </div>
+                      )}
+
+                      {!searchLoading && !searchError && (
+                        <div className="quran-sidebar" style={{ overflowY: "auto", flex: 1 }}>
+                          <div style={{ display: "flex", flexDirection: "column" }}>
+                            {searchResults.length > 0 && (
+                              <div style={{ padding: "9px 12px", fontSize: 11.5, fontWeight: 500, borderRadius: 10, background: "var(--teal-bg)", color: "var(--teal)", textAlign: "left", marginBottom: 6 }}>
+                                พบคำสำคัญนี้ {searchResults.length} อายะฮ์
+                              </div>
+                            )}
+                            {searchResults.length > 0 ? (
+                              searchResults.map((match, i) => {
+                                const highlightText = (text, query) => {
+                                  if (!query) return text
+                                  const safeQuery = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+                                  const parts = text.split(new RegExp(`(${safeQuery})`, "gi"))
+                                  return parts.map((part, idx) =>
+                                    part.toLowerCase() === query.toLowerCase()
+                                      ? <span key={idx} className="search-highlight">{part}</span>
+                                      : part
+                                  )
+                                }
+
+                                return (
+                                  <div
+                                    key={`${match.surah.number}_${match.numberInSurah}_${i}`}
+                                    className="search-result-item"
+                                    onClick={() => {
+                                      handleSelectSearchResult(match)
+                                      setIsMobileNavOpen(false)
+                                    }}
+                                    style={{ padding: "12px 10px", borderBottom: "0.5px solid var(--br2)" }}
+                                  >
+                                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+                                      <span style={{ fontSize: 11, fontWeight: 600, color: "var(--teal)" }}>
+                                        ซูเราะฮ์ {match.surah.englishName} ({match.numberInSurah})
+                                      </span>
+                                      <span style={{ fontSize: 10, color: "var(--t3)" }}>
+                                        [{match.surah.number}:{match.numberInSurah}]
+                                      </span>
+                                    </div>
+                                    <div style={{ fontSize: 12, color: "var(--text)", lineHeight: 1.55, textAlign: "left" }}>
+                                      {highlightText(match.text, keywordQuery)}
+                                    </div>
+                                  </div>
+                                )
+                              })
+                            ) : (
+                              <div style={{ padding: 28, textAlign: "center", fontSize: 12, color: "var(--t3)" }}>
+                                {searchHasRun ? "ไม่พบคำสำคัญนี้ในคำแปล" : "พิมพ์คำค้นหาเพื่อเริ่มค้นหาอายะฮ์"}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  )}
                 </div>
-              )}
+              </div>
             </div>
-          </div>
-        </div>,
-        document.querySelector(".app") || document.body
+          )
+        })(),
+        document.body
       )}
 
-      {/* Scroll to Top Button (Mobile) */}
-      {isMobile && showScrollTop && createPortal(
+      {/* Minimal Scroll-to-Top Button (Mobile — hidden in Mushaf mode and when audio plays) */}
+      {isMobile && showScrollTop && !playingAudio && mode !== "mushaf" && createPortal(
         <button
-          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          type="button"
+          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
           style={{
             position: "fixed",
-            bottom: "80px", // Above mobile navigation if any
-            right: "20px",
-            width: "44px",
-            height: "44px",
+            bottom: "82px",
+            right: "16px",
+            width: "38px",
+            height: "38px",
             borderRadius: "50%",
-            background: "var(--teal, #2DBEA0)",
-            color: "#fff",
-            border: "none",
-            boxShadow: "0 4px 12px rgba(45,190,160,0.4)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
+            background: "color-mix(in srgb, var(--card) 92%, transparent)",
+            backdropFilter: "blur(10px)",
+            WebkitBackdropFilter: "blur(10px)",
+            color: "var(--t2)",
+            border: "0.5px solid var(--br)",
+            boxShadow: "0 6px 18px rgba(0, 0, 0, 0.1)",
+            display: "grid",
+            placeItems: "center",
             cursor: "pointer",
-            zIndex: 9999,
-            transition: "all 0.3s ease"
+            zIndex: 999,
+            transition: "transform 0.16s ease, color 0.16s ease",
           }}
-          aria-label="Scroll to top"
+          aria-label="กลับขึ้นด้านบน"
+          title="กลับขึ้นด้านบน"
         >
-          <i className="ti ti-arrow-up" style={{ fontSize: 22 }}></i>
+          <i className="ti ti-arrow-up" style={{ fontSize: 17 }} />
         </button>,
         document.body
       )}

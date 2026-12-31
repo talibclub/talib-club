@@ -69,7 +69,7 @@ public class PrayerWidgetWideProvider extends AppWidgetProvider {
         double lat = WidgetPrefs.getLat(ctx);
         double lng = WidgetPrefs.getLng(ctx);
         String city = WidgetPrefs.getCity(ctx);
-        String hijri = PrayerTimeCalculator.formatHijriDateTh(WidgetPrefs.getHijriOffset(ctx));
+        String hijri = PrayerTimeCalculator.formatHijriDateTh(WidgetPrefs.getHijriOffset(ctx), lat, lng);
         PrayerTimeCalculator.DayTimes dt = PrayerTimeCalculator.calculateForToday(lat, lng);
 
         views.setTextViewText(R.id.pw_hijri, hijri);

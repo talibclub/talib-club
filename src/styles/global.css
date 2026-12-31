@@ -22,6 +22,42 @@ body,
   padding: 0;
 }
 
+/* Modern minimal scrollbar across the entire app (no dated Windows arrows/tracks).
+   Note: In Chromium 121+, declaring standard `scrollbar-width` disables ::-webkit-scrollbar,
+   so we scope `scrollbar-width` strictly to browsers without ::-webkit-scrollbar (Firefox). */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(128, 128, 128, 0.28) transparent;
+  }
+}
+
+*::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: rgba(128, 128, 128, 0.22);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(128, 128, 128, 0.44);
+}
+
+*::-webkit-scrollbar-button,
+*::-webkit-scrollbar-corner {
+  display: none !important;
+  width: 0;
+  height: 0;
+  background: transparent;
+}
+
 img,
 video,
 iframe,
@@ -812,25 +848,14 @@ hr {
 /* Auth */
 .auth-page {
   max-width: 420px;
-  margin: 36px auto
-}
-
-.auth-intro {
-  margin-bottom: 22px
-}
-
-.auth-intro h1 {
-  font-size: 28px
-}
-
-.auth-intro p {
-  margin-top: 8px
+  margin: 18px auto 32px;
 }
 
 .auth-card {
-  padding: 22px;
+  padding: 26px 24px 24px;
+  border-radius: 22px;
   display: grid;
-  gap: 14px
+  gap: 14px;
 }
 
 .auth-tabs {
@@ -2434,8 +2459,8 @@ button.dashboard-card:hover {
 
 /* aqeedah */
 .baq-salafi {
-  background: var(--green-dim);
-  color: var(--green)
+  background: var(--teal-bg);
+  color: var(--teal);
 }
 
 .baq-ashari {
@@ -2455,8 +2480,8 @@ button.dashboard-card:hover {
 
 /* manhaj */
 .bmh-salafi {
-  background: #0d3d2a;
-  color: #3ecf8e
+  background: var(--teal-bg);
+  color: var(--teal);
 }
 
 .bmh-sufi {
@@ -3657,7 +3682,7 @@ body.dark .reader-btn.on {
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: none;
   }
 }
 

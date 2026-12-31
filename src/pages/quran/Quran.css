@@ -55,9 +55,13 @@
         .quran-container input,
         .quran-container select {
           font-family: 'Prompt', sans-serif;
-          background: var(--quran-card-bg) !important;
+          background-color: var(--quran-card-bg) !important;
           color: var(--quran-text) !important;
           border-color: var(--quran-br) !important;
+        }
+
+        .quran-container select::picker-icon {
+          display: none;
         }
         
         .quran-container input::placeholder {
@@ -66,10 +70,10 @@
         }
 
         .surah-item {
-          transition: all 0.2s ease;
+          transition: background-color 0.16s ease, color 0.16s ease;
           cursor: pointer;
           color: var(--quran-text) !important;
-          border-bottom: 0.5px solid var(--quran-br) !important;
+          border-bottom: none !important;
         }
         
         .surah-item span,
@@ -78,12 +82,11 @@
         }
         
         .surah-item:hover {
-          background: var(--quran-bg) !important;
+          background: var(--bg2) !important;
         }
         
         .surah-item.active {
           background: var(--quran-teal-bg) !important;
-          border-top: 3px solid var(--quran-teal) !important;
           color: var(--quran-teal) !important;
           font-weight: 500;
         }
@@ -102,10 +105,551 @@
           background: var(--quran-br);
           border-radius: 4px;
         }
+        /* Talib Club Editorial 15-Line Medina Mushaf (Quran.com Reading Mode Style, 100% Native Theme) */
+        .mushaf-stage {
+          perspective: 1800px;
+          width: 100%;
+          overflow-x: clip;
+        }
+
+        .mushaf-sheet {
+          max-width: 720px;
+          width: 100%;
+          margin: 0 auto;
+          padding: clamp(18px, 3.2vw, 34px) clamp(16px, 3.8vw, 42px) clamp(16px, 2.8vw, 24px);
+          border-radius: 20px;
+          background: var(--card);
+          border: 0.5px solid var(--br);
+          box-shadow: 0 2px 16px rgba(15, 23, 20, 0.03);
+          box-sizing: border-box;
+          position: relative;
+          transform-style: preserve-3d;
+          transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+          touch-action: pan-y;
+        }
+
+        .mushaf-sheet-inner {
+          position: relative;
+          z-index: 1;
+        }
+
+        /* Real 180° Front-and-Back 3D Book Page Flip Carrying the Previous Page */
+        .mushaf-under-shadow {
+          position: absolute;
+          inset: 0;
+          z-index: 4;
+          border-radius: 20px;
+          pointer-events: none;
+        }
+
+        .mushaf-under-shadow.to-next {
+          background: linear-gradient(90deg, rgba(15, 23, 20, 0.22) 0%, rgba(15, 23, 20, 0.06) 45%, transparent 85%);
+          animation: mushafShadowFade 0.68s ease-out forwards;
+        }
+
+        .mushaf-under-shadow.to-prev {
+          background: linear-gradient(270deg, rgba(15, 23, 20, 0.22) 0%, rgba(15, 23, 20, 0.06) 45%, transparent 85%);
+          animation: mushafShadowFade 0.68s ease-out forwards;
+        }
+
+        .mushaf-flip-leaf {
+          position: absolute;
+          inset: 0;
+          z-index: 8;
+          pointer-events: none;
+          transform-style: preserve-3d;
+          will-change: transform, opacity;
+        }
+
+        .mushaf-flip-leaf.to-next {
+          transform-origin: left center;
+          animation: mushafRealFlipNext 0.68s cubic-bezier(0.32, 0.08, 0.22, 1) forwards;
+        }
+
+        .mushaf-flip-leaf.to-prev {
+          transform-origin: right center;
+          animation: mushafRealFlipPrev 0.68s cubic-bezier(0.32, 0.08, 0.22, 1) forwards;
+        }
+
+        .mushaf-flip-front,
+        .mushaf-flip-back {
+          position: absolute;
+          inset: 0;
+          border-radius: 20px;
+          backface-visibility: hidden;
+          -webkit-backface-visibility: hidden;
+          box-sizing: border-box;
+          overflow: hidden;
+        }
+
+        .mushaf-flip-front {
+          padding: clamp(18px, 3.2vw, 34px) clamp(16px, 3.8vw, 42px) clamp(16px, 2.8vw, 24px);
+          background: var(--card);
+          border: 0.5px solid var(--br);
+          box-shadow: 0 18px 40px rgba(15, 23, 20, 0.16);
+        }
+
+        .mushaf-flip-front::after {
+          content: "";
+          position: absolute;
+          inset: 0;
+          pointer-events: none;
+          background: linear-gradient(
+            90deg,
+            rgba(15, 23, 20, 0.08) 0%,
+            rgba(255, 255, 255, 0.06) 22%,
+            transparent 72%,
+            rgba(15, 23, 20, 0.08) 100%
+          );
+        }
+
+        .mushaf-flip-back {
+          transform: rotateY(180deg);
+          background: linear-gradient(
+            90deg,
+            var(--bg2) 0%,
+            var(--card) 35%,
+            var(--bg2) 100%
+          );
+          border: 0.5px solid var(--br);
+          box-shadow: 0 18px 40px rgba(15, 23, 20, 0.14);
+        }
+
+        @keyframes mushafRealFlipNext {
+          0% {
+            transform: rotateY(0deg);
+            opacity: 1;
+          }
+          75% {
+            opacity: 1;
+          }
+          100% {
+            transform: rotateY(-180deg);
+            opacity: 0;
+          }
+        }
+
+        @keyframes mushafRealFlipPrev {
+          0% {
+            transform: rotateY(0deg);
+            opacity: 1;
+          }
+          75% {
+            opacity: 1;
+          }
+          100% {
+            transform: rotateY(180deg);
+            opacity: 0;
+          }
+        }
+
+        @keyframes mushafShadowFade {
+          0% {
+            opacity: 0.9;
+          }
+          100% {
+            opacity: 0;
+          }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .mushaf-flip-leaf,
+          .mushaf-under-shadow {
+            animation: none !important;
+            display: none;
+          }
+        }
+
+        .app.dark .mushaf-sheet,
+        body.dark .mushaf-sheet {
+          box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+        }
+
+        .mushaf-sheet-top {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          flex-wrap: wrap;
+          padding-bottom: 14px;
+          margin-bottom: 20px;
+          border-bottom: 0.5px solid var(--br2);
+        }
+
+        .mushaf-sheet-meta {
+          display: inline-flex;
+          align-items: center;
+          gap: 7px;
+          font-size: 12px;
+          color: var(--t2);
+          font-weight: 500;
+        }
+
+        .mushaf-chrome-toggle {
+          height: 28px;
+          padding: 0 9px;
+          border-radius: 999px;
+          border: 0.5px solid var(--br);
+          background: var(--bg2);
+          color: var(--t2);
+          font-family: inherit;
+          font-size: 11px;
+          font-weight: 500;
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          cursor: pointer;
+          white-space: nowrap;
+          transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+        }
+
+        .mushaf-chrome-toggle:hover,
+        .mushaf-chrome-toggle.is-open {
+          border-color: var(--teal);
+          background: var(--teal-bg);
+          color: var(--teal);
+        }
+
+        .app.dark .mushaf-book-lines.is-qcf-tajweed,
+        body.dark .mushaf-book-lines.is-qcf-tajweed {
+          filter: brightness(1.18) saturate(1.12);
+        }
+
+        .mushaf-meta-juz {
+          color: var(--t2);
+        }
+
+        .mushaf-meta-dot {
+          opacity: 0.45;
+        }
+
+        .mushaf-page-jump {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+        }
+
+        .mushaf-page-label,
+        .mushaf-page-total {
+          font-size: 12px;
+          color: var(--t3);
+          font-weight: 400;
+        }
+
+        .mushaf-page-input {
+          width: 48px;
+          height: 26px;
+          padding: 0 6px;
+          border-radius: 999px;
+          border: 0.5px solid var(--br) !important;
+          background-color: var(--bg2) !important;
+          color: var(--text) !important;
+          text-align: center;
+          font-size: 12px;
+          font-weight: 600;
+          font-variant-numeric: tabular-nums;
+          outline: none;
+          transition: border-color 0.16s ease, background-color 0.16s ease;
+        }
+
+        .mushaf-page-input:focus {
+          border-color: var(--teal) !important;
+          background-color: var(--card) !important;
+        }
+
+        .mushaf-page-input::-webkit-inner-spin-button,
+        .mushaf-page-input::-webkit-outer-spin-button {
+          -webkit-appearance: none;
+          margin: 0;
+        }
+
+        .mushaf-sheet-right {
+          display: inline-flex;
+          align-items: center;
+          gap: 12px;
+        }
+
+        .mushaf-play-pill {
+          height: 30px;
+          padding: 0 12px;
+          border-radius: 999px;
+          border: 0.5px solid var(--br);
+          background: var(--bg2);
+          color: var(--t2);
+          font-family: inherit;
+          font-size: 11.5px;
+          font-weight: 500;
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          cursor: pointer;
+          white-space: nowrap;
+          transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
+        }
+
+        .mushaf-play-pill:hover,
+        .mushaf-play-pill.is-playing {
+          border-color: var(--teal);
+          background: var(--teal-bg);
+          color: var(--teal);
+        }
+
+        .mushaf-sheet-surah-ar {
+          font-family: 'Amiri', serif !important;
+          font-size: 20px;
+          color: var(--teal) !important;
+          line-height: 1.2;
+        }
+
+        .mushaf-sheet-body {
+          padding: 4px 0;
+        }
+
+        .mushaf-book-lines {
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+          color: var(--text);
+          font-size: clamp(23px, 2.75vw, 30px);
+        }
+
+        .mushaf-book-lines.is-qcf {
+          font-size: clamp(24px, 2.8vw, 31px);
+          gap: 3px;
+        }
+
+        .mushaf-15-line {
+          display: flex;
+          flex-direction: row;
+          flex-wrap: nowrap;
+          justify-content: space-between;
+          align-items: center;
+          line-height: 1.98;
+          width: 100%;
+          min-height: 1.88em;
+          font-feature-settings: "liga" 1, "calt" 1;
+        }
+
+        .mushaf-15-line.is-qcf-line {
+          justify-content: center;
+          gap: 0;
+          line-height: 1.94;
+          min-height: 1.84em;
+        }
+
+        .mushaf-15-line.is-centered:not(.is-qcf-line) {
+          justify-content: center;
+          gap: 0.42em;
+        }
+
+        .mushaf-word {
+          display: inline-block;
+          white-space: nowrap;
+          cursor: pointer;
+          padding: 0 1px;
+          border-radius: 5px;
+          color: inherit !important;
+          font-family: inherit !important;
+          transition: background-color 0.14s ease, color 0.14s ease;
+        }
+
+        .mushaf-word.is-end {
+          color: var(--teal) !important;
+        }
+
+        .mushaf-word.is-hovered {
+          background-color: var(--teal-bg);
+        }
+
+        .mushaf-word.is-active {
+          background-color: rgba(15, 110, 86, 0.2);
+        }
+
+        .app.dark .mushaf-word.is-active,
+        body.dark .mushaf-word.is-active {
+          background-color: rgba(94, 234, 212, 0.22);
+        }
+
+        .mushaf-word.is-bookmarked {
+          text-decoration: underline;
+          text-decoration-color: var(--teal);
+          text-underline-offset: 6px;
+        }
+
+        /* Modern Editorial Surah Header inside Mushaf — Zero Vintage Gold Gradient */
+        .mushaf-surah-ornate {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          padding: 10px 18px;
+          margin: 8px 0 6px;
+          border-radius: 14px;
+          border: 0.5px solid var(--br);
+          background: var(--bg2);
+        }
+
+        .mushaf-ornate-center {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 1px;
+        }
+
+        .mushaf-ornate-title {
+          font-family: 'Amiri', serif !important;
+          font-size: 25px;
+          color: var(--text) !important;
+          line-height: 1.25;
+        }
+
+        .mushaf-ornate-th {
+          font-family: 'Prompt', sans-serif !important;
+          font-size: 11px;
+          color: var(--t3) !important;
+          font-weight: 500;
+        }
+
+        .mushaf-ornate-meta {
+          font-family: 'Amiri', serif !important;
+          font-size: 13.5px;
+          color: var(--t3) !important;
+          white-space: nowrap;
+        }
+
+        .mushaf-bismillah-line {
+          text-align: center;
+          line-height: 1.85;
+          font-size: clamp(21px, 2.3vw, 27px);
+          margin: 2px 0 6px;
+          color: var(--text);
+        }
+
+        .mushaf-sheet-foot {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          margin-top: 22px;
+          padding-top: 16px;
+          border-top: 0.5px solid var(--br2);
+        }
+
+        .mushaf-nav-btn {
+          height: 34px;
+          padding: 0 14px;
+          border-radius: 999px;
+          border: 0.5px solid var(--br);
+          background: transparent;
+          color: var(--t2);
+          font-family: inherit;
+          font-size: 12px;
+          font-weight: 500;
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          cursor: pointer;
+          transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
+        }
+
+        .mushaf-nav-btn:hover:not(:disabled) {
+          border-color: var(--teal);
+          color: var(--teal);
+          background: var(--teal-bg);
+        }
+
+        .mushaf-nav-btn:disabled {
+          opacity: 0.35;
+          cursor: not-allowed;
+        }
+
+        .mushaf-folio-center {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        .mushaf-book-folio {
+          font-family: 'Amiri', serif !important;
+          font-size: 18px;
+          font-weight: 700;
+          color: var(--teal) !important;
+          padding: 2px 14px;
+          border-radius: 999px;
+          background: var(--teal-bg);
+        }
+
+        .mushaf-ayah-span {
+          border-radius: 6px;
+          padding: 2px 3px;
+          cursor: pointer;
+          transition: background-color 0.16s ease;
+        }
+
+        .mushaf-ayah-span:hover {
+          background-color: var(--teal-bg);
+        }
+
+        .mushaf-ayah-span.is-active {
+          background-color: rgba(15, 110, 86, 0.2);
+        }
+
+        .mushaf-foot-hint {
+          margin-top: 10px;
+          text-align: center;
+          font-size: 11px;
+          color: var(--t3);
+        }
+
+        @media (max-width: 767px) {
+          .mushaf-sheet {
+            padding: 14px 12px 14px;
+            border-radius: 16px;
+          }
+          .mushaf-sheet-top {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 8px;
+            padding-bottom: 10px;
+            margin-bottom: 14px;
+          }
+          .mushaf-sheet-meta {
+            width: 100%;
+            justify-content: space-between;
+          }
+          .mushaf-sheet-meta .mushaf-meta-dot {
+            display: none;
+          }
+          .mushaf-sheet-right {
+            width: 100%;
+            justify-content: space-between;
+          }
+          .mushaf-book-lines.is-qcf {
+            font-size: clamp(14.5px, 4.35vw, 22px);
+          }
+          .mushaf-book-lines:not(.is-qcf) {
+            font-size: clamp(15.5px, 4.6vw, 22px);
+          }
+          .mushaf-15-line.is-qcf-line {
+            line-height: 1.88;
+          }
+          .mushaf-ornate-title {
+            font-size: 20px;
+          }
+          .mushaf-surah-ornate {
+            padding: 8px 12px;
+          }
+          .mushaf-nav-btn {
+            height: 32px;
+            padding: 0 11px;
+            font-size: 11.5px;
+          }
+        }
+
         /* Quran.com API verse-end markers — styled as elegant ayah indicators */
         .mushaf-flow span.end,
         .mushaf-flow [class=end] {
-          color: var(--quran-t3);
+          color: var(--quran-teal);
           font-size: 0.78em;
           margin: 0 4px;
           user-select: none;

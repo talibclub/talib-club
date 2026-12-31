@@ -57,10 +57,10 @@ export default function Admin({ go, authState, initialTab = "dashboard" }) {
           <p className="admin-header-desc">จัดการเนื้อหาและข้อมูลหลักของ Talib Club</p>
         </div>
         <div className="admin-header-actions">
-          <button className="btn btn-outline" onClick={handleClearCache} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: 12 }} title="ล้างแคชเพื่อดึงข้อมูลใหม่ล่าสุด">
+          <button className="btn btn-outline" onClick={handleClearCache} style={{ display: "inline-flex", alignItems: "center", gap: 6, height: 36, padding: "0 14px", borderRadius: 999 }} title="ล้างแคชเพื่อดึงข้อมูลใหม่ล่าสุด">
             <i className="ti ti-refresh"></i> ล้างแคช
           </button>
-          <button className="btn btn-outline" onClick={() => go("staff")} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: 12 }}>
+          <button className="btn btn-outline" onClick={() => go("staff")} style={{ display: "inline-flex", alignItems: "center", gap: 6, height: 36, padding: "0 14px", borderRadius: 999 }}>
             <i className="ti ti-arrow-left"></i> Staff
           </button>
           <button
@@ -78,7 +78,7 @@ export default function Admin({ go, authState, initialTab = "dashboard" }) {
               toast.success("ออกจากระบบแล้ว")
               go("home")
             }}
-            style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: 12, color: "var(--red)", borderColor: "var(--red2)" }}
+            style={{ display: "inline-flex", alignItems: "center", gap: 6, height: 36, padding: "0 14px", borderRadius: 999, color: "var(--red)", borderColor: "var(--red2)" }}
           >
             <i className="ti ti-logout"></i> ออกจากระบบ
           </button>

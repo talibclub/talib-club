@@ -134,11 +134,23 @@ public final class PrayerTimeCalculator {
 
     /**
      * Kuwaity/Tabular Hijri conversion with user-configurable +/- day offset.
-     * Reliable across all Android API levels without requiring ICU API 24+.
+     * Overload accepts lat/lng so the Hijri day rolls over at Maghrib (sunset), not midnight.
      */
     public static String formatHijriDateTh(int dayOffset) {
+        return formatHijriDateTh(dayOffset, Double.NaN, Double.NaN);
+    }
+
+    public static String formatHijriDateTh(int dayOffset, double lat, double lng) {
         Calendar cal = Calendar.getInstance();
-        cal.add(Calendar.DAY_OF_MONTH, dayOffset);
+        int maghribShift = 0;
+        if (!Double.isNaN(lat) && !Double.isNaN(lng)) {
+            int[] mins = calculateMinutes(cal, lat, lng);
+            int curMin = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE);
+            if (curMin >= mins[3]) {
+                maghribShift = 1;
+            }
+        }
+        cal.add(Calendar.DAY_OF_MONTH, dayOffset + maghribShift);
         int year = cal.get(Calendar.YEAR);
         int month = cal.get(Calendar.MONTH) + 1;
         int day = cal.get(Calendar.DAY_OF_MONTH);

@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import DOMPurify from 'dompurify';
 import { useAudio } from '../../../context/AudioContext.jsx';
 import { SURA_LIST } from '../../../data/surahs.js';
 import { stripTajweedTags } from '../utils/quranUtils.js';
+import IslamicShareCardModal from '../../../components/IslamicShareCardModal.jsx';
 
 export default function VerseList({
   verses,
@@ -20,8 +21,10 @@ export default function VerseList({
   isMobile
 }) {
   const { playingAudio, audioState, play, pause, resume } = useAudio();
+  const [shareVerse, setShareVerse] = useState(null);
 
   return (
+    <>
 
                   <div style={{ display: "flex", flexDirection: "column", gap: isMobile ? 16 : 24, maxWidth: 780, margin: "0 auto", width: "100%" }}>
                     {verses.map(v => {
@@ -142,6 +145,38 @@ export default function VerseList({
                                   </span>
                                 )}
                               </button>
+
+                              {/* Share card for this ayah */}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const suraInfo = SURA_LIST.find(s => Number(s.number) === Number(v.sura))
+                                  setShareVerse({
+                                    arabic: stripTajweedTags(v.arabic_text || v.arabic_text_tajweed || ""),
+                                    translation: v.translation || "",
+                                    reference: `ซูเราะฮ์ ${suraInfo?.englishName || v.sura} [${v.sura}:${v.aya}]`,
+                                  })
+                                }}
+                                style={{
+                                  background: "transparent",
+                                  border: "none",
+                                  cursor: "pointer",
+                                  color: "var(--t3)",
+                                  padding: isMobile ? "6px 8px" : "5px 9px",
+                                  borderRadius: 8,
+                                  fontSize: 15,
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: 4
+                                }}
+                                title="สร้างการ์ดแชร์อายะฮ์นี้"
+                                aria-label="สร้างการ์ดแชร์อายะฮ์นี้"
+                              >
+                                <i className="ti ti-share-3"></i>
+                                {!isMobile && (
+                                  <span style={{ fontSize: 11, fontFamily: "'Prompt', sans-serif" }}>แชร์</span>
+                                )}
+                              </button>
                             </div>
                           </div>
 
@@ -221,5 +256,16 @@ export default function VerseList({
                         </div>
                       )
                     })}
-                  </div>  );
+                  </div>
+      <IslamicShareCardModal
+        open={Boolean(shareVerse)}
+        onClose={() => setShareVerse(null)}
+        kind="quran"
+        badgeText="อัลกุรอานอัลกะรีม"
+        arabicText={shareVerse?.arabic}
+        translationText={shareVerse?.translation}
+        referenceText={shareVerse?.reference}
+      />
+    </>
+  );
 }
