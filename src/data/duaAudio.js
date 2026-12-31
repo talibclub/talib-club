@@ -86,8 +86,8 @@ export const DUA_AUDIO = {
 }
 
 // These 6 Hisn al-Muslim Ch. 27 recordings recite the morning wording ("Asbahna / Asbahtu").
-// In Evening mode, we must NEVER play the morning recording — play an explicit evening MP3 if present,
-// or fall back cleanly to reading the verified evening Arabic text (`arEvening`: "Amsayna / Amsaytu").
+// In Evening mode, play dedicated verified evening Arabic MP3 recordings ("Amsayna / Amsaytu")
+// hosted directly under /audio/adhkar/ so every browser & device plays smoothly with scrub & speed controls.
 export const MORNING_ONLY_AUDIO_IDS = new Set([
   "asbahna-wa-asbahal-mulk",
   "bika-asbahna",
@@ -97,7 +97,14 @@ export const MORNING_ONLY_AUDIO_IDS = new Set([
   "ala-fitratil-islam",
 ])
 
-export const DUA_AUDIO_EVENING = {}
+export const DUA_AUDIO_EVENING = {
+  "asbahna-wa-asbahal-mulk": "/audio/adhkar/evening-asbahna-wa-asbahal-mulk.mp3",
+  "bika-asbahna": "/audio/adhkar/evening-bika-asbahna.mp3",
+  "ushhiduka-hamalata-arshika": "/audio/adhkar/evening-ushhiduka-hamalata-arshika.mp3",
+  "ma-asbaha-bi-min-nimah": "/audio/adhkar/evening-ma-asbaha-bi-min-nimah.mp3",
+  "asbahna-fathahu-wa-nasrahu": "/audio/adhkar/evening-asbahna-fathahu-wa-nasrahu.mp3",
+  "ala-fitratil-islam": "/audio/adhkar/evening-ala-fitratil-islam.mp3",
+}
 
 export function getDuaAudioUrl(id, mode = "morning") {
   if (mode === "evening") {

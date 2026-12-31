@@ -1,3 +1,5 @@
+import fs from "node:fs"
+import path from "node:path"
 import { describe, it, expect } from "vitest"
 import { DUA_CATEGORIES, AUTHENTIC_DUAS } from "../data/duas.js"
 import { getDuaAudioUrl, MORNING_ONLY_AUDIO_IDS } from "../data/duaAudio.js"
@@ -15,13 +17,18 @@ describe("Authentic Duas & Adhkar dataset integrity", () => {
     expect(AUTHENTIC_DUAS.length).toBeGreaterThanOrEqual(70)
   })
 
-  it("never returns morning-only Hisn audio URLs when mode is evening", () => {
+  it("plays dedicated evening MP3s (never morning Hisn recordings) when mode is evening", () => {
     const eveningVariantDuas = AUTHENTIC_DUAS.filter((d) => Boolean(d.arEvening))
     expect(eveningVariantDuas.length).toBeGreaterThanOrEqual(6)
     for (const dua of eveningVariantDuas) {
       expect(MORNING_ONLY_AUDIO_IDS.has(dua.id)).toBe(true)
-      expect(getDuaAudioUrl(dua.id, "morning")).toMatch(/^https:\/\//)
-      expect(getDuaAudioUrl(dua.id, "evening")).toBe("")
+      const morningUrl = getDuaAudioUrl(dua.id, "morning")
+      const eveningUrl = getDuaAudioUrl(dua.id, "evening")
+      expect(morningUrl).toMatch(/^https:\/\//)
+      expect(eveningUrl).toMatch(/^\/audio\/adhkar\/evening-.*\.mp3$/)
+      expect(eveningUrl).not.toBe(morningUrl)
+      const localPath = path.join(process.cwd(), "public", eveningUrl.replace(/^\//, ""))
+      expect(fs.existsSync(localPath)).toBe(true)
     }
     // Shared adhkar without morning/evening wording change still return their MP3 in both modes
     expect(getDuaAudioUrl("sayyid-al-istighfar", "evening")).toMatch(/79\.mp3$/)

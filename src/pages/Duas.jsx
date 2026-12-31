@@ -803,34 +803,6 @@ export default function Duas({ go, theme, setTheme, authState }) {
                           <span>{activeEditionObj.label}</span>
                           <i className="ti ti-chevron-down" style={{ fontSize: 13 }} />
                         </button>
-
-                        {openSheet === "edition" && (
-                          <div className="adhkar-edition-menu" onClick={(e) => e.stopPropagation()}>
-                            <div className="adhkar-edition-list">
-                              {ADHKAR_EDITIONS.map(ed => {
-                                const isSelected = ed.id === edition
-                                const mCount = getMorningAdhkar(ed.id).length
-                                const eCount = getEveningAdhkar(ed.id).length
-                                return (
-                                  <button
-                                    key={ed.id}
-                                    type="button"
-                                    className={`adhkar-edition-card ${isSelected ? "selected" : ""}`}
-                                    onClick={() => selectEdition(ed.id)}
-                                  >
-                                    <div className="adhkar-edition-card-top">
-                                      <strong>{ed.fullLabel}</strong>
-                                      <span className="adhkar-edition-counts">
-                                        เช้า {mCount} · เย็น {eCount}
-                                      </span>
-                                    </div>
-                                    <p>{ed.desc}</p>
-                                  </button>
-                                )
-                              })}
-                            </div>
-                          </div>
-                        )}
                       </div>
 
                       <button
@@ -1353,6 +1325,40 @@ export default function Duas({ go, theme, setTheme, authState }) {
       {openSheet && typeof document !== "undefined" && createPortal(
         <>
           <div className="adhkar-click-away" onClick={() => setOpenSheet(null)} aria-hidden="true" />
+
+          {openSheet === "edition" && (
+            <div className="adhkar-popover-panel" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="เลือกฉบับเรียบเรียงอัซการ์">
+              <div className="adhkar-sheet-head">
+                <h3>เลือกฉบับเรียบเรียงอัซการ์</h3>
+                <button type="button" className="adhkar-top-btn" onClick={() => setOpenSheet(null)} aria-label="ปิด">
+                  <i className="ti ti-x" />
+                </button>
+              </div>
+              <div className="adhkar-edition-list">
+                {ADHKAR_EDITIONS.map(ed => {
+                  const isSelected = ed.id === edition
+                  const mCount = getMorningAdhkar(ed.id).length
+                  const eCount = getEveningAdhkar(ed.id).length
+                  return (
+                    <button
+                      key={ed.id}
+                      type="button"
+                      className={`adhkar-edition-card ${isSelected ? "selected" : ""}`}
+                      onClick={() => selectEdition(ed.id)}
+                    >
+                      <div className="adhkar-edition-card-top">
+                        <strong>{ed.fullLabel}</strong>
+                        <span className="adhkar-edition-counts">
+                          เช้า {mCount} · เย็น {eCount}
+                        </span>
+                      </div>
+                      <p>{ed.desc}</p>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
 
           {openSheet === "install" && (
             <div className="adhkar-popover-panel" onClick={(e) => e.stopPropagation()}>
