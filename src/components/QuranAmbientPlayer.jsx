@@ -6,8 +6,8 @@ import IslamicShareCardModal from "./IslamicShareCardModal.jsx"
 import AppSelect from "./AppSelect.jsx"
 import AudioScrubBar from "./AudioScrubBar.jsx"
 
-// Verified royalty-free HD stock videos (Mixkit Free License — direct MP4 streams)
-// with serene gradient fallback while buffering or offline.
+// Strictly visually-verified 100% pure nature HD stock videos (Mixkit Free License — direct MP4 streams).
+// Zero humans, zero awrah, zero animals/birds, zero indoor objects — only serene natural landscapes.
 const AMBIENT_VIDEOS = [
   {
     id: "night-sky",
@@ -17,11 +17,18 @@ const AMBIENT_VIDEOS = [
     fallbackBg: "radial-gradient(circle at 50% 30%, #152b47 0%, #070d18 100%)",
   },
   {
-    id: "mosque",
-    label: "มัสยิดยามสงบ",
-    icon: "ti-building-mosque",
-    videoUrl: "https://assets.mixkit.co/videos/11922/11922-720.mp4",
-    fallbackBg: "linear-gradient(180deg, #16262e 0%, #0a1419 100%)",
+    id: "moon",
+    label: "คืนจันทร์เพ็ญ",
+    icon: "ti-moon-stars",
+    videoUrl: "https://assets.mixkit.co/videos/48025/48025-720.mp4",
+    fallbackBg: "radial-gradient(circle at 50% 30%, #1c2840 0%, #090e1a 100%)",
+  },
+  {
+    id: "sunset",
+    label: "อาทิตย์อัสดง",
+    icon: "ti-sunset-2",
+    videoUrl: "https://assets.mixkit.co/videos/15169/15169-720.mp4",
+    fallbackBg: "linear-gradient(180deg, #3d2219 0%, #160e18 100%)",
   },
   {
     id: "desert",
@@ -31,31 +38,17 @@ const AMBIENT_VIDEOS = [
     fallbackBg: "linear-gradient(180deg, #3b2819 0%, #1a110b 100%)",
   },
   {
-    id: "sunset",
-    label: "อาทิตย์อัสดง",
-    icon: "ti-sunset-2",
-    videoUrl: "https://assets.mixkit.co/videos/2804/2804-720.mp4",
-    fallbackBg: "linear-gradient(180deg, #3d2219 0%, #160e18 100%)",
-  },
-  {
-    id: "moon",
-    label: "คืนจันทร์เพ็ญ",
-    icon: "ti-moon-stars",
-    videoUrl: "https://assets.mixkit.co/videos/48025/48025-720.mp4",
-    fallbackBg: "radial-gradient(circle at 50% 30%, #1c2840 0%, #090e1a 100%)",
-  },
-  {
     id: "rain",
-    label: "ฝนพรำสงบ",
+    label: "ฝนพรำกลางป่า",
     icon: "ti-cloud-rain",
-    videoUrl: "https://assets.mixkit.co/videos/25375/25375-720.mp4",
+    videoUrl: "https://assets.mixkit.co/videos/6890/6890-720.mp4",
     fallbackBg: "linear-gradient(180deg, #0d1f22 0%, #071214 100%)",
   },
   {
     id: "ocean",
     label: "เกลียวคลื่นทะเล",
     icon: "ti-ripple",
-    videoUrl: "https://assets.mixkit.co/videos/2168/2168-1080.mp4",
+    videoUrl: "https://assets.mixkit.co/videos/7271/7271-720.mp4",
     fallbackBg: "linear-gradient(180deg, #0f2538 0%, #07161e 100%)",
   },
   {
@@ -76,7 +69,7 @@ const AMBIENT_VIDEOS = [
     id: "clouds",
     label: "เมฆลอยกลางฟ้า",
     icon: "ti-cloud",
-    videoUrl: "https://assets.mixkit.co/videos/3983/3983-1080.mp4",
+    videoUrl: "https://assets.mixkit.co/videos/51105/51105-720.mp4",
     fallbackBg: "linear-gradient(180deg, #1b2d42 0%, #0e1824 100%)",
   },
   {
@@ -94,32 +87,11 @@ const AMBIENT_VIDEOS = [
     fallbackBg: "linear-gradient(180deg, #0d261c 0%, #06130e 100%)",
   },
   {
-    id: "autumn",
-    label: "ใบไม้เปลี่ยนสี",
-    icon: "ti-leaf",
-    videoUrl: "https://assets.mixkit.co/videos/27163/27163-720.mp4",
-    fallbackBg: "linear-gradient(180deg, #332114 0%, #170f09 100%)",
-  },
-  {
     id: "snow",
-    label: "ป่าหิมะเงียบสงัด",
+    label: "หิมะโปรยป่าสน",
     icon: "ti-snowflake",
-    videoUrl: "https://assets.mixkit.co/videos/2936/2936-720.mp4",
+    videoUrl: "https://assets.mixkit.co/videos/23813/23813-720.mp4",
     fallbackBg: "linear-gradient(180deg, #1b2936 0%, #0c141c 100%)",
-  },
-  {
-    id: "fireplace",
-    label: "เปลวไฟอบอุ่น",
-    icon: "ti-flame",
-    videoUrl: "https://assets.mixkit.co/videos/25027/25027-720.mp4",
-    fallbackBg: "linear-gradient(180deg, #2d1810 0%, #130906 100%)",
-  },
-  {
-    id: "candles",
-    label: "แสงเทียนยามค่ำ",
-    icon: "ti-candle",
-    videoUrl: "https://assets.mixkit.co/videos/17426/17426-720.mp4",
-    fallbackBg: "linear-gradient(180deg, #231911 0%, #0e0a07 100%)",
   },
 ]
 
