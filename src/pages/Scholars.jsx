@@ -4,6 +4,8 @@ import { DEFAULT_TAXONOMY, SCHOLARS } from "../data/index.js"
 import { mergeScholarsList } from "../data/scholarsVerified.js"
 import { useContentCollection, useTaxonomySettings } from "../lib/contentStore.js"
 import SEOHead, { BASE_URL } from '../components/SEOHead.jsx'
+import AppSelect from '../components/AppSelect.jsx'
+import IslamicShareCardModal from '../components/IslamicShareCardModal.jsx'
 
 const ERA_LABELS = {
   salaf: "ยุคแรก (Salaf) ค.ศ. 600–900",
@@ -211,68 +213,102 @@ export default function Scholars() {
 
             {/* ━━━ EXPANDABLE FILTERS ━━━ */}
             {showAdvanced && (
-              <div style={{ background: "var(--bg2)", padding: "16px", borderRadius: 16, marginBottom: 24, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12, alignItems: "end" }}>
-                <label style={{ display: "grid", gap: 6 }}>
+              <div style={{ background: "var(--bg2)", padding: "16px", borderRadius: 16, marginBottom: 24, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 12, alignItems: "end" }}>
+                <div style={{ display: "grid", gap: 6 }}>
                   <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>สาขาวิชา</span>
-                  <select value={field} onChange={e => { setField(e.target.value); resetVisible(); }} style={{ background: "var(--card)", border: "1px solid var(--br)", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
-                    {fields.map(f => <option key={f} value={f}>{f === "all" ? "ทุกสาขาวิชา" : f}</option>)}
-                  </select>
-                </label>
+                  <AppSelect
+                    value={field}
+                    onChange={val => { setField(val); resetVisible(); }}
+                    ariaLabel="กรองสาขาวิชา"
+                    size="md"
+                    radius={10}
+                    fullWidth
+                    options={fields.map(f => ({ value: f, label: f === "all" ? "ทุกสาขาวิชา" : f }))}
+                  />
+                </div>
 
-                <label style={{ display: "grid", gap: 6 }}>
+                <div style={{ display: "grid", gap: 6 }}>
                   <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>ยุคสมัย</span>
-                  <select value={era} onChange={e => { setEra(e.target.value); resetVisible(); }} style={{ background: "var(--card)", border: "1px solid var(--br)", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
-                    {eras.map(e => (
-                      <option key={e} value={e}>{e === "0" ? "-- ทุกยุคสมัย --" : eraLabelMap[e] || ERA_LABELS[e] || `ยุคที่ ${e}`}</option>
-                    ))}
-                  </select>
-                </label>
+                  <AppSelect
+                    value={era}
+                    onChange={val => { setEra(val); resetVisible(); }}
+                    ariaLabel="กรองยุคสมัย"
+                    size="md"
+                    radius={10}
+                    fullWidth
+                    options={eras.map(e => ({ value: e, label: e === "0" ? "ทุกยุคสมัย" : eraLabelMap[e] || ERA_LABELS[e] || `ยุคที่ ${e}` }))}
+                  />
+                </div>
 
-                <label style={{ display: "grid", gap: 6 }}>
+                <div style={{ display: "grid", gap: 6 }}>
                   <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>อะกีดะฮ์</span>
-                  <select value={aqFilter} onChange={e => { setAqFilter(e.target.value); resetVisible(); }} style={{ background: "var(--card)", border: "1px solid var(--br)", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
-                    <option value="">ทุกอะกีดะฮ์</option>
-                    <option value="สะลัฟ">สะลัฟ / อะฮ์ลุสซุนนะฮ์</option>
-                    <option value="อะชะอะรี">อะชะอะรี</option>
-                    <option value="มาตุรีดี">มาตุรีดี</option>
-                    <option value="ไม่ระบุ">ไม่ระบุ</option>
-                  </select>
-                </label>
+                  <AppSelect
+                    value={aqFilter}
+                    onChange={val => { setAqFilter(val); resetVisible(); }}
+                    ariaLabel="กรองอะกีดะฮ์"
+                    size="md"
+                    radius={10}
+                    fullWidth
+                    options={[
+                      { value: "", label: "ทุกอะกีดะฮ์" },
+                      { value: "สะลัฟ", label: "สะลัฟ / อะฮ์ลุสซุนนะฮ์" },
+                      { value: "อะชะอะรี", label: "อะชะอะรี" },
+                      { value: "มาตุรีดี", label: "มาตุรีดี" },
+                      { value: "ไม่ระบุ", label: "ไม่ระบุ" },
+                    ]}
+                  />
+                </div>
 
-                <label style={{ display: "grid", gap: 6 }}>
+                <div style={{ display: "grid", gap: 6 }}>
                   <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>มันฮัจญ์</span>
-                  <select value={mhFilter} onChange={e => { setMhFilter(e.target.value); resetVisible(); }} style={{ background: "var(--card)", border: "1px solid var(--br)", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
-                    <option value="">ทุกมันฮัจญ์</option>
-                    <option value="สะละฟี">สะละฟี</option>
-                    <option value="ศูฟี">ศูฟี / ตะเซาวุฟ</option>
-                    <option value="เดโอบันดี">เดโอบันดี</option>
-                    <option value="บะเรลวี">บะเรลวี</option>
-                    <option value="ตับลีฆ">ตับลีฆ</option>
-                    <option value="อิควาน">อิควาน</option>
-                    <option value="คลาสสิก">คลาสสิก / อะชะอะรี</option>
-                    <option value="ไม่ระบุ">ไม่ระบุ</option>
-                  </select>
-                </label>
+                  <AppSelect
+                    value={mhFilter}
+                    onChange={val => { setMhFilter(val); resetVisible(); }}
+                    ariaLabel="กรองมันฮัจญ์"
+                    size="md"
+                    radius={10}
+                    fullWidth
+                    options={[
+                      { value: "", label: "ทุกมันฮัจญ์" },
+                      { value: "สะละฟี", label: "สะละฟี" },
+                      { value: "ศูฟี", label: "ศูฟี / ตะเซาวุฟ" },
+                      { value: "เดโอบันดี", label: "เดโอบันดี" },
+                      { value: "บะเรลวี", label: "บะเรลวี" },
+                      { value: "ตับลีฆ", label: "ตับลีฆ" },
+                      { value: "อิควาน", label: "อิควาน" },
+                      { value: "คลาสสิก", label: "คลาสสิก / อะชะอะรี" },
+                      { value: "ไม่ระบุ", label: "ไม่ระบุ" },
+                    ]}
+                  />
+                </div>
 
-                <label style={{ display: "grid", gap: 6 }}>
+                <div style={{ display: "grid", gap: 6 }}>
                   <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>มัซฮับ</span>
-                  <select value={mzFilter} onChange={e => { setMzFilter(e.target.value); resetVisible(); }} style={{ background: "var(--card)", border: "1px solid var(--br)", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
-                    <option value="">ทุกมัซฮับ</option>
-                    <option value="หัมบะลี">หัมบะลี</option>
-                    <option value="ชาฟิอี">ชาฟิอี</option>
-                    <option value="มาลิกี">มาลิกี</option>
-                    <option value="หะนะฟี">หะนะฟี</option>
-                    <option value="ซอฮิรี">ซอฮิรี</option>
-                    <option value="ไม่ระบุ">ไม่ระบุ</option>
-                  </select>
-                </label>
+                  <AppSelect
+                    value={mzFilter}
+                    onChange={val => { setMzFilter(val); resetVisible(); }}
+                    ariaLabel="กรองมัซฮับ"
+                    size="md"
+                    radius={10}
+                    fullWidth
+                    options={[
+                      { value: "", label: "ทุกมัซฮับ" },
+                      { value: "หัมบะลี", label: "หัมบะลี" },
+                      { value: "ชาฟิอี", label: "ชาฟิอี" },
+                      { value: "มาลิกี", label: "มาลิกี" },
+                      { value: "หะนะฟี", label: "หะนะฟี" },
+                      { value: "ซอฮิรี", label: "ซอฮิรี" },
+                      { value: "ไม่ระบุ", label: "ไม่ระบุ" },
+                    ]}
+                  />
+                </div>
 
                 {activeFilterCount > 0 && (
                   <button
                     type="button"
                     className="btn btn-outline"
                     onClick={() => { setField("all"); setEra("0"); setAqFilter(""); setMhFilter(""); setMzFilter(""); resetVisible(); }}
-                    style={{ padding: "8px 14px", fontSize: 12, borderRadius: 8 }}
+                    style={{ height: 38, padding: "0 14px", fontSize: 12, borderRadius: 10 }}
                   >
                     <i className="ti ti-refresh" style={{ fontSize: 14 }}></i> ล้างตัวกรอง
                   </button>
@@ -534,8 +570,14 @@ function ScholarCard({ s, color, getAqClass, getMhClass, getMzClass, onOpenDetai
 }
 
 function ScholarDetailModal({ s, color, getAqClass, getMhClass, getMzClass, onClose }) {
+  const [shareOpen, setShareOpen] = useState(false)
   const shamelaSearchUrl = `https://shamela.ws/search?q=${encodeURIComponent(s.arabicName || s.name)}`
   const emaanSearchUrl = `https://www.emaanlibrary.com/?s=${encodeURIComponent(s.latin || s.name)}`
+  const scholarMetaLine = [
+    s.hijri ? `ฮ.ศ. ${s.hijri}` : "",
+    s.ad ? `ค.ศ. ${s.ad}` : "",
+    s.mz && s.mz !== "ไม่ระบุ" ? `มัซฮับ ${s.mz}` : "",
+  ].filter(Boolean).join(" · ")
 
   const content = (
     <div
@@ -657,7 +699,15 @@ function ScholarDetailModal({ s, color, getAqClass, getMhClass, getMzClass, onCl
           <div style={{ fontSize: 11, color: "var(--t3)", lineHeight: 1.4 }}>
             แหล่งอ้างอิง: {Array.isArray(s.sources) && s.sources.length > 0 ? s.sources.join(" · ") : "ฐานข้อมูล Talib Club"}
           </div>
-          <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
+          <div style={{ display: "flex", gap: 8, flexShrink: 0, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              onClick={() => setShareOpen(true)}
+              className="btn btn-teal"
+              style={{ fontSize: 11.5, padding: "5px 12px" }}
+            >
+              <i className="ti ti-photo-share" style={{ fontSize: 14 }} /> การ์ดแชร์
+            </button>
             <a href={shamelaSearchUrl} target="_blank" rel="noreferrer" className="btn btn-outline" style={{ fontSize: 11.5, padding: "5px 12px", textDecoration: "none" }}>
               ค้นใน Shamela ↗
             </a>
@@ -667,6 +717,18 @@ function ScholarDetailModal({ s, color, getAqClass, getMhClass, getMzClass, onCl
           </div>
         </div>
       </div>
+
+      <IslamicShareCardModal
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        kind="scholar"
+        badgeText={`ทำเนียบนักวิชาการ · ${s.field || "อิสลามศึกษา"}`}
+        titleText={s.name}
+        arabicText={s.arabicName || ""}
+        transliteration={scholarMetaLine}
+        translationText={s.bio || s.note || ""}
+        referenceText="ทำเนียบนักวิชาการ · Talib Club"
+      />
     </div>
   )
 

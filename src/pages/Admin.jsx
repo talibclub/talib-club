@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import SEOHead from "../components/SEOHead.jsx"
 import AdminArticles from "./admin/AdminArticles.jsx"
 import AdminLibrary from "./admin/AdminLibrary.jsx"
 import AdminMedia from "./admin/AdminMedia.jsx"
@@ -47,6 +48,7 @@ export default function Admin({ go, authState, initialTab = "dashboard" }) {
 
   return (
     <div className="admin-page-shell">
+      <SEOHead title="Admin Panel | Talib Club" description="ศูนย์จัดการเนื้อหาและสถิติระบบ Talib Club" noIndex />
       <div className="admin-header workspace-hero-bar">
         <div className="admin-header-info">
           <div style={{ display: "inline-flex", alignItems: "center", gap: 8, marginBottom: 8 }}>

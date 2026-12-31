@@ -10,6 +10,7 @@ import { db } from "../lib/firebase.js"
 import { bumpContentMetric } from "../utils/contentMetrics.js"
 import { parseDetailId } from "../utils/slug.js"
 import ImageWithFallback from "../components/ImageWithFallback.jsx"
+import IslamicShareCardModal from "../components/IslamicShareCardModal.jsx"
 import SEOHead, { stripHtml, truncate, BASE_URL } from '../components/SEOHead.jsx'
 import { applyThaiDistributedToHtml } from "../utils/thaiJustify.jsx"
 
@@ -244,7 +245,22 @@ export default function ArticleDetail({ item, go, authState }) {
 
 
   const [modalImage, setModalImage] = useState(null);
+  const [shareCardData, setShareCardData] = useState(null);
   const [showFloatingTOC, setShowFloatingTOC] = useState(false);
+
+  const handleOpenQuoteShareCard = () => {
+    if (!displayItem) return
+    const selectedText = typeof window !== "undefined" ? String(window.getSelection?.()?.toString() || "").trim() : ""
+    const excerptText = selectedText.length >= 12
+      ? truncate(selectedText, 280)
+      : truncate(stripHtml(displayItem.excerpt || displayItem.body || ""), 240)
+    setShareCardData({
+      badgeText: displayItem.category ? `บทความ · ${displayItem.category}` : "บทความ Talib Club",
+      titleText: displayItem.title || "",
+      translationText: excerptText,
+      referenceText: displayItem.author ? `${displayItem.author} · Talib Club` : "Talib Club",
+    })
+  }
   const [showBackToTop, setShowBackToTop] = useState(false);
   const [fabExpanded, setFabExpanded] = useState(() => typeof window !== 'undefined' ? window.innerWidth >= 768 : true);
 
@@ -653,14 +669,17 @@ export default function ArticleDetail({ item, go, authState }) {
 
       <div className="divider" />
 
-      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 24 }}>
-        <button onClick={handleShare} className="btn btn-outline" style={{ fontSize: 12, flex: "1 1 110px", padding: "8px 12px" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(135px, 1fr))", gap: 8, marginBottom: 24 }}>
+        <button onClick={handleShare} className="btn btn-outline" style={{ fontSize: 12, padding: "8px 10px", justifyContent: "center" }}>
           <i className="ti ti-share" style={{ fontSize: 14 }}></i> คัดลอกลิงก์
         </button>
-        <button onClick={handlePrint} className="btn btn-outline" style={{ fontSize: 12, flex: "1 1 110px", padding: "8px 12px" }}>
+        <button onClick={handleOpenQuoteShareCard} className="btn btn-outline" style={{ fontSize: 12, padding: "8px 10px", justifyContent: "center" }} title="คลุมข้อความที่ต้องการแล้วกด เพื่อสร้างการ์ดแชร์คำคม">
+          <i className="ti ti-photo-share" style={{ fontSize: 14 }}></i> การ์ดแชร์
+        </button>
+        <button onClick={handlePrint} className="btn btn-outline" style={{ fontSize: 12, padding: "8px 10px", justifyContent: "center" }}>
           <i className="ti ti-printer" style={{ fontSize: 14 }}></i> พิมพ์ / PDF
         </button>
-        <button onClick={toggleSave} className={`btn ${isSaved ? "btn-teal" : "btn-outline"}`} style={{ fontSize: 12, flex: "1 1 110px", padding: "8px 12px" }}>
+        <button onClick={toggleSave} className={`btn ${isSaved ? "btn-teal" : "btn-outline"}`} style={{ fontSize: 12, padding: "8px 10px", justifyContent: "center" }}>
           <i className={`ti ${isSaved ? "ti-bookmark-filled" : "ti-bookmark"}`} style={{ fontSize: 14 }}></i>
           {isSaved ? "บันทึกแล้ว" : "บันทึกไว้อ่าน"}
         </button>
@@ -937,6 +956,16 @@ export default function ArticleDetail({ item, go, authState }) {
         </div>,
         document.body
       )}
+
+      <IslamicShareCardModal
+        open={Boolean(shareCardData)}
+        onClose={() => setShareCardData(null)}
+        kind="article"
+        badgeText={shareCardData?.badgeText}
+        titleText={shareCardData?.titleText}
+        translationText={shareCardData?.translationText}
+        referenceText={shareCardData?.referenceText}
+      />
 
     </article>
   )

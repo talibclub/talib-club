@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState, useRef } from "react"
 import { createPortal } from "react-dom"
+import SEOHead from "../components/SEOHead.jsx"
 import {
   collection, query, updateDoc, doc, getDocs, runTransaction,
   serverTimestamp, addDoc, deleteDoc, setDoc, orderBy, onSnapshot
@@ -488,6 +489,7 @@ export default function StaffWork({ authState, go }) {
 
   return (
     <div className="staff-work animate-fade-in" style={{ padding: "clamp(12px, 3vw, 24px)" }}>
+      <SEOHead title="ศูนย์ปฏิบัติงานสตาฟ | Talib Club" description="ติดตามงาน ส่งไฟล์ และจัดการคิววารสารของทีม Talib Club" noIndex />
       
       {/* ━━━ CUSTOM MODAL (แทนที่ Alert เบราว์เซอร์) ━━━ */}
       {confirmDialog.isOpen && createPortal(

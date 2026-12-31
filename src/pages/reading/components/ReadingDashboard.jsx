@@ -4,6 +4,7 @@ import { TutorialModal } from './TutorialModal.jsx';
 import { QuizModal } from './QuizModal.jsx';
 import { MissionRow } from './MissionRow.jsx';
 import EditShelfModal from './EditShelfModal.jsx';
+import SEOHead from '../../../components/SEOHead.jsx';
 
 export default function ReadingDashboard(props) {
   const {
@@ -48,6 +49,7 @@ export default function ReadingDashboard(props) {
   // --- Reading App Home / Dashboard View ---
   return (
     <div style={{ maxWidth: 980, margin: "0 auto", paddingBottom: 40, width: "100%", textAlign: "left" }}>
+      <SEOHead title="ห้องอ่านหนังสือส่วนตัว | Talib Club" description="จับเวลาอ่านหนังสือ สะสม Streak และจดสมุดโน้ตส่วนตัวบน Talib Club" noIndex />
       {/* Onboarding Tutorial Modal */}
       {showTutorial && <TutorialModal onClose={() => setShowTutorial(false)} />}
 

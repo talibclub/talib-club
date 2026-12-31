@@ -7,6 +7,7 @@ import ContentStatusBanner from "../components/ContentStatusBanner.jsx"
 import ImageWithFallback from "../components/ImageWithFallback.jsx"
 import ArticleCard from "../components/ArticleCard.jsx"
 import SEOHead, { BASE_URL } from '../components/SEOHead.jsx'
+import AppSelect from '../components/AppSelect.jsx'
 
 export default function Articles({ go, authState, ctx }) {
   // Use cached snapshot reads instead of keeping a live listener open on the whole articles collection.
@@ -298,35 +299,56 @@ export default function Articles({ go, authState, ctx }) {
 
                 {/* ━━━ EXPANDABLE FILTERS ━━━ */}
                 {showAdvanced && (
-                  <div style={{ background: "var(--bg2)", padding: "16px", borderRadius: 16, marginBottom: 24, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12, alignItems: "end" }}>
-                    <label style={{ display: "grid", gap: 6 }}>
+                  <div style={{ background: "var(--bg2)", padding: "16px", borderRadius: 16, marginBottom: 24, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 12, alignItems: "end" }}>
+                    <div style={{ display: "grid", gap: 6 }}>
                       <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>หมวดหมู่</span>
-                      <select value={cat} onChange={e => updateFilters({ cat: e.target.value, showAllBrowse: e.target.value !== "all" ? true : showAllBrowse })} style={{ background: "var(--card)", border: "1px solid var(--br)", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
-                        {categories.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
-                      </select>
-                    </label>
+                      <AppSelect
+                        value={cat}
+                        onChange={val => updateFilters({ cat: val, showAllBrowse: val !== "all" ? true : showAllBrowse })}
+                        ariaLabel="กรองหมวดหมู่บทความ"
+                        size="md"
+                        radius={10}
+                        fullWidth
+                        options={categories.map(c => ({ value: c.id, label: c.label }))}
+                      />
+                    </div>
 
-                    <label style={{ display: "grid", gap: 6 }}>
+                    <div style={{ display: "grid", gap: 6 }}>
                       <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>ประเภท</span>
-                      <select value={type} onChange={e => updateFilters({ type: e.target.value, showAllBrowse: e.target.value !== "all" ? true : showAllBrowse })} style={{ background: "var(--card)", border: "1px solid var(--br)", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
-                        {types.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
-                      </select>
-                    </label>
-                    
-                    <label style={{ display: "grid", gap: 6 }}>
+                      <AppSelect
+                        value={type}
+                        onChange={val => updateFilters({ type: val, showAllBrowse: val !== "all" ? true : showAllBrowse })}
+                        ariaLabel="กรองประเภทบทความ"
+                        size="md"
+                        radius={10}
+                        fullWidth
+                        options={types.map(t => ({ value: t.id, label: t.label }))}
+                      />
+                    </div>
+
+                    <div style={{ display: "grid", gap: 6 }}>
                       <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>เรียงลำดับ</span>
-                      <select value={sortOrder} onChange={e => updateFilters({ sort: e.target.value })} style={{ background: "var(--card)", border: "1px solid var(--br)", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
-                        <option value="newest">ใหม่ไปเก่า</option>
-                        <option value="oldest">เก่าไปใหม่</option>
-                      </select>
-                    </label>
+                      <AppSelect
+                        value={sortOrder}
+                        onChange={val => updateFilters({ sort: val })}
+                        ariaLabel="เรียงลำดับบทความ"
+                        icon="ti-arrows-sort"
+                        size="md"
+                        radius={10}
+                        fullWidth
+                        options={[
+                          { value: "newest", label: "ใหม่ไปเก่า" },
+                          { value: "oldest", label: "เก่าไปใหม่" },
+                        ]}
+                      />
+                    </div>
 
                     {activeFilterCount > 0 && (
                       <button
                         type="button"
                         className="btn btn-outline"
                         onClick={() => updateFilters({ cat: "all", type: "all", sort: "newest", showAllBrowse: false })}
-                        style={{ padding: "8px 14px", fontSize: 12, borderRadius: 8 }}
+                        style={{ height: 38, padding: "0 14px", fontSize: 12, borderRadius: 10 }}
                       >
                         <i className="ti ti-refresh" style={{ fontSize: 14 }}></i> ล้างตัวกรอง
                       </button>

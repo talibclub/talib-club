@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import toast from 'react-hot-toast'
 import Quran from "./Quran.jsx"
+import SEOHead from "../components/SEOHead.jsx"
 
 // Sub-panels
 import Overview from "../components/dashboard/Overview.jsx"
@@ -78,6 +79,7 @@ export default function MemberDashboard({ authState, go, initialView = "overview
 
   return (
     <div className="member-page">
+      <SEOHead title="พื้นที่สมาชิก | Talib Club" description="แดชบอร์ดสมาชิก Talib Club สำหรับติดตามการอ่านและบันทึกส่วนตัว" noIndex />
       {user && !user.emailVerified && (
         <div className="card" style={{
           background: "rgba(217, 119, 6, 0.07)",

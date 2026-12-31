@@ -28,6 +28,8 @@ import MushafView from "./quran/components/MushafView.jsx"
 import SurahMindmap from "./quran/components/SurahMindmap.jsx"
 import AyahMenuModal from "./quran/components/AyahMenuModal.jsx"
 import BookmarkModal from "./quran/components/BookmarkModal.jsx"
+import KhatamPlannerModal from "./quran/components/KhatamPlannerModal.jsx"
+import { computeKhatamPlan, loadKhatamPlan } from "../utils/khatamPlanner.js"
 import SEOHead, { BASE_URL } from "../components/SEOHead.jsx"
 
 export default function Quran({ initialSura, initialAyah, authState }) {
@@ -55,6 +57,16 @@ export default function Quran({ initialSura, initialAyah, authState }) {
   const [showColophon, setShowColophon] = useState(false)
   const [mushafChromeVisible, setMushafChromeVisible] = useState(false)
   const [showObjective, setShowObjective] = useState(false)
+  const [khatamOpen, setKhatamOpen] = useState(false)
+  const [khatamProgressPct, setKhatamProgressPct] = useState(() => {
+    const saved = loadKhatamPlan()
+    return saved ? computeKhatamPlan(saved).progressPct : 0
+  })
+  const [hifzMode, setHifzMode] = useState(false)
+  const [hifzHideArabic, setHifzHideArabic] = useState(true)
+  const [revealedAyahs, setRevealedAyahs] = useState({})
+  const [loopStartAya, setLoopStartAya] = useState(1)
+  const [loopEndAya, setLoopEndAya] = useState(5)
   const [scrollPercent, setScrollPercent] = useState(0)
   const [showScrollTop, setShowScrollTop] = useState(false)
   const [searchHasRun, setSearchHasRun] = useState(false)
@@ -502,13 +514,65 @@ export default function Quran({ initialSura, initialAyah, authState }) {
   const [activeAyahMenu, setActiveAyahMenu] = useState(null)
 
   // --- Global Audio Recitation Context ---
-  const { playingAudio, audioState, autoplayNext, setAutoplayNext, play, pause, resume, stop } = useAudio()
-  
+  const { playingAudio, audioState, autoplayNext, setAutoplayNext, loopRange, setLoopRange, clearLoopRange, play, pause, resume, stop } = useAudio()
+
   useEffect(() => {
     return () => {
+      clearLoopRange()
       stop()
     }
-  }, [stop])
+  }, [clearLoopRange, stop])
+
+  // Sync Hifz loop defaults when surah changes
+  useEffect(() => {
+    const suraInfo = SURA_LIST.find((s) => Number(s.number) === Number(selectedSura))
+    const maxAya = suraInfo?.numberOfAyahs || 7
+    setRevealedAyahs({})
+    setLoopStartAya(1)
+    setLoopEndAya(Math.min(5, maxAya))
+    clearLoopRange()
+  }, [selectedSura, clearLoopRange])
+
+  const handleToggleHifzMode = () => {
+    setHifzMode((prev) => {
+      const next = !prev
+      if (next) {
+        if (mode === "mushaf" || mode === "mindmap") {
+          setSelectedPage(null)
+          setMode("translation")
+        }
+        setHifzHideArabic(true)
+        setRevealedAyahs({})
+        toast.success("เปิดโหมดท่องจำแล้ว — แตะอายะฮ์ที่ซ่อนเพื่อเปิดตรวจ หรือตั้งค่าเล่นวนซ้ำได้")
+      } else {
+        clearLoopRange()
+      }
+      return next
+    })
+  }
+
+  const handleToggleRevealAyah = (ayaNum) => {
+    setRevealedAyahs((prev) => ({ ...prev, [ayaNum]: !prev[ayaNum] }))
+  }
+
+  const handleStartHifzLoop = () => {
+    const maxAya = currentSuraInfo?.numberOfAyahs || verses.length || 1
+    const start = Math.max(1, Math.min(maxAya, Number(loopStartAya) || 1))
+    const end = Math.max(start, Math.min(maxAya, Number(loopEndAya) || start))
+    setLoopStartAya(start)
+    setLoopEndAya(end)
+    setLoopRange({ sura: selectedSura, startAya: start, endAya: end })
+    if (verses.length > 0) {
+      play(selectedSura, start, currentSuraInfo?.englishName || "", verses, true)
+    }
+    toast.success(`เริ่มเล่นวนซ้ำอายะฮ์ที่ ${start} – ${end}`)
+  }
+
+  const handleStopHifzLoop = () => {
+    clearLoopRange()
+    pause()
+    toast("หยุดการเล่นวนซ้ำแล้ว")
+  }
   
   const [modalDetails, setModalDetails] = useState({ loading: false, translation: "", tafsir: "", error: null })
 
@@ -1125,8 +1189,167 @@ export default function Quran({ initialSura, initialAyah, authState }) {
             onEnterFocus={() => setFocusReading(true)}
             sidebarCollapsed={sidebarCollapsed}
             onExpandSidebar={() => setSidebarCollapsed(false)}
+            onOpenKhatam={() => setKhatamOpen(true)}
+            khatamProgressPct={khatamProgressPct}
+            hifzMode={hifzMode}
+            onToggleHifz={handleToggleHifzMode}
           />
           ) : null}
+
+          {/* HIFZ MEMORIZATION BAR (A-B Audio Loop + Hide/Reveal Arabic Self-Test) */}
+          {hifzMode && mode !== "mushaf" && mode !== "mindmap" && !loading && verses.length > 0 && (
+            <div
+              style={{
+                maxWidth: 820,
+                margin: "0 auto 14px",
+                width: "100%",
+                padding: isMobile ? "12px 14px" : "12px 16px",
+                borderRadius: 16,
+                background: "var(--card)",
+                border: "1px solid rgba(15, 118, 110, 0.28)",
+                display: "flex",
+                flexDirection: "column",
+                gap: 10,
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+                <div style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 600, color: "var(--teal)" }}>
+                  <i className="ti ti-brain" style={{ fontSize: 16 }} />
+                  <span>โหมดท่องจำอัลกุรอาน</span>
+                </div>
+                <div style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHifzHideArabic((v) => !v)
+                      setRevealedAyahs({})
+                    }}
+                    className={`btn btn-sm ${hifzHideArabic ? "btn-teal" : "btn-outline"}`}
+                    style={{ height: 30, padding: "0 11px", fontSize: 11.5, borderRadius: 999 }}
+                  >
+                    <i className={`ti ${hifzHideArabic ? "ti-eye-off" : "ti-eye"}`} style={{ fontSize: 13 }} />
+                    {hifzHideArabic ? "ซ่อนคำอาหรับอยู่" : "ซ่อนคำอาหรับ"}
+                  </button>
+                  {hifzHideArabic && Object.keys(revealedAyahs).some((k) => revealedAyahs[k]) && (
+                    <button
+                      type="button"
+                      onClick={() => setRevealedAyahs({})}
+                      className="btn btn-outline btn-sm"
+                      style={{ height: 30, padding: "0 10px", fontSize: 11.5, borderRadius: 999 }}
+                    >
+                      ซ่อนทั้งหมด
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleToggleHifzMode}
+                    style={{
+                      width: 28,
+                      height: 28,
+                      borderRadius: "50%",
+                      border: "0.5px solid var(--br)",
+                      background: "var(--bg2)",
+                      color: "var(--t2)",
+                      display: "grid",
+                      placeItems: "center",
+                      cursor: "pointer",
+                    }}
+                    title="ปิดโหมดท่องจำ"
+                    aria-label="ปิดโหมดท่องจำ"
+                  >
+                    <i className="ti ti-x" style={{ fontSize: 14 }} />
+                  </button>
+                </div>
+              </div>
+
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  flexWrap: "wrap",
+                  gap: 8,
+                  paddingTop: 8,
+                  borderTop: "0.5px solid var(--br2)",
+                }}
+              >
+                <div style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap", fontSize: 12, color: "var(--t2)" }}>
+                  <i className="ti ti-repeat" style={{ color: "var(--teal)", fontSize: 15 }} />
+                  <span>วนซ้ำอายะฮ์ที่</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={currentSuraInfo.numberOfAyahs}
+                    value={loopStartAya}
+                    onChange={(e) => setLoopStartAya(Math.max(1, Math.min(currentSuraInfo.numberOfAyahs, Number(e.target.value) || 1)))}
+                    aria-label="อายะฮ์เริ่มต้น"
+                    style={{
+                      width: 58,
+                      height: 30,
+                      borderRadius: 8,
+                      border: "1px solid var(--br)",
+                      background: "var(--bg)",
+                      color: "var(--text)",
+                      textAlign: "center",
+                      fontSize: 12.5,
+                      fontWeight: 600,
+                      fontFamily: "'IBM Plex Mono', monospace",
+                    }}
+                  />
+                  <span>ถึง</span>
+                  <input
+                    type="number"
+                    min={loopStartAya}
+                    max={currentSuraInfo.numberOfAyahs}
+                    value={loopEndAya}
+                    onChange={(e) => setLoopEndAya(Math.max(loopStartAya, Math.min(currentSuraInfo.numberOfAyahs, Number(e.target.value) || loopStartAya)))}
+                    aria-label="อายะฮ์สิ้นสุด"
+                    style={{
+                      width: 58,
+                      height: 30,
+                      borderRadius: 8,
+                      border: "1px solid var(--br)",
+                      background: "var(--bg)",
+                      color: "var(--text)",
+                      textAlign: "center",
+                      fontSize: 12.5,
+                      fontWeight: 600,
+                      fontFamily: "'IBM Plex Mono', monospace",
+                    }}
+                  />
+                </div>
+
+                {loopRange && Number(loopRange.sura) === Number(selectedSura) ? (
+                  <button
+                    type="button"
+                    onClick={handleStopHifzLoop}
+                    className="btn btn-outline btn-sm"
+                    style={{
+                      height: 30,
+                      padding: "0 12px",
+                      fontSize: 11.5,
+                      borderRadius: 999,
+                      borderColor: "rgba(220, 38, 38, 0.45)",
+                      color: "#ef4444",
+                    }}
+                  >
+                    <i className="ti ti-player-stop-filled" style={{ fontSize: 12 }} />
+                    หยุดวนซ้ำ ({loopRange.startAya}–{loopRange.endAya})
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleStartHifzLoop}
+                    className="btn btn-teal btn-sm"
+                    style={{ height: 30, padding: "0 13px", fontSize: 11.5, borderRadius: 999 }}
+                  >
+                    <i className="ti ti-player-play-filled" style={{ fontSize: 12 }} />
+                    เริ่มเล่นวนซ้ำ
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* LOADING & ERROR STATES */}
           {loading && verses.length === 0 && (
@@ -1337,6 +1560,11 @@ export default function Quran({ initialSura, initialAyah, authState }) {
                     thaiSize={thaiSize}
                     mode={mode}
                     isMobile={isMobile}
+                    hifzMode={hifzMode}
+                    hifzHideArabic={hifzHideArabic}
+                    revealedAyahs={revealedAyahs}
+                    onToggleRevealAyah={handleToggleRevealAyah}
+                    loopRange={loopRange}
                   />
                   </>
                 )}
@@ -1582,8 +1810,8 @@ export default function Quran({ initialSura, initialAyah, authState }) {
                         href: "https://quranenc.com",
                       },
                       {
-                        role: "เสียงอ่าน 16 กอรี",
-                        source: "EveryAyah · AlQuran.cloud",
+                        role: "เสียงอ่าน 30 กอรี",
+                        source: "MP3Quran · EveryAyah · AlQuran.cloud",
                         href: "https://everyayah.com",
                       },
                     ].map((row, idx, arr) => (
@@ -1627,6 +1855,23 @@ export default function Quran({ initialSura, initialAyah, authState }) {
 
         </div>
       </div>
+
+      <KhatamPlannerModal
+        open={khatamOpen}
+        onClose={() => {
+          setKhatamOpen(false)
+          const saved = loadKhatamPlan()
+          setKhatamProgressPct(saved ? computeKhatamPlan(saved).progressPct : 0)
+        }}
+        currentMushafPage={selectedPage || 0}
+        onOpenMushafPage={(pageNum) => {
+          const saved = loadKhatamPlan()
+          setKhatamProgressPct(saved ? computeKhatamPlan(saved).progressPct : 0)
+          setMode("mushaf")
+          setSelectedPage(Math.max(1, Math.min(604, Number(pageNum) || 1)))
+          window.setTimeout(scrollToReadingArea, 80)
+        }}
+      />
 
       <BookmarkModal
         activeBookmarkModal={activeBookmarkModal}

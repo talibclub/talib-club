@@ -71,6 +71,17 @@ export default function ProNotebook({ bookId, uid, activeBook, readonly: request
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
+
+  // Lazily load Thai handwriting & display fonts only when ProNotebook mounts (keeps initial site LCP fast)
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (document.getElementById('talib-notebook-fonts')) return;
+    const link = document.createElement('link');
+    link.id = 'talib-notebook-fonts';
+    link.rel = 'stylesheet';
+    link.href = 'https://fonts.googleapis.com/css2?family=Itim&family=Mali:ital,wght@0,400;0,600;1,400&family=Sriracha&family=Charm:wght@400;700&family=Charmonman:wght@400;700&family=Pattaya&family=Chonburi&family=Bai+Jamjuree:wght@400;600&display=swap';
+    document.head.appendChild(link);
+  }, []);
   const isMobile = windowWidth < 768;
   const isDesktop = windowWidth >= 1024;
   // Coarse pointer = finger/stylus on a touchscreen. Drives bigger tap targets and

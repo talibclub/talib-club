@@ -1,3 +1,5 @@
+import SEOHead from "../components/SEOHead.jsx"
+
 const STAFF_PRIMARY_MODULES = [
   {
     icon: "ti-shield-check",
@@ -69,6 +71,7 @@ export default function StaffDashboard({ authState, go }) {
 
   return (
     <div className="workspace-shell">
+      <SEOHead title="Staff Workspace | Talib Club" description="พื้นที่ปฏิบัติงานของทีมงาน Talib Club" noIndex />
       <header className="workspace-hero-bar animate-fade-in-up" style={{ animationDelay: "0ms" }}>
         <div className="admin-header-info">
           <div style={{ display: "inline-flex", alignItems: "center", gap: 8, marginBottom: 8 }}>

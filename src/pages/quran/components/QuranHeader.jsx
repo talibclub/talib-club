@@ -1,7 +1,14 @@
 import React, { useState } from "react"
+import toast from "react-hot-toast"
 import { getSurahTheme } from "../../../data/quranThemes.js"
 import { useAudio } from "../../../context/AudioContext.jsx"
 import AppSelect from "../../../components/AppSelect.jsx"
+import {
+  OFFLINE_POPULAR_SURAHS,
+  downloadPopularSurahsOfflinePack,
+  getOfflinePackStatus,
+  clearOfflinePack,
+} from "../../../utils/offlinePack.js"
 
 export default function QuranHeader({
   currentSuraInfo,
@@ -35,9 +42,39 @@ export default function QuranHeader({
   onEnterFocus,
   sidebarCollapsed,
   onExpandSidebar,
+  onOpenKhatam,
+  khatamProgressPct = 0,
+  hifzMode = false,
+  onToggleHifz,
 }) {
   const { reciterId, setReciter, reciters, setAmbientOpen } = useAudio()
   const [showDesktopSettings, setShowDesktopSettings] = useState(false)
+  const [offlineStatus, setOfflineStatus] = useState(() => getOfflinePackStatus())
+  const [offlineProgress, setOfflineProgress] = useState(null)
+
+  const handleDownloadOfflineSurahs = async () => {
+    if (offlineProgress) return
+    setOfflineProgress({ completed: 0, total: OFFLINE_POPULAR_SURAHS.length, pct: 0 })
+    try {
+      const { savedCount, total } = await downloadPopularSurahsOfflinePack(translationKey, (p) => {
+        setOfflineProgress(p)
+      })
+      setOfflineStatus(getOfflinePackStatus())
+      if (savedCount > 0) {
+        toast.success(`บันทึกซูเราะฮ์ยอดนิยมแบบออฟไลน์แล้ว (${savedCount}/${total} ซูเราะฮ์)`)
+      } else {
+        toast.error("ไม่สามารถโหลดข้อมูลออฟไลน์ได้ กรุณาตรวจสอบอินเทอร์เน็ต")
+      }
+    } finally {
+      setOfflineProgress(null)
+    }
+  }
+
+  const handleClearOfflineSurahs = async () => {
+    await clearOfflinePack("surahs")
+    setOfflineStatus(getOfflinePackStatus())
+    toast.success("ล้างแคชซูเราะฮ์ออฟไลน์แล้ว")
+  }
   const isThisSurahAudio = Number(playingAudio?.sura) === Number(selectedSura)
   const isPlayingThisSurah = isThisSurahAudio && audioState === "playing"
   const surahTheme = getSurahTheme(selectedSura)
@@ -340,6 +377,63 @@ export default function QuranHeader({
               </div>
             )}
 
+            {!selectedPage && (onOpenKhatam || onToggleHifz) && (
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                {onOpenKhatam && (
+                  <button
+                    type="button"
+                    onClick={onOpenKhatam}
+                    style={{
+                      height: 34,
+                      padding: "0 10px",
+                      borderRadius: 12,
+                      border: khatamProgressPct > 0 ? "1px solid var(--teal)" : "0.5px solid var(--br)",
+                      background: khatamProgressPct > 0 ? "var(--teal-bg)" : "var(--bg2)",
+                      color: khatamProgressPct > 0 ? "var(--teal)" : "var(--t2)",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: 5,
+                      fontSize: 12,
+                      fontWeight: 500,
+                      cursor: "pointer",
+                      fontFamily: "inherit",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    <i className="ti ti-calendar-check" style={{ fontSize: 14 }} />
+                    {khatamProgressPct > 0 ? `จบเล่ม ${khatamProgressPct}%` : "แผนจบเล่ม"}
+                  </button>
+                )}
+                {onToggleHifz && (
+                  <button
+                    type="button"
+                    onClick={onToggleHifz}
+                    style={{
+                      height: 34,
+                      padding: "0 10px",
+                      borderRadius: 12,
+                      border: hifzMode ? "1px solid var(--teal)" : "0.5px solid var(--br)",
+                      background: hifzMode ? "var(--teal-bg)" : "var(--bg2)",
+                      color: hifzMode ? "var(--teal)" : "var(--t2)",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: 5,
+                      fontSize: 12,
+                      fontWeight: hifzMode ? 600 : 500,
+                      cursor: "pointer",
+                      fontFamily: "inherit",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    <i className="ti ti-brain" style={{ fontSize: 14 }} />
+                    {hifzMode ? "กำลังท่องจำ" : "โหมดท่องจำ"}
+                  </button>
+                )}
+              </div>
+            )}
+
             <div style={{ display: "flex", alignItems: "center", gap: 8, width: "100%" }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <AppSelect
@@ -617,6 +711,58 @@ export default function QuranHeader({
                 สารบัญ
               </button>
             )}
+            {onOpenKhatam && (
+              <button
+                type="button"
+                onClick={onOpenKhatam}
+                style={{
+                  height: 30,
+                  padding: "0 11px",
+                  borderRadius: 999,
+                  border: khatamProgressPct > 0 ? "1px solid var(--teal)" : "1px solid var(--br)",
+                  background: khatamProgressPct > 0 ? "var(--teal-bg)" : "transparent",
+                  color: khatamProgressPct > 0 ? "var(--teal)" : "var(--t2)",
+                  fontSize: 12,
+                  fontWeight: 500,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 5,
+                  cursor: "pointer",
+                  fontFamily: "inherit",
+                  whiteSpace: "nowrap",
+                }}
+                title="วางแผนอ่านจบอัลกุรอาน (Khatam Planner)"
+              >
+                <i className="ti ti-calendar-check" style={{ fontSize: 14 }} />
+                {khatamProgressPct > 0 ? `จบเล่ม ${khatamProgressPct}%` : "แผนจบเล่ม"}
+              </button>
+            )}
+            {onToggleHifz && (
+              <button
+                type="button"
+                onClick={onToggleHifz}
+                style={{
+                  height: 30,
+                  padding: "0 11px",
+                  borderRadius: 999,
+                  border: hifzMode ? "1px solid var(--teal)" : "1px solid var(--br)",
+                  background: hifzMode ? "var(--teal-bg)" : "transparent",
+                  color: hifzMode ? "var(--teal)" : "var(--t2)",
+                  fontSize: 12,
+                  fontWeight: hifzMode ? 600 : 500,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 5,
+                  cursor: "pointer",
+                  fontFamily: "inherit",
+                  whiteSpace: "nowrap",
+                }}
+                title="โหมดท่องจำอัลกุรอาน (วนซ้ำอายะฮ์ + ซ่อน/เปิดตรวจคำ)"
+              >
+                <i className="ti ti-brain" style={{ fontSize: 14 }} />
+                ท่องจำ
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setShowDesktopSettings((v) => !v)}
@@ -768,6 +914,45 @@ export default function QuranHeader({
                 <i className="ti ti-info-circle" /> คำอธิบายสีตัจวีด
               </button>
             )}
+          </div>
+
+          {/* One-Tap Offline Pack (Popular Surahs) */}
+          <div style={{ borderTop: "0.5px solid var(--br2)", paddingTop: 12, display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
+            <div style={{ textAlign: "left" }}>
+              <div style={{ fontSize: 12, fontWeight: 500, color: "var(--text)", display: "flex", alignItems: "center", gap: 5 }}>
+                <i className="ti ti-cloud-download" style={{ color: "var(--teal)", fontSize: 15 }} />
+                แพ็กเกจอ่านออฟไลน์ (7 ซูเราะฮ์ยอดนิยม)
+              </div>
+              <div style={{ fontSize: 11, color: "var(--t3)", marginTop: 2 }}>
+                {offlineProgress
+                  ? `กำลังบันทึก ${offlineProgress.currentLabel || "..."} (${offlineProgress.completed}/${offlineProgress.total})`
+                  : offlineStatus.surahsReady
+                    ? `พร้อมใช้งานออฟไลน์แล้ว (${offlineStatus.surahsCount} ซูเราะฮ์ · ฟาติหะฮ์, กะฮ์ฟิ, ยาซีน, มุลก์, 3 กุล)`
+                    : "ฟาติหะฮ์, กะฮ์ฟิ, ยาซีน, มุลก์, อิคลาศ, ฟะลัก, นาส"}
+              </div>
+            </div>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              {offlineStatus.surahsReady && !offlineProgress && (
+                <button
+                  type="button"
+                  onClick={handleClearOfflineSurahs}
+                  className="btn btn-outline btn-sm"
+                  style={{ height: 30, padding: "0 10px", fontSize: 11.5, borderRadius: 999 }}
+                >
+                  ล้าง
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={Boolean(offlineProgress)}
+                onClick={handleDownloadOfflineSurahs}
+                className="btn btn-teal btn-sm"
+                style={{ height: 30, padding: "0 12px", fontSize: 11.5, borderRadius: 999 }}
+              >
+                <i className={`ti ${offlineProgress ? "ti-loader-2 spin" : offlineStatus.surahsReady ? "ti-refresh" : "ti-download"}`} style={{ fontSize: 13 }} />
+                {offlineProgress ? `${offlineProgress.pct}%` : offlineStatus.surahsReady ? "อัปเดต" : "โหลดเก็บไว้"}
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -6,6 +6,7 @@ import PaginationBar from "../components/PaginationBar.jsx"
 import ContentStatusBanner from "../components/ContentStatusBanner.jsx"
 import ImageWithFallback from "../components/ImageWithFallback.jsx"
 import SEOHead, { BASE_URL } from '../components/SEOHead.jsx'
+import AppSelect from '../components/AppSelect.jsx'
 
 export default function Media({ go, ctx }) {
   const mediaQueryOptions = useMemo(() => ({ live: false }), [])
@@ -262,30 +263,43 @@ export default function Media({ go, ctx }) {
 
                 {/* ━━━ EXPANDABLE FILTERS ━━━ */}
                 {showAdvanced && (
-                  <div style={{ background: "var(--bg2)", padding: "16px", borderRadius: 16, marginBottom: 24, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12, alignItems: "end" }}>
-                    <label style={{ display: "grid", gap: 6 }}>
+                  <div style={{ background: "var(--bg2)", padding: "16px", borderRadius: 16, marginBottom: 24, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 12, alignItems: "end" }}>
+                    <div style={{ display: "grid", gap: 6 }}>
                       <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>แพลตฟอร์ม</span>
-                      <select value={filter} onChange={e => updateFilters({ filter: e.target.value })} style={{ background: "var(--card)", border: "1px solid var(--br)", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
-                        {filters.map(item => (
-                          <option key={item.id} value={item.id}>{item.label}</option>
-                        ))}
-                      </select>
-                    </label>
+                      <AppSelect
+                        value={filter}
+                        onChange={val => updateFilters({ filter: val })}
+                        ariaLabel="กรองแพลตฟอร์มมีเดีย"
+                        size="md"
+                        radius={10}
+                        fullWidth
+                        options={filters.map(item => ({ value: item.id, label: item.label }))}
+                      />
+                    </div>
 
-                    <label style={{ display: "grid", gap: 6 }}>
+                    <div style={{ display: "grid", gap: 6 }}>
                       <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>เรียงลำดับ</span>
-                      <select value={sortOrder} onChange={e => updateFilters({ sort: e.target.value })} style={{ background: "var(--card)", border: "1px solid var(--br)", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
-                        <option value="newest">ใหม่ไปเก่า</option>
-                        <option value="oldest">เก่าไปใหม่</option>
-                      </select>
-                    </label>
+                      <AppSelect
+                        value={sortOrder}
+                        onChange={val => updateFilters({ sort: val })}
+                        ariaLabel="เรียงลำดับเพลย์ลิสต์"
+                        icon="ti-arrows-sort"
+                        size="md"
+                        radius={10}
+                        fullWidth
+                        options={[
+                          { value: "newest", label: "ใหม่ไปเก่า" },
+                          { value: "oldest", label: "เก่าไปใหม่" },
+                        ]}
+                      />
+                    </div>
 
                     {activeFilterCount > 0 && (
                       <button
                         type="button"
                         className="btn btn-outline"
                         onClick={() => updateFilters({ filter: "all", sort: "newest" })}
-                        style={{ padding: "8px 14px", fontSize: 12, borderRadius: 8 }}
+                        style={{ height: 38, padding: "0 14px", fontSize: 12, borderRadius: 10 }}
                       >
                         <i className="ti ti-refresh" style={{ fontSize: 14 }}></i> ล้างตัวกรอง
                       </button>
@@ -369,10 +383,22 @@ export default function Media({ go, ctx }) {
                 placeholder={`ค้นหาคลิปใน ${selectedPlaylist.name}...`}
               />
             </div>
-            <select className="filter-select" value={sortOrder} onChange={e => updateFilters({ sort: e.target.value })}>
-              <option value="newest">ใหม่ไปเก่า</option>
-              <option value="oldest">เก่าไปใหม่</option>
-            </select>
+            <div style={{ minWidth: 155 }}>
+              <AppSelect
+                value={sortOrder}
+                onChange={val => updateFilters({ sort: val })}
+                ariaLabel="เรียงลำดับคลิป"
+                icon="ti-arrows-sort"
+                size="md"
+                radius={10}
+                fullWidth
+                align="right"
+                options={[
+                  { value: "newest", label: "ใหม่ไปเก่า" },
+                  { value: "oldest", label: "เก่าไปใหม่" },
+                ]}
+              />
+            </div>
           </div>
 
           {loading ? (

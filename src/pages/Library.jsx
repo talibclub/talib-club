@@ -8,6 +8,7 @@ import PaginationBar from "../components/PaginationBar.jsx"
 import ContentStatusBanner from "../components/ContentStatusBanner.jsx"
 import ImageWithFallback from "../components/ImageWithFallback.jsx"
 import SEOHead, { BASE_URL } from '../components/SEOHead.jsx'
+import AppSelect from '../components/AppSelect.jsx'
 
 // ฟังก์ชันเช็คประเภทหนังสือ/วารสารให้รองรับทั้งภาษาไทยและรหัสอังกฤษ
 function isJournalType(type) {
@@ -284,51 +285,82 @@ export default function Library({ go, authState, ctx }) {
 
             {/* ━━━ EXPANDABLE FILTERS ━━━ */}
             {showAdvancedFilters && (
-              <div style={{ background: "var(--bg2)", padding: "16px", borderRadius: 16, marginBottom: 24, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12, alignItems: "end" }}>
-                <label style={{ display: "grid", gap: 6 }}>
+              <div style={{ background: "var(--bg2)", padding: "16px", borderRadius: 16, marginBottom: 24, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 12, alignItems: "end" }}>
+                <div style={{ display: "grid", gap: 6 }}>
                   <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>ประเภทสื่อ</span>
-                  <select value={filter} onChange={e => updateFilters({ filter: e.target.value })} style={{ background: "var(--card)", border: "1px solid var(--br)", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
-                    {types.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
-                  </select>
-                </label>
+                  <AppSelect
+                    value={filter}
+                    onChange={val => updateFilters({ filter: val })}
+                    ariaLabel="กรองประเภทสื่อ"
+                    size="md"
+                    radius={10}
+                    fullWidth
+                    options={types.map(t => ({ value: t.id, label: t.label }))}
+                  />
+                </div>
 
-                <label style={{ display: "grid", gap: 6 }}>
+                <div style={{ display: "grid", gap: 6 }}>
                   <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>หมวดหมู่เนื้อหา</span>
-                  <select value={categoryFilter} onChange={e => updateFilters({ cat: e.target.value })} style={{ background: "var(--card)", border: "1px solid var(--br)", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
-                    <option value="all">-- ทุกหมวดหมู่ --</option>
-                    {availableCategories.filter(c => c !== "all").map(c => <option key={c} value={c}>{c}</option>)}
-                  </select>
-                </label>
+                  <AppSelect
+                    value={categoryFilter}
+                    onChange={val => updateFilters({ cat: val })}
+                    ariaLabel="กรองหมวดหมู่เนื้อหา"
+                    size="md"
+                    radius={10}
+                    fullWidth
+                    options={[
+                      { value: "all", label: "ทุกหมวดหมู่" },
+                      ...availableCategories.filter(c => c !== "all").map(c => ({ value: c, label: c })),
+                    ]}
+                  />
+                </div>
 
-                <label style={{ display: "grid", gap: 6 }}>
+                <div style={{ display: "grid", gap: 6 }}>
                   <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>แหล่งที่มา / สำนักพิมพ์</span>
-                  <select value={sourceFilter} onChange={e => updateFilters({ source: e.target.value })} style={{ background: "var(--card)", border: "1px solid var(--br)", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
-                    <option value="all">-- ทุกสำนักพิมพ์ --</option>
-                    {availableSources.filter(s => s !== "all").map(s => <option key={s} value={s}>{s}</option>)}
-                  </select>
-                </label>
+                  <AppSelect
+                    value={sourceFilter}
+                    onChange={val => updateFilters({ source: val })}
+                    ariaLabel="กรองสำนักพิมพ์"
+                    size="md"
+                    radius={10}
+                    fullWidth
+                    options={[
+                      { value: "all", label: "ทุกสำนักพิมพ์" },
+                      ...availableSources.filter(s => s !== "all").map(s => ({ value: s, label: s })),
+                    ]}
+                  />
+                </div>
 
-                <label style={{ display: "grid", gap: 6 }}>
+                <div style={{ display: "grid", gap: 6 }}>
                   <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>เรียงลำดับ</span>
-                  {isJournalType(filter) ? (
-                    <select value={sortBy} onChange={e => updateFilters({ sortBy: e.target.value })} style={{ background: "var(--card)", border: "1px solid var(--br)", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
-                      <option value="issue-desc">เล่มใหม่ล่าสุด ➜ เล่มเก่า</option>
-                      <option value="issue-asc">เล่มเก่าสุด ➜ เล่มใหม่</option>
-                    </select>
-                  ) : (
-                    <select value={sortBy} onChange={e => updateFilters({ sortBy: e.target.value })} style={{ background: "var(--card)", border: "1px solid var(--br)", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
-                      <option value="newest">ปีที่พิมพ์ ใหม่ ➜ เก่า</option>
-                      <option value="oldest">ปีที่พิมพ์ เก่า ➜ ใหม่</option>
-                    </select>
-                  )}
-                </label>
+                  <AppSelect
+                    value={sortBy}
+                    onChange={val => updateFilters({ sortBy: val })}
+                    ariaLabel="เรียงลำดับหนังสือ"
+                    icon="ti-arrows-sort"
+                    size="md"
+                    radius={10}
+                    fullWidth
+                    options={
+                      isJournalType(filter)
+                        ? [
+                            { value: "issue-desc", label: "เล่มใหม่ล่าสุด → เก่า" },
+                            { value: "issue-asc", label: "เล่มเก่าสุด → ใหม่" },
+                          ]
+                        : [
+                            { value: "newest", label: "ปีที่พิมพ์ ใหม่ → เก่า" },
+                            { value: "oldest", label: "ปีที่พิมพ์ เก่า → ใหม่" },
+                          ]
+                    }
+                  />
+                </div>
 
                 {activeFilterCount > 0 && (
                   <button
                     type="button"
                     className="btn btn-outline"
                     onClick={() => updateFilters({ filter: "all", cat: "all", source: "all", sortBy: "newest" })}
-                    style={{ padding: "8px 14px", fontSize: 12, borderRadius: 8 }}
+                    style={{ height: 38, padding: "0 14px", fontSize: 12, borderRadius: 10 }}
                   >
                     <i className="ti ti-refresh" style={{ fontSize: 14 }}></i> ล้างตัวกรอง
                   </button>

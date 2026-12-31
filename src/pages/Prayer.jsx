@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import AppSelect from "../components/AppSelect.jsx"
+import SEOHead, { BASE_URL } from "../components/SEOHead.jsx"
 import {
   PRAYER_NAMES_TH,
   THAI_PRESET_CITIES,
@@ -131,6 +132,11 @@ export default function Prayer({ go }) {
 
   return (
     <div style={{ maxWidth: 820, margin: "0 auto", padding: "4px 0 64px" }}>
+      <SEOHead
+        title={`เวลาละหมาด ${coords.name} & ทิศกิบลัต | Talib Club`}
+        description="เช็กเวลาละหมาด 5 เวลาตามพิกัด GPS เข็มทิศกิบลัต และปฏิทินฮิจเราะห์ที่เปลี่ยนวันตามเวลามัฆริบ"
+        canonical={`${BASE_URL}/prayer`}
+      />
       {/* Unified Editorial Page Header */}
       <div style={{ marginBottom: 20 }}>
         <h1 style={{ fontSize: "clamp(24px, 3.6vw, 30px)", margin: "0 0 6px" }}>เวลาละหมาด &amp; ทิศกิบลัต</h1>

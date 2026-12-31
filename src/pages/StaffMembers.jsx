@@ -13,6 +13,7 @@ import { getShelfBook } from "../utils/bookshelf.js"
 import { useContentCollection } from "../lib/contentStore.js"
 import { BOOKS } from "../data/index.js"
 import AppSelect from "../components/AppSelect.jsx"
+import SEOHead from "../components/SEOHead.jsx"
 
 const USERS_CACHE_TTL = 60 * 1000
 const USER_STATS_CACHE_TTL = 60 * 1000
@@ -275,6 +276,7 @@ export default function StaffMembers({ authState, go }) {
 
   return (
     <div className="animate-fade-in" style={{ maxWidth: "1000px", margin: "0 auto" }}>
+      <SEOHead title="ดูแลสมาชิก (Member Care) | Talib Club" description="ระบบจัดการและดูแลสมาชิก Talib Club" noIndex />
       {/* Unified Workspace Header */}
       <header className="workspace-hero-bar">
         <div className="admin-header-info">

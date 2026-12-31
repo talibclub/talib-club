@@ -5,7 +5,7 @@ import { HW } from './theme.js';
 import { nextImageId } from './notebookAssets.js';
 import { restoreNotebookVersion } from '../../../../lib/driveStorage.js';
 
-const ColorPickerPanel = lazy(() => import('../ColorPickerPanel'));
+import ColorPickerPanel from '../ColorPickerPanel';
 const CropModal = lazy(() => import('../CropModal'));
 const BookSnipModal = lazy(() => import('../BookSnipModal'));
 const PaperTemplateModal = lazy(() => import('./PaperTemplateModal.jsx'));

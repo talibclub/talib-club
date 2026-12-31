@@ -18,7 +18,12 @@ export default function VerseList({
   tajweedEnabled,
   thaiSize,
   mode,
-  isMobile
+  isMobile,
+  hifzMode = false,
+  hifzHideArabic = false,
+  revealedAyahs = {},
+  onToggleRevealAyah,
+  loopRange = null,
 }) {
   const { playingAudio, audioState, play, pause, resume } = useAudio();
   const [shareVerse, setShareVerse] = useState(null);
@@ -30,6 +35,13 @@ export default function VerseList({
                     {verses.map(v => {
                       const bookmark = getBookmarkForVerse(v.aya, v.sura)
                       const isReciting = Number(playingAudio?.sura) === Number(v.sura) && Number(playingAudio?.aya) === Number(v.aya)
+                      const isInLoop = Boolean(
+                        loopRange &&
+                        Number(loopRange.sura) === Number(v.sura) &&
+                        Number(v.aya) >= Number(loopRange.startAya) &&
+                        Number(v.aya) <= Number(loopRange.endAya)
+                      )
+                      const isMasked = Boolean(hifzMode && hifzHideArabic && !revealedAyahs[v.aya])
                       return (
                         <div
                           key={v.id}
@@ -41,16 +53,32 @@ export default function VerseList({
                             gap: isMobile ? 14 : 18,
                             padding: isMobile ? "18px 2px 22px" : "22px 12px 26px",
                             transition: "all 0.3s ease",
-                            backgroundColor: isReciting ? "rgba(45, 190, 160, 0.06)" : "transparent",
-                            borderLeft: isReciting ? "3px solid var(--quran-teal)" : "3px solid transparent",
-                            borderRadius: isReciting ? "10px" : "0"
+                            backgroundColor: isReciting
+                              ? "rgba(45, 190, 160, 0.06)"
+                              : isInLoop
+                                ? "rgba(15, 118, 110, 0.035)"
+                                : "transparent",
+                            borderLeft: isReciting
+                              ? "3px solid var(--quran-teal)"
+                              : isInLoop
+                                ? "3px solid rgba(15, 118, 110, 0.35)"
+                                : "3px solid transparent",
+                            borderRadius: isReciting || isInLoop ? "10px" : "0"
                           }}
                         >
                           {/* Verse marker and quiet action buttons */}
                           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                            <span style={{ fontSize: 11.5, fontWeight: 600, color: "var(--teal)", background: "var(--teal-bg)", padding: "2px 9px", borderRadius: 99, fontFamily: "'IBM Plex Mono', monospace" }}>
-                              {v.sura}:{v.aya}
-                            </span>
+                            <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                              <span style={{ fontSize: 11.5, fontWeight: 600, color: "var(--teal)", background: "var(--teal-bg)", padding: "2px 9px", borderRadius: 99, fontFamily: "'IBM Plex Mono', monospace" }}>
+                                {v.sura}:{v.aya}
+                              </span>
+                              {isInLoop && (
+                                <span style={{ fontSize: 10.5, fontWeight: 600, color: "var(--teal)", display: "inline-flex", alignItems: "center", gap: 3 }}>
+                                  <i className="ti ti-repeat" style={{ fontSize: 12 }} />
+                                  วนซ้ำ
+                                </span>
+                              )}
+                            </div>
 
                             <div style={{ display: "flex", gap: isMobile ? 4 : 8, alignItems: "center" }}>
                               {/* Listen to this Ayah button */}
@@ -180,21 +208,83 @@ export default function VerseList({
                             </div>
                           </div>
 
-                          {/* Arabic text */}
+                          {/* Arabic text (tap to reveal/hide in Hifz mode) */}
                           <div
                             className="arabic-font"
+                            onClick={hifzMode && hifzHideArabic ? () => onToggleRevealAyah?.(v.aya) : undefined}
+                            role={hifzMode && hifzHideArabic ? "button" : undefined}
+                            tabIndex={hifzMode && hifzHideArabic ? 0 : undefined}
+                            onKeyDown={
+                              hifzMode && hifzHideArabic
+                                ? (e) => {
+                                    if (e.key === "Enter" || e.key === " ") {
+                                      e.preventDefault()
+                                      onToggleRevealAyah?.(v.aya)
+                                    }
+                                  }
+                                : undefined
+                            }
+                            title={hifzMode && hifzHideArabic ? (isMasked ? "แตะเพื่อเปิดดูอายะฮ์" : "แตะเพื่อซ่อนอายะฮ์อีกครั้ง") : undefined}
                             style={{
                               fontSize: `${arabicSize}px`,
                               lineHeight: 2.35,
                               fontFamily: quranFont === "UthmanicHafs" ? "'UthmanicHafs', 'Amiri', 'Noto Naskh Arabic', serif" : quranFont === "Amiri" ? "'Amiri', 'Noto Naskh Arabic', serif" : "'Noto Naskh Arabic', 'Amiri', serif",
                               color: "var(--text)",
-                              paddingRight: 2
+                              paddingRight: 2,
+                              position: "relative",
+                              cursor: hifzMode && hifzHideArabic ? "pointer" : "auto",
+                              borderRadius: 12,
+                              padding: hifzMode && hifzHideArabic ? "6px 10px" : "0 2px 0 0",
+                              background: isMasked ? "var(--bg2)" : "transparent",
+                              transition: "background 0.2s ease",
                             }}
                           >
-                            {tajweedEnabled ? (
-                              <span dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(v.arabic_text_tajweed || v.arabic_text, { ADD_TAGS: ['tajweed'] }) }} />
-                            ) : (
-                              <span dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(stripTajweedTags(v.arabic_text_tajweed || v.arabic_text), { ADD_TAGS: ['tajweed'] }) }} />
+                            <div
+                              style={{
+                                filter: isMasked ? "blur(10px)" : "none",
+                                opacity: isMasked ? 0.35 : 1,
+                                userSelect: isMasked ? "none" : "text",
+                                transition: "filter 0.22s ease, opacity 0.22s ease",
+                              }}
+                            >
+                              {tajweedEnabled ? (
+                                <span dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(v.arabic_text_tajweed || v.arabic_text, { ADD_TAGS: ['tajweed'] }) }} />
+                              ) : (
+                                <span dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(stripTajweedTags(v.arabic_text_tajweed || v.arabic_text), { ADD_TAGS: ['tajweed'] }) }} />
+                              )}
+                            </div>
+                            {isMasked && (
+                              <div
+                                style={{
+                                  position: "absolute",
+                                  inset: 0,
+                                  display: "flex",
+                                  alignItems: "center",
+                                  justifyContent: "center",
+                                  pointerEvents: "none",
+                                }}
+                              >
+                                <span
+                                  style={{
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    gap: 6,
+                                    padding: "6px 14px",
+                                    borderRadius: 999,
+                                    background: "var(--card)",
+                                    border: "0.5px solid var(--br)",
+                                    color: "var(--teal)",
+                                    fontSize: 12,
+                                    fontWeight: 600,
+                                    fontFamily: "'Prompt', sans-serif",
+                                    boxShadow: "0 4px 14px rgba(0,0,0,0.08)",
+                                    direction: "ltr",
+                                  }}
+                                >
+                                  <i className="ti ti-eye" style={{ fontSize: 14 }} />
+                                  แตะเพื่อเปิดตรวจคำท่องจำ
+                                </span>
+                              </div>
                             )}
                           </div>
 

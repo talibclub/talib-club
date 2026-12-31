@@ -105,12 +105,14 @@ export function AudioProvider({ children }) {
     return 1
   })
   const [ambientOpen, setAmbientOpen] = useState(false)
+  const [loopRange, setLoopRangeState] = useState(null) // { sura, startAya, endAya } | null
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
   const [muted, setMuted] = useState(false)
   const [volume, setVolumeState] = useState(1)
 
   const autoplayNextRef = useRef(false)
+  const loopRangeRef = useRef(null)
   const reciterIdRef = useRef(reciterId)
   const playbackRateRef = useRef(playbackRate)
   const audioRef = useRef(null)
@@ -150,6 +152,24 @@ export function AudioProvider({ children }) {
     }
   }, [])
 
+  const setLoopRange = useCallback((range) => {
+    if (!range || !Number(range.sura)) {
+      loopRangeRef.current = null
+      setLoopRangeState(null)
+      return
+    }
+    const startAya = Math.max(1, Math.round(Number(range.startAya) || 1))
+    const endAya = Math.max(startAya, Math.round(Number(range.endAya) || startAya))
+    const normalized = { sura: Number(range.sura), startAya, endAya }
+    loopRangeRef.current = normalized
+    setLoopRangeState(normalized)
+  }, [])
+
+  const clearLoopRange = useCallback(() => {
+    loopRangeRef.current = null
+    setLoopRangeState(null)
+  }, [])
+
   // Lazily create a single persistent HTMLAudioElement so iOS/Android preserve background playback
   const getPersistentAudio = useCallback(() => {
     if (!audioRef.current) {
@@ -166,7 +186,37 @@ export function AudioProvider({ children }) {
           setDuration(segDur)
 
           if (curAbs >= seg.endSec - 0.08 && !el.paused) {
-            if (autoplayNextRef.current) {
+            const activeLoop = loopRangeRef.current
+            const isLoopingThisSura = activeLoop && Number(activeLoop.sura) === Number(seg.sura)
+            if (isLoopingThisSura && Number(seg.aya) >= Number(activeLoop.endAya)) {
+              const startEntry = seg.timingList.find((t) => Number(t.ayah) === Number(activeLoop.startAya))
+              if (startEntry && Number(startEntry.end_time) > Number(startEntry.start_time)) {
+                const nextStart = Number(startEntry.start_time) / 1000
+                const nextEnd = Number(startEntry.end_time) / 1000
+                segmentRef.current = {
+                  ...seg,
+                  aya: Number(activeLoop.startAya),
+                  startSec: nextStart,
+                  endSec: nextEnd,
+                }
+                const nextMeta = {
+                  sura: Number(seg.sura),
+                  aya: Number(activeLoop.startAya),
+                  suraName: currentMetaRef.current?.suraName || `ซูเราะฮ์ที่ ${seg.sura}`,
+                }
+                currentMetaRef.current = nextMeta
+                setPlayingAudio(nextMeta)
+                setCurrentTime(0)
+                setDuration(Math.max(0.1, nextEnd - nextStart))
+                updateMediaSessionRef.current?.(nextMeta, "playing")
+                try { el.currentTime = nextStart } catch { /* ignore */ }
+                return
+              }
+              handleStepRef.current?.(1)
+              return
+            }
+
+            if (autoplayNextRef.current || isLoopingThisSura) {
               const list = playlistRef.current
               const curIdx = list.findIndex(
                 (item) => Number(item.sura) === Number(seg.sura) && Number(item.aya) === Number(seg.aya)
@@ -335,6 +385,12 @@ export function AudioProvider({ children }) {
     const cur = currentMetaRef.current
     if (!cur) return
     const list = playlistRef.current
+    const activeLoop = loopRangeRef.current
+    if (delta > 0 && activeLoop && Number(activeLoop.sura) === Number(cur.sura) && Number(cur.aya) >= Number(activeLoop.endAya)) {
+      const targetSuraName = SURA_LIST.find(s => Number(s.number) === Number(cur.sura))?.englishName || cur.suraName
+      playRef.current?.(cur.sura, activeLoop.startAya, targetSuraName, list, true)
+      return
+    }
     const idx = list.findIndex(item => Number(item.sura) === Number(cur.sura) && Number(item.aya) === Number(cur.aya))
     const targetIdx = idx + delta
     if (idx !== -1 && targetIdx >= 0 && targetIdx < list.length) {
@@ -422,7 +478,9 @@ export function AudioProvider({ children }) {
 
         audio.onended = () => {
           if (playRequestIdRef.current !== reqId) return
-          if (autoplayNextRef.current) {
+          const activeLoop = loopRangeRef.current
+          const isLoopingThisSura = activeLoop && Number(activeLoop.sura) === Number(currentMetaRef.current?.sura)
+          if (autoplayNextRef.current || isLoopingThisSura) {
             handleStep(1)
           } else {
             stop()
@@ -484,7 +542,9 @@ export function AudioProvider({ children }) {
 
           audio.onended = () => {
             if (playRequestIdRef.current !== reqId) return
-            if (autoplayNextRef.current) {
+            const activeLoop = loopRangeRef.current
+            const isLoopingThisSura = activeLoop && Number(activeLoop.sura) === Number(currentMetaRef.current?.sura)
+            if (autoplayNextRef.current || isLoopingThisSura) {
               handleStep(1)
             } else {
               stop()
@@ -611,13 +671,16 @@ export function AudioProvider({ children }) {
     toggleMute,
     ambientOpen,
     setAmbientOpen,
+    loopRange,
+    setLoopRange,
+    clearLoopRange,
     nextTrack: () => handleStep(1),
     prevTrack: () => handleStep(-1),
     play,
     pause,
     resume,
     stop
-  }), [playingAudio, audioState, autoplayNext, reciterId, setReciter, playbackRate, setPlaybackRate, currentTime, duration, seek, volume, muted, setVolume, toggleMute, ambientOpen, handleStep, play, pause, resume, stop])
+  }), [playingAudio, audioState, autoplayNext, reciterId, setReciter, playbackRate, setPlaybackRate, currentTime, duration, seek, volume, muted, setVolume, toggleMute, ambientOpen, loopRange, setLoopRange, clearLoopRange, handleStep, play, pause, resume, stop])
 
   return (
     <AppAudioContext.Provider value={contextValue}>

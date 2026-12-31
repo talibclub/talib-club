@@ -11,6 +11,11 @@ import { usePWA } from "../hooks/usePWA.js"
 import { detectDevicePlatform, openInstallPicker } from "../utils/appInstall.js"
 import IslamicShareCardModal from "../components/IslamicShareCardModal.jsx"
 import AudioScrubBar from "../components/AudioScrubBar.jsx"
+import {
+  downloadAdhkarOfflinePack,
+  getOfflinePackStatus,
+  clearOfflinePack,
+} from "../utils/offlinePack.js"
 import "../styles/duas.css"
 
 const DUA_SPEED_OPTIONS = [1.0, 1.15, 1.25, 1.4]
@@ -86,6 +91,30 @@ export default function Duas({ go, theme, setTheme, authState }) {
   const [focusIdx, setFocusIdx] = useState(0)
   const [category, setCategory] = useState("all")
   const [search, setSearch] = useState("")
+  const [offlineStatus, setOfflineStatus] = useState(() => getOfflinePackStatus())
+  const [offlineProgress, setOfflineProgress] = useState(null)
+
+  const handleDownloadOfflineAdhkar = async () => {
+    if (offlineProgress) return
+    setOfflineProgress({ completed: 0, total: 1, pct: 0 })
+    try {
+      const { cachedCount, total } = await downloadAdhkarOfflinePack((p) => setOfflineProgress(p))
+      setOfflineStatus(getOfflinePackStatus())
+      if (cachedCount > 0) {
+        toast.success(`บันทึกเสียงอัซการ์และดุอาอ์ออฟไลน์แล้ว (${cachedCount}/${total} ไฟล์)`)
+      } else {
+        toast.error("ไม่สามารถโหลดไฟล์ออฟไลน์ได้ กรุณาตรวจสอบอินเทอร์เน็ต")
+      }
+    } finally {
+      setOfflineProgress(null)
+    }
+  }
+
+  const handleClearOfflineAdhkar = async () => {
+    await clearOfflinePack("adhkar")
+    setOfflineStatus(getOfflinePackStatus())
+    toast.success("ล้างแคชเสียงอัซการ์ออฟไลน์แล้ว")
+  }
 
   // Clean modal sheets
   const [openSheet, setOpenSheet] = useState(null) // null | "settings" | "index" | "edition" | "install"
@@ -1431,6 +1460,52 @@ export default function Duas({ go, theme, setTheme, authState }) {
                 >
                   {autoAdvance ? "เปิด" : "ปิด"}
                 </button>
+              </div>
+
+              <div style={{ borderTop: "0.5px solid var(--br2)", marginTop: 10, paddingTop: 12, display: "flex", flexDirection: "column", gap: 8 }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--text)", display: "inline-flex", alignItems: "center", gap: 5 }}>
+                    <i className="ti ti-cloud-download" style={{ color: "var(--teal)", fontSize: 15 }} />
+                    โหลดเสียงออฟไลน์
+                  </span>
+                  {offlineStatus.adhkarReady && !offlineProgress && (
+                    <span style={{ fontSize: 11, color: "var(--teal)", fontWeight: 500 }}>
+                      พร้อมแล้ว ({offlineStatus.adhkarCount})
+                    </span>
+                  )}
+                </div>
+                <div style={{ fontSize: 11, color: "var(--t3)", lineHeight: 1.5 }}>
+                  {offlineProgress
+                    ? `กำลังบันทึกไฟล์เสียง ${offlineProgress.completed}/${offlineProgress.total} (${offlineProgress.pct}%)`
+                    : "เก็บไฟล์เสียงอัซการ์เช้า–เย็นและดุอาอ์ไว้ฟังได้แม้ไม่มีอินเทอร์เน็ต"}
+                </div>
+                {offlineProgress && (
+                  <div style={{ height: 5, borderRadius: 99, background: "var(--br2)", overflow: "hidden" }}>
+                    <div style={{ width: `${offlineProgress.pct}%`, height: "100%", background: "var(--teal)", transition: "width 0.15s ease" }} />
+                  </div>
+                )}
+                <div style={{ display: "flex", gap: 6 }}>
+                  <button
+                    type="button"
+                    disabled={Boolean(offlineProgress)}
+                    onClick={handleDownloadOfflineAdhkar}
+                    className="btn btn-teal btn-sm"
+                    style={{ flex: 1, height: 32, fontSize: 11.5, borderRadius: 999, justifyContent: "center" }}
+                  >
+                    <i className={`ti ${offlineProgress ? "ti-loader-2 spin" : "ti-download"}`} style={{ fontSize: 13 }} />
+                    {offlineProgress ? `${offlineProgress.pct}%` : offlineStatus.adhkarReady ? "อัปเดตแพ็กเกจ" : "โหลดเก็บไว้"}
+                  </button>
+                  {offlineStatus.adhkarReady && !offlineProgress && (
+                    <button
+                      type="button"
+                      onClick={handleClearOfflineAdhkar}
+                      className="btn btn-outline btn-sm"
+                      style={{ height: 32, padding: "0 11px", fontSize: 11.5, borderRadius: 999 }}
+                    >
+                      ล้าง
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           )}

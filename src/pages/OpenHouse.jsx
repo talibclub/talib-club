@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react"
 import SEOHead from "../components/SEOHead.jsx"
+import AppSelect from "../components/AppSelect.jsx"
 import { collection, query, orderBy, getDocs, doc, getDoc } from "firebase/firestore"
 import { db } from "../lib/firebase.js"
 import {
@@ -270,25 +271,22 @@ export default function OpenHouse({ go }) {
                       )}
                     </div>
 
-                    <select
-                      value={selectedLanguage}
-                      onChange={(e) => setSelectedLanguage(e.target.value)}
-                      aria-label="กรองตามภาษา"
-                      style={{
-                        padding: "10px 14px",
-                        borderRadius: 12,
-                        border: "1px solid var(--br)",
-                        background: "var(--bg2)",
-                        color: "var(--text)",
-                        fontSize: 13,
-                      }}
-                    >
-                      {languages.map(lang => (
-                        <option key={lang} value={lang}>
-                          {lang === "all" ? "ทุกภาษา" : lang === "Thai" ? "ภาษาไทย" : lang === "English" ? "ภาษาอังกฤษ" : lang === "Arabic" ? "ภาษาอาหรับ" : lang}
-                        </option>
-                      ))}
-                    </select>
+                    <div style={{ minWidth: 165 }}>
+                      <AppSelect
+                        value={selectedLanguage}
+                        onChange={(val) => setSelectedLanguage(val)}
+                        ariaLabel="กรองตามภาษา"
+                        icon="ti-language"
+                        size="md"
+                        radius={10}
+                        fullWidth
+                        align="right"
+                        options={languages.map(lang => ({
+                          value: lang,
+                          label: lang === "all" ? "ทุกภาษา" : lang === "Thai" ? "ภาษาไทย" : lang === "English" ? "ภาษาอังกฤษ" : lang === "Arabic" ? "ภาษาอาหรับ" : lang,
+                        }))}
+                      />
+                    </div>
                   </div>
 
                   {/* Category Filter Pills */}
