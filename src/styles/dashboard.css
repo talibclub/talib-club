@@ -312,17 +312,18 @@
   display: flex;
   gap: 24px;
   min-height: 60vh;
-  align-items: flex-start;
+  align-items: stretch;
 }
 
 .admin-sidebar {
   width: 220px;
   flex-shrink: 0;
+  position: relative;
 }
 
 .admin-sidebar-card {
   position: sticky;
-  top: 84px;
+  top: 76px;
   display: flex;
   flex-direction: column;
   gap: 4px;

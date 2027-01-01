@@ -1,5 +1,6 @@
 import { Component, useCallback, useEffect, useState, lazy, Suspense, useRef, useMemo } from "react"
-import { useNavigate, useLocation, useSearchParams, Routes, Route, Navigate } from "react-router-dom"
+import { flushSync } from "react-dom"
+import { useNavigate, useLocation, useNavigationType, useSearchParams, Routes, Route, Navigate } from "react-router-dom"
 import { useTheme } from "./hooks/useTheme.js"
 import { useAuth } from "./hooks/useAuth.js"
 import Nav from "./components/Nav.jsx"
@@ -118,12 +119,30 @@ const urlToPage = {
   "prayer": "prayer",
 }
 
+const PARENT_ROUTE_MAP = {
+  article: "articles",
+  translation: "translations",
+  "library-detail": "library",
+  "media-detail": "media",
+  "openhouse-campus": "openhouse",
+  "book-register": "books",
+  admin: "staff",
+  "staff-work": "staff",
+  "staff-translation": "staff",
+  "staff-members": "staff",
+  tracking: "staff",
+}
+
 export default function App() {
   const { theme, setTheme } = useTheme()
   const authState = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
+  const navigationType = useNavigationType()
   const [searchParams] = useSearchParams()
+  const [navDir, setNavDir] = useState("forward")
+  const navStackRef = useRef([location.pathname])
+  const pendingDirRef = useRef(null)
 
   const page = useMemo(() => {
     const path = location.pathname.replace(/^\//, "")
@@ -187,10 +206,39 @@ export default function App() {
     syncServerTime()
   }, [])
 
-  // Ensure route changes scroll to top (covers direct <Link> clicks)
+  // Track directional transitions on browser Back/Forward (POP) and history stack
   useEffect(() => {
+    const stack = navStackRef.current
+    const curPath = location.pathname
+    let dir = pendingDirRef.current
+    pendingDirRef.current = null
+
+    if (!dir) {
+      if (navigationType === "POP") {
+        dir = "back"
+        if (stack.length > 1 && stack[stack.length - 2] === curPath) {
+          stack.pop()
+        } else {
+          stack.push(curPath)
+        }
+      } else {
+        dir = "forward"
+        if (stack[stack.length - 1] !== curPath) stack.push(curPath)
+      }
+    } else if (dir === "back") {
+      if (stack.length > 1 && stack[stack.length - 2] === curPath) {
+        stack.pop()
+      } else {
+        stack.push(curPath)
+      }
+    } else if (stack[stack.length - 1] !== curPath) {
+      stack.push(curPath)
+    }
+
+    if (stack.length > 30) stack.splice(0, stack.length - 30)
+    setNavDir(dir)
     window.scrollTo(0, 0)
-  }, [location.pathname])
+  }, [location.pathname, navigationType])
 
   // Site Visit & Page Navigation Activity Tracker (logs each route visit, capped per session)
   const lastLoggedVisitRef = useRef({ key: "", ts: 0 })
@@ -331,20 +379,59 @@ export default function App() {
 
   const go = useCallback((p, data = null, options = {}) => {
     const urlPath = getPagePath(p, data);
+    const targetPathname = urlPath.split("?")[0] || "/";
     const currentFull = location.pathname + location.search;
     const autoFrom = p === "auth" && location.pathname !== "/" && location.pathname !== "/auth" ? currentFull : undefined;
     const fromTarget = options.from || autoFrom;
     const navState = fromTarget ? { ctx: data, from: fromTarget } : { ctx: data };
 
-    if (options.replace) {
-      navigate(urlPath, { replace: true, state: navState });
-    } else {
-      navigate(urlPath, { state: navState });
+    // Determine slide direction: explicit back, returning to previous visited page, or returning to parent page
+    const stack = navStackRef.current;
+    const prevVisited = stack.length > 1 ? stack[stack.length - 2] : null;
+    const isParentBack = PARENT_ROUTE_MAP[page] === p || (p === "home" && page !== "home" && options.back !== false && prevVisited === "/");
+    const isBack = Boolean(options.back) || (targetPathname !== location.pathname && (targetPathname === prevVisited || isParentBack));
+    const dir = options.replace ? "none" : (isBack ? "back" : "forward");
+
+    if (dir !== "none") {
+      pendingDirRef.current = dir;
+      setNavDir(dir);
     }
-    if (!options.noScroll) {
-      window.scrollTo(0, 0)
+
+    const doNav = () => {
+      if (options.replace) {
+        navigate(urlPath, { replace: true, state: navState });
+      } else {
+        navigate(urlPath, { state: navState });
+      }
+      if (!options.noScroll) {
+        window.scrollTo(0, 0);
+      }
+    };
+
+    const reduceMotion = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    if (
+      dir !== "none" &&
+      targetPathname !== location.pathname &&
+      !reduceMotion &&
+      typeof document !== "undefined" &&
+      typeof document.startViewTransition === "function"
+    ) {
+      document.documentElement.dataset.navDir = dir;
+      try {
+        const vt = document.startViewTransition(() => {
+          flushSync(doNav);
+        });
+        vt.finished.finally(() => {
+          delete document.documentElement.dataset.navDir;
+        });
+        return;
+      } catch {
+        delete document.documentElement.dataset.navDir;
+      }
     }
-  }, [location.pathname, location.search, navigate])
+
+    doNav();
+  }, [location.pathname, location.search, navigate, page])
 
   const [countdownDismissed, setCountdownDismissed] = useState(false)
   const showNav = !NAV_HIDDEN_PAGES.has(page)
@@ -426,7 +513,7 @@ export default function App() {
       )}
       <main className={page === "duas" ? "sanctuary-main" : `${WIDE_PAGES.has(page) ? "wide" : ""} fade-in-active`}>
         <PageErrorBoundary resetKey={`${page}:${JSON.stringify(ctx || {})}`} go={go}>
-          <div key={location.pathname} className="tc-route-view">
+          <div key={location.pathname} className={`tc-route-view ${navDir === "back" ? "nav-back" : "nav-forward"}`}>
             <Suspense fallback={<LoadingState message="กำลังโหลดหน้าเว็บ..." />}>
               <Routes>
               <Route path="/" element={<Home go={go} authState={authState} readingSessions={readingSessions} onOpenSearch={() => setSearchOpen(true)} />} />
@@ -462,7 +549,7 @@ export default function App() {
               <Route path="/quran" element={
                 <Quran authState={authState} initialSura={ctx?.sura} initialAyah={ctx?.ayah} />
               } />
-              <Route path="/tracking-system" element={<Tracking authState={authState} />} />
+              <Route path="/tracking-system" element={<Tracking authState={authState} go={go} ctx={ctx} />} />
               <Route path="/auth" element={<Auth authState={authState} go={go} />} />
               <Route path="/member" element={
                 <RequireLogin authState={authState}>

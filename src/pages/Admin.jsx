@@ -49,7 +49,30 @@ export default function Admin({ go, authState, initialTab = "dashboard" }) {
   return (
     <div className="admin-page-shell">
       <SEOHead title="Admin Panel | Talib Club" description="ศูนย์จัดการเนื้อหาและสถิติระบบ Talib Club" noIndex />
-      <div className="admin-header workspace-hero-bar">
+      <div className="admin-header workspace-hero-bar" style={{ flexDirection: "column", alignItems: "stretch", gap: 14 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            style={{ borderRadius: 999, padding: "6px 14px", height: 34, display: "inline-flex", alignItems: "center", gap: 6 }}
+            onClick={() => go("staff", null, { back: true })}
+          >
+            <i className="ti ti-arrow-left"></i>
+            <span>กลับพื้นที่สตาฟ</span>
+          </button>
+
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            style={{ borderRadius: 999, padding: "6px 14px", height: 34, display: "inline-flex", alignItems: "center", gap: 6 }}
+            onClick={handleClearCache}
+            title="ล้างแคชเพื่อดึงข้อมูลใหม่ล่าสุด"
+          >
+            <i className="ti ti-refresh"></i>
+            <span>ล้างแคช</span>
+          </button>
+        </div>
+
         <div className="admin-header-info">
           <div style={{ display: "inline-flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
             <span className="badge badge-teal" style={{ padding: "3px 10px", fontSize: 11.5 }}>{roleLabel}</span>
@@ -64,26 +87,6 @@ export default function Admin({ go, authState, initialTab = "dashboard" }) {
             <span>Admin Panel</span>
           </div>
           <p className="admin-header-desc">ศูนย์จัดการเนื้อหา สถิติการใช้งาน และตั้งค่าระบบของ Talib Club</p>
-        </div>
-
-        <div className="admin-header-actions workspace-action-pair">
-          <button
-            type="button"
-            className="btn btn-outline workspace-action-btn"
-            onClick={handleClearCache}
-            title="ล้างแคชเพื่อดึงข้อมูลใหม่ล่าสุด"
-          >
-            <i className="ti ti-refresh"></i>
-            <span>ล้างแคช</span>
-          </button>
-          <button
-            type="button"
-            className="btn btn-outline workspace-action-btn"
-            onClick={() => go("staff")}
-          >
-            <i className="ti ti-arrow-left"></i>
-            <span>พื้นที่สตาฟ</span>
-          </button>
         </div>
       </div>
 

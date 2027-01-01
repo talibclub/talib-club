@@ -20,13 +20,22 @@ export default function VerseList({
   mode,
   isMobile,
   hifzMode = false,
-  hifzHideArabic = false,
+  hifzMaskMode = "first_word",
   revealedAyahs = {},
+  revealedWordCounts = {},
+  masteredAyahs = {},
   onToggleRevealAyah,
+  onPeekNextWord,
+  onToggleMastered,
   loopRange = null,
 }) {
   const { playingAudio, audioState, play, pause, resume } = useAudio();
   const [shareVerse, setShareVerse] = useState(null);
+  const [peekedWordKeys, setPeekedWordKeys] = useState({});
+
+  const toggleWordPeek = (wordKey) => {
+    setPeekedWordKeys((prev) => ({ ...prev, [wordKey]: !prev[wordKey] }));
+  };
 
   return (
     <>
@@ -41,7 +50,27 @@ export default function VerseList({
                         Number(v.aya) >= Number(loopRange.startAya) &&
                         Number(v.aya) <= Number(loopRange.endAya)
                       )
-                      const isMasked = Boolean(hifzMode && hifzHideArabic && !revealedAyahs[v.aya])
+                      const isMasked = Boolean(hifzMode && hifzMaskMode !== "show" && !revealedAyahs[v.aya])
+                      const isMastered = Boolean(masteredAyahs[`${v.sura}:${v.aya}`])
+                      const plainArabic = stripTajweedTags(v.arabic_text || v.arabic_text_tajweed || "").trim()
+                      const arabicWords = plainArabic ? plainArabic.split(/\s+/) : []
+                      const extraRevealed = Number(revealedWordCounts[v.aya] || 0)
+                      const isWordVisible = (wIdx) => {
+                        if (!isMasked) return true
+                        if (peekedWordKeys[`${v.aya}:${wIdx}`]) return true
+                        if (hifzMaskMode === "first_word") {
+                          const baseCue = arabicWords.length > 7 ? 2 : 1
+                          return wIdx < baseCue + extraRevealed
+                        }
+                        if (hifzMaskMode === "cloze") {
+                          return wIdx % 2 === 0 || wIdx < extraRevealed * 2
+                        }
+                        // full mode: reveal progressively with "เปิดคำถัดไป"
+                        return wIdx < extraRevealed
+                      }
+                      const hiddenRemaining = isMasked
+                        ? arabicWords.reduce((acc, _, idx) => acc + (isWordVisible(idx) ? 0 : 1), 0)
+                        : 0
                       return (
                         <div
                           key={v.id}
@@ -77,6 +106,17 @@ export default function VerseList({
                                   <i className="ti ti-repeat" style={{ fontSize: 12 }} />
                                   วนซ้ำ
                                 </span>
+                              )}
+                              {hifzMode && (
+                                <button
+                                  type="button"
+                                  onClick={() => onToggleMastered?.(v.sura, v.aya)}
+                                  className={`hifz-master-btn ${isMastered ? "is-done" : ""}`}
+                                  title={isMastered ? "ยกเลิกสถานะจำได้แล้ว" : "ทำเครื่องหมายว่าจำอายะฮ์นี้ได้แล้ว"}
+                                >
+                                  <i className={`ti ${isMastered ? "ti-circle-check-filled" : "ti-circle-check"}`} />
+                                  <span>{isMastered ? "จำได้แล้ว" : "เช็กจำได้"}</span>
+                                </button>
                               )}
                             </div>
 
@@ -208,23 +248,9 @@ export default function VerseList({
                             </div>
                           </div>
 
-                          {/* Arabic text (tap to reveal/hide in Hifz mode) */}
+                          {/* Arabic text (Word-by-word Tarteel-style masking in Hifz mode) */}
                           <div
                             className="arabic-font"
-                            onClick={hifzMode && hifzHideArabic ? () => onToggleRevealAyah?.(v.aya) : undefined}
-                            role={hifzMode && hifzHideArabic ? "button" : undefined}
-                            tabIndex={hifzMode && hifzHideArabic ? 0 : undefined}
-                            onKeyDown={
-                              hifzMode && hifzHideArabic
-                                ? (e) => {
-                                    if (e.key === "Enter" || e.key === " ") {
-                                      e.preventDefault()
-                                      onToggleRevealAyah?.(v.aya)
-                                    }
-                                  }
-                                : undefined
-                            }
-                            title={hifzMode && hifzHideArabic ? (isMasked ? "แตะเพื่อเปิดดูอายะฮ์" : "แตะเพื่อซ่อนอายะฮ์อีกครั้ง") : undefined}
                             style={{
                               fontSize: `${arabicSize}px`,
                               lineHeight: 2.35,
@@ -232,58 +258,51 @@ export default function VerseList({
                               color: "var(--text)",
                               paddingRight: 2,
                               position: "relative",
-                              cursor: hifzMode && hifzHideArabic ? "pointer" : "auto",
-                              borderRadius: 12,
-                              padding: hifzMode && hifzHideArabic ? "6px 10px" : "0 2px 0 0",
-                              background: isMasked ? "var(--bg2)" : "transparent",
-                              transition: "background 0.2s ease",
                             }}
                           >
-                            <div
-                              style={{
-                                filter: isMasked ? "blur(10px)" : "none",
-                                opacity: isMasked ? 0.35 : 1,
-                                userSelect: isMasked ? "none" : "text",
-                                transition: "filter 0.22s ease, opacity 0.22s ease",
-                              }}
-                            >
-                              {tajweedEnabled ? (
-                                <span dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(v.arabic_text_tajweed || v.arabic_text, { ADD_TAGS: ['tajweed'] }) }} />
-                              ) : (
-                                <span dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(stripTajweedTags(v.arabic_text_tajweed || v.arabic_text), { ADD_TAGS: ['tajweed'] }) }} />
-                              )}
-                            </div>
-                            {isMasked && (
-                              <div
-                                style={{
-                                  position: "absolute",
-                                  inset: 0,
-                                  display: "flex",
-                                  alignItems: "center",
-                                  justifyContent: "center",
-                                  pointerEvents: "none",
-                                }}
-                              >
-                                <span
-                                  style={{
-                                    display: "inline-flex",
-                                    alignItems: "center",
-                                    gap: 6,
-                                    padding: "6px 14px",
-                                    borderRadius: 999,
-                                    background: "var(--card)",
-                                    border: "0.5px solid var(--br)",
-                                    color: "var(--teal)",
-                                    fontSize: 12,
-                                    fontWeight: 600,
-                                    fontFamily: "'Prompt', sans-serif",
-                                    boxShadow: "0 4px 14px rgba(0,0,0,0.08)",
-                                    direction: "ltr",
-                                  }}
+                            {isMasked ? (
+                              <div className="hifz-word-flow" dir="rtl">
+                                {arabicWords.map((word, wIdx) => {
+                                  const visible = isWordVisible(wIdx)
+                                  return (
+                                    <button
+                                      key={wIdx}
+                                      type="button"
+                                      onClick={() => toggleWordPeek(`${v.aya}:${wIdx}`)}
+                                      className={`hifz-word-chip ${visible ? "is-shown" : "is-hidden"}`}
+                                      title={visible ? "แตะเพื่อซ่อนคำนี้" : "แตะเพื่อเปิดดูคำนี้"}
+                                    >
+                                      <span>{word}</span>
+                                    </button>
+                                  )
+                                })}
+                              </div>
+                            ) : tajweedEnabled ? (
+                              <span dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(v.arabic_text_tajweed || v.arabic_text, { ADD_TAGS: ['tajweed'] }) }} />
+                            ) : (
+                              <span dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(stripTajweedTags(v.arabic_text_tajweed || v.arabic_text), { ADD_TAGS: ['tajweed'] }) }} />
+                            )}
+
+                            {hifzMode && hifzMaskMode !== "show" && (
+                              <div className="hifz-ayah-tools" dir="ltr">
+                                {isMasked && hiddenRemaining > 0 && (
+                                  <button
+                                    type="button"
+                                    className="hifz-mini-btn"
+                                    onClick={() => onPeekNextWord?.(v.aya)}
+                                  >
+                                    <i className="ti ti-sparkles" />
+                                    เปิดคำถัดไป ({hiddenRemaining} คำที่ซ่อน)
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  className="hifz-mini-btn accent"
+                                  onClick={() => onToggleRevealAyah?.(v.aya)}
                                 >
-                                  <i className="ti ti-eye" style={{ fontSize: 14 }} />
-                                  แตะเพื่อเปิดตรวจคำท่องจำ
-                                </span>
+                                  <i className={`ti ${isMasked ? "ti-eye" : "ti-eye-off"}`} />
+                                  {isMasked ? "เปิดทั้งอายะฮ์" : "ซ่อนเพื่อฝึกอีกครั้ง"}
+                                </button>
                               </div>
                             )}
                           </div>

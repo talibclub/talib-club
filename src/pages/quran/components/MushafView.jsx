@@ -102,12 +102,16 @@ export default function MushafView({
     onPrevPage()
   }
 
+  const prevVersesRef = useRef(verses)
+
   // Launch the 180-degree front-and-back 3D paper flip the instant the new page's real verses render
   useEffect(() => {
     if (!pageNumber || !verses || verses.length === 0) return
+    const versesChanged = prevVersesRef.current !== verses
+    prevVersesRef.current = verses
     const firstVerseKey = `${pageNumber}:${verses[0]?.sura}:${verses[0]?.aya}`
     const prevKey = lastRenderedKeyRef.current
-    if (prevKey && prevKey !== firstVerseKey) {
+    if (prevKey && prevKey !== firstVerseKey && versesChanged) {
       const snap = pendingSnapRef.current
       pendingSnapRef.current = null
       if (snap && snap.html) {
@@ -115,8 +119,10 @@ export default function MushafView({
         setFlipLeaf({ html: snap.html, dir: snap.dir, seq: Date.now() })
         flipTimerRef.current = setTimeout(() => setFlipLeaf(null), 700)
       }
+      lastRenderedKeyRef.current = firstVerseKey
+    } else if (!prevKey) {
+      lastRenderedKeyRef.current = firstVerseKey
     }
-    lastRenderedKeyRef.current = firstVerseKey
   }, [pageNumber, verses])
 
   useEffect(() => () => {

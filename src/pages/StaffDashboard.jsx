@@ -13,7 +13,7 @@ const STAFF_PRIMARY_MODULES = [
     title: "ติดตามพัสดุ (Tracking)",
     desc: "ตรวจสอบรายชื่อผู้รับ อัปเดตสถานะ และจัดการข้อมูลการจัดส่งหนังสือ",
     tag: "จัดส่ง",
-    action: (go) => go("admin", { tab: "tracking" }),
+    action: (go) => go("tracking", { mode: "admin" }),
   },
   {
     icon: "ti-users",

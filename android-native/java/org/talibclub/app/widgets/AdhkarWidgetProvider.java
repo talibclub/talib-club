@@ -6,6 +6,8 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.util.TypedValue;
+import android.view.View;
 import android.widget.RemoteViews;
 
 import org.talibclub.app.R;
@@ -143,14 +145,27 @@ public class AdhkarWidgetProvider extends AppWidgetProvider {
         views.setImageViewResource(R.id.aw_play_btn, playing ? R.drawable.ic_w_stop : R.drawable.ic_w_play);
         views.setTextViewText(R.id.aw_tap_btn, "แตะนับ " + count + " / " + item.count);
 
-        // Bind scrollable ListView so long passages like Ayat al-Kursi scroll effortlessly
-        Intent svcIntent = new Intent(ctx, WidgetTextScrollService.class);
-        svcIntent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId);
-        svcIntent.putExtra(WidgetTextScrollService.EXTRA_KIND, WidgetTextScrollService.KIND_ADHKAR);
-        svcIntent.putExtra(WidgetTextScrollService.EXTRA_CENTERED, true);
-        svcIntent.setData(Uri.parse("talib://scroll/adhkar/a/" + widgetId + "/" + idx + "/" + (showThai ? 1 : 0)));
-        views.setRemoteAdapter(R.id.aw_list, svcIntent);
-        views.setPendingIntentTemplate(R.id.aw_list, WidgetThemeHelper.openAppIntent(ctx, "/duas", 7420));
+        // Center short Arabic vertically when Thai translation is hidden; use scrollable ListView for long texts
+        String arText = item.ar != null ? item.ar : "";
+        boolean useCenteredDirect = !showThai && arText.length() <= 145;
+        if (useCenteredDirect) {
+            views.setViewVisibility(R.id.aw_list, View.GONE);
+            views.setViewVisibility(R.id.aw_center_ar, View.VISIBLE);
+            views.setTextViewText(R.id.aw_center_ar, arText);
+            views.setTextColor(R.id.aw_center_ar, p.textPrimary);
+            views.setTextViewTextSize(R.id.aw_center_ar, TypedValue.COMPLEX_UNIT_SP, arText.length() > 80 ? 18.5f : 22.0f);
+            views.setOnClickPendingIntent(R.id.aw_center_ar, WidgetThemeHelper.openAppIntent(ctx, "/duas", 7428));
+        } else {
+            views.setViewVisibility(R.id.aw_center_ar, View.GONE);
+            views.setViewVisibility(R.id.aw_list, View.VISIBLE);
+            Intent svcIntent = new Intent(ctx, WidgetTextScrollService.class);
+            svcIntent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId);
+            svcIntent.putExtra(WidgetTextScrollService.EXTRA_KIND, WidgetTextScrollService.KIND_ADHKAR);
+            svcIntent.putExtra(WidgetTextScrollService.EXTRA_CENTERED, true);
+            svcIntent.setData(Uri.parse("talib://scroll/adhkar/a/" + widgetId + "/" + idx + "/" + (showThai ? 1 : 0)));
+            views.setRemoteAdapter(R.id.aw_list, svcIntent);
+            views.setPendingIntentTemplate(R.id.aw_list, WidgetThemeHelper.openAppIntent(ctx, "/duas", 7420));
+        }
 
         views.setOnClickPendingIntent(R.id.aw_period, WidgetThemeHelper.broadcastIntent(ctx, AdhkarWidgetProvider.class, ACTION_CYCLE_EDITION, 7424));
         views.setOnClickPendingIntent(R.id.aw_lang_btn, WidgetThemeHelper.broadcastIntent(ctx, AdhkarWidgetProvider.class, ACTION_TOGGLE_THAI, 7427));

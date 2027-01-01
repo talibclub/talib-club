@@ -15,16 +15,47 @@ import { BOOKS } from "../data/index.js"
 import AppSelect from "../components/AppSelect.jsx"
 import SEOHead from "../components/SEOHead.jsx"
 
-const USERS_CACHE_TTL = 60 * 1000
+const USERS_CACHE_TTL = 5 * 60 * 1000
+const USERS_LS_KEY = "talib_staff_members_cache_v1"
 const USER_STATS_CACHE_TTL = 60 * 1000
+const PAGE_SIZE = 40
 let cachedUsersList = null
 let cachedUsersListAt = 0
 const cachedUserStatsMap = new Map()
 
+function readStoredUsersCache() {
+  try {
+    const raw = localStorage.getItem(USERS_LS_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    if (!Array.isArray(parsed?.list) || !parsed?.at) return null
+    return parsed
+  } catch {
+    return null
+  }
+}
+
+function writeStoredUsersCache(list, at) {
+  try {
+    const compact = list.map((u) => ({
+      id: u.id,
+      displayName: u.displayName || "",
+      email: u.email || "",
+      photoURL: u.photoURL || "",
+      role: u.role || "member",
+      createdAt: u.createdAt?.seconds ? { seconds: u.createdAt.seconds } : (u.createdAt || null),
+    }))
+    localStorage.setItem(USERS_LS_KEY, JSON.stringify({ at, list: compact }))
+  } catch { /* ignore quota errors */ }
+}
+
 export default function StaffMembers({ authState, go }) {
   const { profile } = authState
-  const [users, setUsers] = useState([])
-  const [loading, setLoading] = useState(true)
+  const initialCache = cachedUsersList || readStoredUsersCache()?.list || []
+  const [users, setUsers] = useState(initialCache)
+  const [loading, setLoading] = useState(initialCache.length === 0)
+  const [refreshing, setRefreshing] = useState(false)
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
   const [search, setSearch] = useState("")
   const [roleFilter, setRoleFilter] = useState("all") // "all" | "member" | "staff" | "admin"
   const [sortBy, setSortBy] = useState("newest") // "newest" | "oldest" | "az" | "za"
@@ -47,33 +78,64 @@ export default function StaffMembers({ authState, go }) {
   const readOnlyBooksOptions = useMemo(() => ({ live: false }), [])
   const { items: libraryBooks } = useContentCollection("books", BOOKS, null, readOnlyBooksOptions)
 
-  const fetchUsers = async () => {
+  const fetchUsers = async (force = false) => {
     const now = safeDateNow()
-    if (cachedUsersList && now - cachedUsersListAt < USERS_CACHE_TTL) {
+    if (!force && cachedUsersList && now - cachedUsersListAt < USERS_CACHE_TTL) {
       setUsers(cachedUsersList)
       setLoading(false)
       return
     }
 
-    setLoading(true)
+    const stored = !force ? readStoredUsersCache() : null
+    if (stored && stored.list.length > 0) {
+      cachedUsersList = stored.list
+      cachedUsersListAt = stored.at
+      setUsers(stored.list)
+      setLoading(false)
+      if (now - stored.at < USERS_CACHE_TTL) return
+      setRefreshing(true)
+    } else if (users.length === 0) {
+      setLoading(true)
+    } else {
+      setRefreshing(true)
+    }
+
     try {
       const snap = await getDocs(collection(db, "users"))
-      const list = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+      const list = snap.docs.map(d => {
+        const data = d.data()
+        return {
+          id: d.id,
+          displayName: data.displayName || "",
+          email: data.email || "",
+          photoURL: data.photoURL || "",
+          role: data.role || "member",
+          createdAt: data.createdAt || null,
+        }
+      })
+      const freshAt = safeDateNow()
       cachedUsersList = list
-      cachedUsersListAt = now
+      cachedUsersListAt = freshAt
+      writeStoredUsersCache(list, freshAt)
       setUsers(list)
     } catch (err) {
       console.error("Failed to fetch users:", err)
-      toast.error("โหลดข้อมูลรายชื่อสมาชิกล้มเหลว")
+      if (users.length === 0) toast.error("โหลดข้อมูลรายชื่อสมาชิกล้มเหลว")
     } finally {
       setLoading(false)
+      setRefreshing(false)
     }
   }
 
-  // Fetch users on mount
+  // Fetch users on mount (stale-while-revalidate for instant render)
   useEffect(() => {
-    fetchUsers()
+    fetchUsers(false)
   }, [])
+
+  // Reset pagination when filter/search/sort changes
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE)
+  }, [search, roleFilter, sortBy])
 
   useEffect(() => {
     if (!selectedUser && !confirmRoleChange.isOpen) return
@@ -251,8 +313,13 @@ export default function StaffMembers({ authState, go }) {
       await updateDoc(userRef, { role: targetRole })
       toast.success(`อัปเดตสิทธิ์ของ "${userToChange.displayName || userToChange.email}" เป็น ${targetRole === "staff" ? "สตาฟ" : "สมาชิกทั่วไป"} สำเร็จ`)
       
-      // Update local state
-      setUsers(prev => prev.map(u => u.id === userToChange.id ? { ...u, role: targetRole } : u))
+      // Update local state & cache
+      setUsers(prev => {
+        const next = prev.map(u => u.id === userToChange.id ? { ...u, role: targetRole } : u)
+        cachedUsersList = next
+        writeStoredUsersCache(next, safeDateNow())
+        return next
+      })
     } catch (err) {
       console.error("Failed to update role:", err)
       toast.error("ไม่สามารถเปลี่ยนแปลงสิทธิ์ผู้ใช้งานได้")
@@ -277,8 +344,32 @@ export default function StaffMembers({ authState, go }) {
   return (
     <div className="animate-fade-in" style={{ maxWidth: "1000px", margin: "0 auto" }}>
       <SEOHead title="ดูแลสมาชิก (Member Care) | Talib Club" description="ระบบจัดการและดูแลสมาชิก Talib Club" noIndex />
-      {/* Unified Workspace Header */}
-      <header className="workspace-hero-bar">
+      {/* Unified Workspace Header — Back button naturally anchored on top-left */}
+      <header className="workspace-hero-bar" style={{ flexDirection: "column", alignItems: "stretch", gap: 14 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            style={{ borderRadius: 999, padding: "6px 14px", height: 34, display: "inline-flex", alignItems: "center", gap: 6 }}
+            onClick={() => go("staff", null, { back: true })}
+          >
+            <i className="ti ti-arrow-left" />
+            <span>กลับพื้นที่สตาฟ</span>
+          </button>
+
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            style={{ borderRadius: 999, padding: "6px 12px", height: 34, display: "inline-flex", alignItems: "center", gap: 6 }}
+            disabled={refreshing}
+            onClick={() => fetchUsers(true)}
+            title="อัปเดตรายชื่อสมาชิกใหม่ล่าสุด"
+          >
+            <i className={`ti ${refreshing ? "ti-loader-2 spin" : "ti-refresh"}`} />
+            <span>{refreshing ? "กำลังอัปเดต..." : "รีเฟรช"}</span>
+          </button>
+        </div>
+
         <div className="admin-header-info">
           <div style={{ display: "inline-flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
             <span className="badge badge-teal" style={{ padding: "3px 10px", fontSize: 11.5 }}>Member Care</span>
@@ -292,15 +383,6 @@ export default function StaffMembers({ authState, go }) {
           </h1>
           <p className="admin-header-desc">ค้นหารายชื่อ ตรวจสอบสถิติการเรียนรู้ และจัดการสิทธิ์สตาฟของผู้ใช้งานในระบบ</p>
         </div>
-
-        <button
-          type="button"
-          className="btn btn-outline workspace-action-btn"
-          onClick={() => go("staff")}
-        >
-          <i className="ti ti-arrow-left" />
-          <span>กลับพื้นที่สตาฟ</span>
-        </button>
       </header>
 
       {/* Balanced Filter & Search Bar */}
@@ -385,7 +467,7 @@ export default function StaffMembers({ authState, go }) {
         </div>
       ) : (
         <div style={{ display: "grid", gap: "10px" }}>
-          {filteredUsers.map(u => {
+          {filteredUsers.slice(0, visibleCount).map(u => {
             const isSelf = u.id === authState?.user?.uid
             const roleLabel = u.role === "owner" ? "เจ้าของระบบ" : u.role === "admin" ? "แอดมิน" : u.role === "staff" ? "สตาฟ" : "สมาชิกทั่วไป"
             const roleBadgeClass = u.role === "owner" || u.role === "admin" ? "badge-acc" : u.role === "staff" ? "badge-teal" : ""
@@ -402,7 +484,7 @@ export default function StaffMembers({ authState, go }) {
                 <div className="staff-member-info">
                   <div className="staff-member-avatar">
                     {u.photoURL ? (
-                      <img src={u.photoURL} alt={u.displayName || ""} />
+                      <img src={u.photoURL} alt={u.displayName || ""} loading="lazy" decoding="async" />
                     ) : (
                       <i className="ti ti-user" />
                     )}
@@ -465,6 +547,18 @@ export default function StaffMembers({ authState, go }) {
               </div>
             )
           })}
+          {filteredUsers.length > visibleCount && (
+            <div style={{ textAlign: "center", padding: "12px 0 6px" }}>
+              <button
+                type="button"
+                className="btn btn-outline"
+                style={{ borderRadius: 999, padding: "8px 22px" }}
+                onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
+              >
+                แสดงเพิ่มเติม ({visibleCount.toLocaleString("th-TH")} / {filteredUsers.length.toLocaleString("th-TH")})
+              </button>
+            </div>
+          )}
         </div>
       )}
 

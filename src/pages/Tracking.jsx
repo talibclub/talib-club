@@ -7,14 +7,13 @@ import { formatFirebaseDate } from "../utils/format.js";
 import { exportCSV } from "../utils/csvTracking.js";
 import SEOHead, { BASE_URL } from "../components/SEOHead.jsx";
 
-export default function Tracking({ authState }) {
+export default function Tracking({ authState, go, ctx }) {
   // --- View & Routing State ---
-  const [view, setView] = useState("home");
   const isTrackingStaff = Boolean(authState?.isStaff);
+  const requestedAdminMode = ctx?.mode === "admin" || (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("mode") === "admin");
+  const [view, setView] = useState(() => (isTrackingStaff && requestedAdminMode ? "admin-dashboard" : "home"));
   const [adminTab, setAdminTab] = useState(1);
-  const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [secretClicks, setSecretClicks] = useState(0);
 
   // --- Custom Dialog State ---
   const [dialogConfig, setDialogConfig] = useState(null);
@@ -44,9 +43,10 @@ export default function Tracking({ authState }) {
       script.id = "papa-parse-script";
       document.head.appendChild(script);
     }
-    if (isTrackingStaff) {
-      setIsAdminAuthenticated(true);
+    if (isTrackingStaff && requestedAdminMode) {
       setView("admin-dashboard");
+    } else if (!isTrackingStaff && view === "admin-dashboard") {
+      setView("home");
     }
     return () => {
       if (script && document.head.contains(script)) {
@@ -54,13 +54,7 @@ export default function Tracking({ authState }) {
         delete window.Papa;
       }
     };
-  }, [isTrackingStaff]);
-
-  useEffect(() => {
-    if (isTrackingStaff) {
-      setIsAdminAuthenticated(true);
-    }
-  }, [isTrackingStaff]);
+  }, [isTrackingStaff, requestedAdminMode]);
 
 
   // ==========================================
@@ -130,24 +124,15 @@ export default function Tracking({ authState }) {
 
   // Fetch data after its stable callbacks have been initialized.
   useEffect(() => {
-    if (!isAdminAuthenticated) return;
+    if (!isTrackingStaff || view !== "admin-dashboard") return;
     if (adminTab === 2) fetchRecipients();
     if (adminTab === 4) fetchRecords();
-  }, [adminTab, isAdminAuthenticated, fetchRecipients, fetchRecords]);
+  }, [adminTab, isTrackingStaff, view, fetchRecipients, fetchRecords]);
 
 
   // ==========================================
   // ★ PUBLIC SEARCH (หน้าบ้านผู้ใช้)
   // ==========================================
-  const handleSecretClick = () => {
-    const newCount = secretClicks + 1;
-    setSecretClicks(newCount);
-    if (newCount >= 3) {
-      setView(isAdminAuthenticated ? "admin-dashboard" : "admin-login");
-      setSecretClicks(0);
-    }
-    setTimeout(() => setSecretClicks(0), 1500);
-  };
 
   const handlePublicSearch = async (e, mode) => {
     e.preventDefault();
@@ -432,8 +417,7 @@ export default function Tracking({ authState }) {
       {/* --------------------------------------------------------- */}
       {view === "home" && (
         <div style={{ textAlign: "center", padding: "60px 16px" }}>
-          {/* Secret Trigger 📮 Click 3 times fast */}
-          <div onClick={handleSecretClick} style={{ fontSize: "64px", marginBottom: "16px", cursor: "pointer", display: "inline-block", userSelect: "none", transition: "transform 0.1s" }} className="hover:scale-110">
+          <div style={{ fontSize: "64px", marginBottom: "16px", display: "inline-block", userSelect: "none" }} aria-hidden="true">
             📮
           </div>
           <h1 style={{ fontSize: "36px", fontWeight: "700", marginBottom: "12px" }}>Talib Club Logistics</h1>
@@ -562,45 +546,32 @@ export default function Tracking({ authState }) {
       )}
 
       {/* --------------------------------------------------------- */}
-      {/* 🔐 VIEW: ADMIN LOGIN */}
+      {/* 🎛️ VIEW: ADMIN DASHBOARD (4 TABS — STAFF/ADMIN ONLY) */}
       {/* --------------------------------------------------------- */}
-      {view === "admin-login" && (
-        <div style={{ maxWidth: "400px", margin: "80px auto" }}>
-          <div className="card" style={{ padding: "32px", textAlign: "center", borderTop: "4px solid var(--teal)" }}>
-            <div style={{ fontSize: "40px", marginBottom: "16px" }}>🔐</div>
-            <h1 style={{ fontSize: "24px", marginBottom: "8px", fontWeight: "600", color: "var(--teal)" }}>Admin Dashboard</h1>
-            <p style={{ color: "var(--t2)", fontSize: "13px", marginBottom: "24px" }}>จัดการข้อมูลแบบครบวงจร</p>
-            <button className="btn btn-main style-full" style={{ width: "100%", background: "var(--teal)", color: "white" }} onClick={async () => {
-               if (isTrackingStaff) {
-                 setIsAdminAuthenticated(true);
-                 setView("admin-dashboard");
-               } else {
-                 await myAlert("Staff access is required.");
-               }
-             }}>เข้าสู่ระบบ</button>
-            {isTrackingStaff && (
-              <p style={{ fontSize: 11, color: "var(--teal)", marginTop: 12 }}>บัญชีสตาฟที่ล็อกอินอยู่สามารถเข้าแอดมินได้โดยไม่ต้องใส่รหัส</p>
-            )}
-            <button className="btn btn-outline btn-sm" style={{ width: "100%", marginTop: "12px", border: "none" }} onClick={() => setView("home")}>← กลับหน้าหลัก</button>
-          </div>
-        </div>
-      )}
-
-      {/* --------------------------------------------------------- */}
-      {/* 🎛️ VIEW: ADMIN DASHBOARD (4 TABS) */}
-      {/* --------------------------------------------------------- */}
-      {view === "admin-dashboard" && isAdminAuthenticated && (
+      {view === "admin-dashboard" && isTrackingStaff && (
         <div style={{ maxWidth: "1200px", margin: "0 auto", background: "var(--bg)" }}>
           {/* Header Admin */}
-          <div style={{ background: "var(--teal)", color: "white", padding: "16px 24px", borderRadius: "12px", display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "24px", boxShadow: "0 4px 6px rgba(0,0,0,0.1)" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
-               <button onClick={() => setView("home")} style={{ background: "rgba(255,255,255,0.1)", border: "none", color: "white", padding: "6px 12px", borderRadius: "6px", cursor: "pointer", fontSize: "13px" }}>← หน้าหลักผู้ใช้</button>
+          <div style={{ background: "var(--teal)", color: "white", padding: "16px 24px", borderRadius: "14px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", marginBottom: "24px", boxShadow: "0 4px 12px rgba(0,0,0,0.08)" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "14px", flexWrap: "wrap" }}>
+               <button
+                 type="button"
+                 onClick={() => (go ? go("staff", null, { back: true }) : setView("home"))}
+                 style={{ background: "rgba(255,255,255,0.16)", border: "none", color: "white", padding: "7px 14px", borderRadius: "99px", cursor: "pointer", fontSize: "13px", fontWeight: 500, display: "inline-flex", alignItems: "center", gap: 6 }}
+               >
+                 <i className="ti ti-arrow-left" /> กลับพื้นที่สตาฟ
+               </button>
                <div>
-                 <h1 style={{ fontSize: "20px", fontWeight: "700", margin: 0 }}>Admin Dashboard</h1>
-                 <p style={{ fontSize: "12px", opacity: 0.8, margin: 0 }}>จัดการข้อมูลแบบครบวงจร</p>
+                 <h1 style={{ fontSize: "20px", fontWeight: "700", margin: 0, color: "#fff" }}>จัดการพัสดุ (Tracking Admin)</h1>
+                 <p style={{ fontSize: "12px", opacity: 0.88, margin: 0, color: "#fff" }}>ลงรายชื่อเตรียมจัดส่ง พิมพ์ใบปะหน้า และอัปเดตเลขพัสดุครบวงจร</p>
                </div>
             </div>
-            <button onClick={() => { setIsAdminAuthenticated(false); localStorage.removeItem("talib_admin_auth"); setView("home"); }} style={{ background: "transparent", border: "1px solid rgba(255,255,255,0.3)", color: "white", padding: "6px 16px", borderRadius: "20px", cursor: "pointer", fontSize: "13px" }}>ออกจากระบบแอดมิน</button>
+            <button
+              type="button"
+              onClick={() => setView("home")}
+              style={{ background: "transparent", border: "1px solid rgba(255,255,255,0.35)", color: "white", padding: "6px 15px", borderRadius: "99px", cursor: "pointer", fontSize: "12.5px" }}
+            >
+              ดูหน้าค้นหาผู้ใช้ทั่วไป
+            </button>
           </div>
 
           {/* Admin Tabs */}

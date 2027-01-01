@@ -7,6 +7,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
+import android.util.TypedValue;
+import android.view.View;
 import android.widget.RemoteViews;
 
 import org.talibclub.app.R;
@@ -88,13 +90,26 @@ public class AdhkarRingWidgetProvider extends AppWidgetProvider {
         views.setTextViewText(R.id.awr_ring_txt, count + "/" + item.count);
         views.setTextColor(R.id.awr_ring_txt, p.textPrimary);
 
-        Intent svcIntent = new Intent(ctx, WidgetTextScrollService.class);
-        svcIntent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId);
-        svcIntent.putExtra(WidgetTextScrollService.EXTRA_KIND, WidgetTextScrollService.KIND_ADHKAR);
-        svcIntent.putExtra(WidgetTextScrollService.EXTRA_CENTERED, false);
-        svcIntent.setData(Uri.parse("talib://scroll/adhkar/b/" + widgetId + "/" + idx + "/" + (showThai ? 1 : 0)));
-        views.setRemoteAdapter(R.id.awr_list, svcIntent);
-        views.setPendingIntentTemplate(R.id.awr_list, WidgetThemeHelper.openAppIntent(ctx, "/duas", 7520));
+        String arText = item.ar != null ? item.ar : "";
+        boolean useCenteredDirect = !showThai && arText.length() <= 145;
+        if (useCenteredDirect) {
+            views.setViewVisibility(R.id.awr_list, View.GONE);
+            views.setViewVisibility(R.id.awr_center_ar, View.VISIBLE);
+            views.setTextViewText(R.id.awr_center_ar, arText);
+            views.setTextColor(R.id.awr_center_ar, p.textPrimary);
+            views.setTextViewTextSize(R.id.awr_center_ar, TypedValue.COMPLEX_UNIT_SP, arText.length() > 80 ? 18.5f : 22.0f);
+            views.setOnClickPendingIntent(R.id.awr_center_ar, WidgetThemeHelper.openAppIntent(ctx, "/duas", 7528));
+        } else {
+            views.setViewVisibility(R.id.awr_center_ar, View.GONE);
+            views.setViewVisibility(R.id.awr_list, View.VISIBLE);
+            Intent svcIntent = new Intent(ctx, WidgetTextScrollService.class);
+            svcIntent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId);
+            svcIntent.putExtra(WidgetTextScrollService.EXTRA_KIND, WidgetTextScrollService.KIND_ADHKAR);
+            svcIntent.putExtra(WidgetTextScrollService.EXTRA_CENTERED, true);
+            svcIntent.setData(Uri.parse("talib://scroll/adhkar/b/" + widgetId + "/" + idx + "/" + (showThai ? 1 : 0)));
+            views.setRemoteAdapter(R.id.awr_list, svcIntent);
+            views.setPendingIntentTemplate(R.id.awr_list, WidgetThemeHelper.openAppIntent(ctx, "/duas", 7520));
+        }
 
         views.setOnClickPendingIntent(R.id.awr_period, WidgetThemeHelper.broadcastIntent(ctx, AdhkarRingWidgetProvider.class, AdhkarWidgetProvider.ACTION_CYCLE_EDITION, 7524));
         views.setOnClickPendingIntent(R.id.awr_index, WidgetThemeHelper.openConfigIntent(ctx, widgetId, 7525));

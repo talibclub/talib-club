@@ -49,17 +49,35 @@
             android:textSize="10.5sp" />
     </LinearLayout>
 
-    <!-- Full-Height Scrollable Window -->
-    <ListView
-        android:id="@+id/awf_list"
+    <!-- Full-Height Scrollable Window (or vertically centered when Thai hidden) -->
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_marginTop="5dp"
         android:layout_marginBottom="6dp"
-        android:layout_weight="1"
-        android:divider="@null"
-        android:dividerHeight="0dp"
-        android:scrollbars="none" />
+        android:layout_weight="1">
+
+        <ListView
+            android:id="@+id/awf_list"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:divider="@null"
+            android:dividerHeight="0dp"
+            android:scrollbars="none" />
+
+        <TextView
+            android:id="@+id/awf_center_ar"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:fontFamily="serif"
+            android:gravity="center"
+            android:lineSpacingExtra="6dp"
+            android:textColor="#181714"
+            android:textDirection="rtl"
+            android:textSize="22sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+    </FrameLayout>
 
     <!-- Grouped Compact Capsule Left + Tap Pill Right -->
     <LinearLayout
