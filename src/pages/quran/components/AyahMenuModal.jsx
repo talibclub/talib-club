@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import DOMPurify from "dompurify"
 import { useAudio } from '../../../context/AudioContext.jsx';
 import { SURA_LIST } from '../../../data/surahs.js';
-import { stripTajweedTags } from '../utils/quranUtils.js';
+import { stripTajweedTags, cleanTajweedTags } from '../utils/quranUtils.js';
 import IslamicShareCardModal from '../../../components/IslamicShareCardModal.jsx';
 
 export default function AyahMenuModal({
@@ -90,15 +90,15 @@ export default function AyahMenuModal({
               borderRadius: 8,
               border: "0.5px solid var(--quran-br2)",
               textAlign: "right",
-              fontFamily: quranFont === "UthmanicHafs" ? "'UthmanicHafs', serif" : quranFont === "Amiri" ? "'Amiri', serif" : "'Noto Naskh Arabic', serif",
+              fontFamily: quranFont === "UthmanicHafs" ? "'UthmanicHafs', 'Amiri', 'Noto Naskh Arabic', serif" : quranFont === "Amiri" ? "'Amiri', 'Noto Naskh Arabic', serif" : "'Noto Naskh Arabic', 'Amiri', serif",
               fontSize: 22,
               color: "var(--quran-text)",
-              lineHeight: 1.5,
-              maxHeight: 120,
+              lineHeight: 1.85,
+              maxHeight: 140,
               overflowY: "auto",
               direction: "rtl"
             }} dangerouslySetInnerHTML={{
-              __html: DOMPurify.sanitize(tajweedEnabled ? (activeAyahMenu.verse?.arabic_text_tajweed || activeAyahMenu.arabicText || "") : stripTajweedTags(activeAyahMenu.verse?.arabic_text_tajweed || activeAyahMenu.arabicText || ""), { ADD_TAGS: ["tajweed"] })
+              __html: DOMPurify.sanitize(tajweedEnabled ? cleanTajweedTags(activeAyahMenu.verse?.arabic_text_tajweed || activeAyahMenu.arabicText || "") : stripTajweedTags(activeAyahMenu.verse?.arabic_text_tajweed || activeAyahMenu.arabicText || ""), { ADD_TAGS: ["tajweed"] })
             }} />
 
             {/* Play/Pause Button for this verse */}

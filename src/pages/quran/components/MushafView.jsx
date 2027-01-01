@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react"
 import DOMPurify from "dompurify"
 import { useAudio } from "../../../context/AudioContext.jsx"
 import { SURA_LIST } from "../../../data/surahs.js"
-import { stripTajweedTags } from "../utils/quranUtils.js"
+import { stripTajweedTags, cleanTajweedTags } from "../utils/quranUtils.js"
 
 const ARABIC_DIGITS = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"]
 const toArabicNum = (n) =>
@@ -596,7 +596,7 @@ export default function MushafView({
               Number(lastRead?.sura) === Number(v.sura) &&
               Number(lastRead?.aya) === Number(v.aya)
             const rawText = v.arabic_text_tajweed || v.text || v.arabic_text || ""
-            const displayHtml = tajweedEnabled ? rawText : stripTajweedTags(rawText)
+            const displayHtml = tajweedEnabled ? cleanTajweedTags(rawText) : stripTajweedTags(rawText)
             const isActive =
               Number(playingAudio?.sura) === Number(v.sura) &&
               Number(playingAudio?.aya) === Number(v.aya)

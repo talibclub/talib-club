@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { useAudio } from "../context/AudioContext.jsx"
 import { SURA_LIST } from "../data/surahs.js"
+import { normalizeQuranGlyphs } from "../pages/quran/utils/quranUtils.js"
 import IslamicShareCardModal from "./IslamicShareCardModal.jsx"
 import AppSelect from "./AppSelect.jsx"
 import AudioScrubBar from "./AudioScrubBar.jsx"
@@ -299,7 +300,7 @@ export default function QuranAmbientPlayer({ open, onClose }) {
         const data = json?.data
         if (Array.isArray(data)) {
           const payload = {
-            ar: data[0]?.text || "",
+            ar: normalizeQuranGlyphs(data[0]?.text || ""),
             th: data[1]?.text || "",
           }
           AYAH_TEXT_CACHE.set(cacheKey, payload)

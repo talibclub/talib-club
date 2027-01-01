@@ -1,7 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import DOMPurify from "dompurify"
-import { stripTajweedTags } from '../utils/quranUtils.js';
+import { stripTajweedTags, cleanTajweedTags } from '../utils/quranUtils.js';
 
 export default function BookmarkModal({
   activeBookmarkModal,
@@ -78,7 +78,7 @@ export default function BookmarkModal({
                 margin: "8px 0",
                 lineHeight: 1.6,
                 color: "var(--quran-text)"
-              }} dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(tajweedEnabled ? activeBookmarkModal.arabicText : stripTajweedTags(activeBookmarkModal.arabicText), { ADD_TAGS: ["tajweed"] }) }} />
+              }} dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(tajweedEnabled ? cleanTajweedTags(activeBookmarkModal.arabicText) : stripTajweedTags(activeBookmarkModal.arabicText), { ADD_TAGS: ["tajweed"] }) }} />
               <div style={{ fontSize: 12, color: "var(--quran-t2)", lineHeight: 1.45, textAlign: "left" }}>
                 {activeBookmarkModal.translation}
               </div>

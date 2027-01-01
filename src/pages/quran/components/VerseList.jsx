@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import DOMPurify from 'dompurify';
 import { useAudio } from '../../../context/AudioContext.jsx';
 import { SURA_LIST } from '../../../data/surahs.js';
-import { stripTajweedTags } from '../utils/quranUtils.js';
+import { stripTajweedTags, cleanTajweedTags } from '../utils/quranUtils.js';
 import IslamicShareCardModal from '../../../components/IslamicShareCardModal.jsx';
 
 export default function VerseList({
@@ -278,7 +278,7 @@ export default function VerseList({
                                 })}
                               </div>
                             ) : tajweedEnabled ? (
-                              <span dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(v.arabic_text_tajweed || v.arabic_text, { ADD_TAGS: ['tajweed'] }) }} />
+                              <span dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(cleanTajweedTags(v.arabic_text_tajweed || v.arabic_text), { ADD_TAGS: ['tajweed'] }) }} />
                             ) : (
                               <span dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(stripTajweedTags(v.arabic_text_tajweed || v.arabic_text), { ADD_TAGS: ['tajweed'] }) }} />
                             )}

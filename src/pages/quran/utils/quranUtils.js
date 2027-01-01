@@ -41,12 +41,24 @@ export const normalizeAyahNumber = (value) => {
   return Number.isInteger(parsed) && parsed > 0 ? parsed : null
 }
 
+// Normalize Quranic Unicode marks for UthmanicHafs1Ver18 compatibility:
+// - Removes stray U+25CC dotted circles
+// - Maps U+0672 -> U+0670 (superscript alif)
+// - Maps U+06DF (Small High Rounded Zero, which renders as a black dotted circle in UthmanicHafs1Ver18)
+//   to U+0652 (which UthmanicHafs1Ver18 renders cleanly as the tiny hollow Mushaf circle over silent alif/waw)
+export const normalizeQuranGlyphs = (text) => {
+  if (!text) return ""
+  return text
+    .replace(/\u25cc/g, "")
+    .replace(/\u0672/g, "\u0670")
+    .replace(/\u06df/g, "\u0652")
+}
+
 export const stripTajweedTags = (html) => {
   if (!html) return ""
   let cleaned = html.replace(/<\/?tajweed[^>]*>/g, "")
   cleaned = cleaned.replace(/<span\/>/gi, "")
-  cleaned = cleaned.replace(/\u25cc/g, "")
-  cleaned = cleaned.replace(/\u0672/g, "\u0670")
+  cleaned = normalizeQuranGlyphs(cleaned)
   return cleaned.trim()
 }
 
@@ -55,15 +67,13 @@ export const stripAllTags = (html) => {
   let cleaned = html.replace(/<\/?tajweed[^>]*>/g, "")
   cleaned = cleaned.replace(/<span[^>]*class=["']?end["']?[^>]*>.*?<\/span>/gi, "")
   cleaned = cleaned.replace(/<span\/>/gi, "")
-  cleaned = cleaned.replace(/\u25cc/g, "")
-  cleaned = cleaned.replace(/\u0672/g, "\u0670")
+  cleaned = normalizeQuranGlyphs(cleaned)
   return cleaned.trim()
 }
 
 export const cleanTajweedTags = (html) => {
   if (!html) return ""
-  let cleaned = html.replace(/\u25cc/g, "")
-  cleaned = cleaned.replace(/\u0672/g, "\u0670")
+  let cleaned = normalizeQuranGlyphs(html)
   cleaned = cleaned.replace(/<tajweed[^>]*>([\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06dc\u06df-\u06e8\u06ea-\u06ed].*?)<\/tajweed>/g, "$1")
   return cleaned
 }

@@ -215,12 +215,12 @@ export default function Quran({ initialSura, initialAyah, authState }) {
             const suraInfo = SURA_LIST.find(s => s.number === suraNum)
             const words = (v.words || []).map((w) => ({
               id: w.id,
-              text: w.text_uthmani || "",
+              text: cleanTajweedTags(w.text_uthmani || ""),
               codeV2: w.code_v2 || "",
               line: w.line_number,
               type: w.char_type_name,
             }))
-            const joinedText = words.map((w) => w.text).join(" ")
+            const joinedText = cleanTajweedTags(words.map((w) => w.text).join(" "))
             return {
               id: v.id,
               sura: suraNum,
