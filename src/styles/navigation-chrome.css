@@ -649,21 +649,8 @@ body.mushaf-immersive:not(.mushaf-chrome-visible) .app.has-bottom-nav {
   }
   .site-footer-brand {
     flex-direction: column;
-    align-items: center;
-    text-align: center;
+    align-items: flex-start;
     gap: 14px;
-  }
-  .site-footer-desc {
-    margin-inline: auto;
-  }
-  .site-footer-socials {
-    justify-content: center;
-  }
-  .site-footer-bottom {
-    flex-direction: column;
-    justify-content: center;
-    text-align: center;
-    gap: 4px;
   }
   .site-footer-links-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
