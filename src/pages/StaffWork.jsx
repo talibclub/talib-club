@@ -511,7 +511,29 @@ export default function StaffWork({ authState, go }) {
       )}
 
       {/* ━━━ UNIFIED WORKSPACE HERO ━━━ */}
-      <header className="workspace-hero-bar">
+      <header className="workspace-hero-bar" style={{ flexDirection: "column", alignItems: "stretch", gap: 14 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            style={{ borderRadius: 999, padding: "6px 14px", height: 34, display: "inline-flex", alignItems: "center", gap: 6 }}
+            onClick={() => go("staff", null, { back: true })}
+          >
+            <i className="ti ti-arrow-left" />
+            <span>กลับพื้นที่สตาฟ</span>
+          </button>
+
+          <button
+            type="button"
+            className={`btn ${myTasksOnly ? "btn-teal" : "btn-outline"} btn-sm`}
+            style={{ borderRadius: 999, padding: "6px 14px", height: 34, display: "inline-flex", alignItems: "center", gap: 6 }}
+            onClick={() => setMyTasksOnly(!myTasksOnly)}
+          >
+            <i className={`ti ${myTasksOnly ? "ti-users" : "ti-user-check"}`} />
+            <span>{myTasksOnly ? "งานทั้งหมด" : "เฉพาะงานฉัน"}</span>
+          </button>
+        </div>
+
         <div className="admin-header-info">
           <div style={{ display: "inline-flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
             <span className="badge badge-teal" style={{ padding: "3px 10px", fontSize: 11.5 }}>
@@ -526,25 +548,6 @@ export default function StaffWork({ authState, go }) {
             <span>ศูนย์ปฏิบัติงาน Talib Club</span>
           </h1>
           <p className="admin-header-desc">ติดตามสถานะงาน ส่งไฟล์ มอบหมายงาน ปฏิทินโพสต์ และคิววารสารของทีม</p>
-        </div>
-
-        <div className="workspace-action-pair">
-          <button
-            type="button"
-            className={`btn ${myTasksOnly ? "btn-teal" : "btn-outline"} workspace-action-btn`}
-            onClick={() => setMyTasksOnly(!myTasksOnly)}
-          >
-            <i className={`ti ${myTasksOnly ? "ti-users" : "ti-user-check"}`} />
-            <span>{myTasksOnly ? "งานทั้งหมด" : "เฉพาะงานฉัน"}</span>
-          </button>
-          <button
-            type="button"
-            className="btn btn-outline workspace-action-btn"
-            onClick={() => go("staff")}
-          >
-            <i className="ti ti-arrow-left" />
-            <span>พื้นที่สตาฟ</span>
-          </button>
         </div>
       </header>
 

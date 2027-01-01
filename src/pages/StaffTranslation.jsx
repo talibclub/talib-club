@@ -784,7 +784,7 @@ export default function StaffTranslation({ authState, go }) {
       {/* Structured Header: Compact Back Icon + Title + Equal-Width Action Grid */}
       <div className="st-header">
         <div className="st-header-left">
-          <button type="button" className="st-back-btn" onClick={() => go("staff")} title="กลับหน้าทีมงาน" aria-label="กลับหน้าทีมงาน">
+          <button type="button" className="st-back-btn" onClick={() => go("staff", null, { back: true })} title="กลับหน้าทีมงาน" aria-label="กลับหน้าทีมงาน">
             <i className="ti ti-arrow-left" style={{ fontSize: 17 }} />
           </button>
           <h1 className="st-title">ศูนย์แปลบทความสะลัฟ</h1>

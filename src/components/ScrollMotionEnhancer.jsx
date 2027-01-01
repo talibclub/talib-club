@@ -74,9 +74,18 @@ export default function ScrollMotionEnhancer({ routeKey }) {
       { threshold: 0.05, rootMargin: "0px 0px -20px 0px" }
     )
 
+    let scanScheduled = false
+    let cooldownTimer = 0
+    let pendingCount = 0
+
     const scan = () => {
+      scanScheduled = false
       const vh = window.innerHeight || 800
       const nodes = document.querySelectorAll(REVEAL_SELECTOR)
+      const isVtRoute = Boolean(
+        document.documentElement.dataset.navDir ||
+        document.querySelector(".tc-route-view.nav-vt")
+      )
       let aboveFoldIdx = 0
       nodes.forEach((node) => {
         if (observed.has(node)) return
@@ -86,13 +95,10 @@ export default function ScrollMotionEnhancer({ routeKey }) {
         observed.add(node)
 
         const rect = node.getBoundingClientRect()
-        const isVtRoute = Boolean(
-          document.documentElement.dataset.navDir ||
-          document.querySelector(".tc-route-view.nav-vt")
-        )
         if (rect.top > vh * 0.94) {
           node.classList.add("tc-reveal-pending")
           io.observe(node)
+          pendingCount += 1
         } else if (!isVtRoute && rect.height < vh * 1.2) {
           // Above-the-fold cards cascade in cleanly on initial load/non-VT routes
           node.style.setProperty("--tc-enter-delay", `${Math.min(aboveFoldIdx * 55, 320)}ms`)
@@ -102,25 +108,47 @@ export default function ScrollMotionEnhancer({ routeKey }) {
       })
     }
 
+    const scheduleScan = () => {
+      if (scanScheduled) return
+      scanScheduled = true
+      cooldownTimer = window.setTimeout(() => {
+        window.requestAnimationFrame(scan)
+      }, 140)
+    }
+
     const t1 = window.setTimeout(scan, 40)
-    const mo = new window.MutationObserver(() => scan())
+    const mo = new window.MutationObserver((mutations) => {
+      // Ignore pure text/attribute churn; only re-scan when element nodes are actually added
+      for (let i = 0; i < mutations.length; i++) {
+        if (mutations[i].addedNodes && mutations[i].addedNodes.length > 0) {
+          scheduleScan()
+          return
+        }
+      }
+    })
     mo.observe(document.body, { childList: true, subtree: true })
 
-    // Safety net: never leave any element hidden
+    // Safety net: only runs work when elements are actually pending reveal
     const safetyTimer = window.setInterval(() => {
+      if (pendingCount <= 0) return
+      const pending = document.querySelectorAll(".tc-reveal-pending")
+      pendingCount = pending.length
+      if (pendingCount === 0) return
       const vh = window.innerHeight || 800
-      document.querySelectorAll(".tc-reveal-pending").forEach((node) => {
+      pending.forEach((node) => {
         const rect = node.getBoundingClientRect()
         if (rect.top < vh * 1.08) {
           node.classList.add("tc-revealed")
           node.classList.remove("tc-reveal-pending")
           io.unobserve(node)
+          pendingCount = Math.max(0, pendingCount - 1)
         }
       })
-    }, 650)
+    }, 900)
 
     return () => {
       window.clearTimeout(t1)
+      window.clearTimeout(cooldownTimer)
       window.clearInterval(safetyTimer)
       mo.disconnect()
       io.disconnect()

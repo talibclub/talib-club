@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700;800&display=swap');
+/* Prompt font is loaded once via <link> in index.html (no duplicate render-blocking @import) */
 
 /* --- 1. RESET & OVERFLOW LOCK --- */
 *,
@@ -3833,15 +3833,15 @@ body.dark .reader-btn.on {
 }
 
 .tc-route-view.nav-fallback-forward {
-  animation: tcRouteEnter 0.24s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: tcRouteEnter 0.38s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .tc-route-view.nav-fallback-back {
-  animation: tcRouteEnterFromLeft 0.28s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: tcRouteEnterFromLeft 0.44s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .tc-route-view.nav-fallback-tab {
-  animation: tcVtFadeIn 0.16s ease-out backwards;
+  animation: tcVtFadeIn 0.26s ease-out backwards;
 }
 
 @keyframes tcRouteEnterFromLeft {
@@ -3970,38 +3970,38 @@ html[data-nav-dir] .floating-audio-player {
 }
 
 html[data-nav-dir="back"]::view-transition-old(root) {
-  animation: tcVtBackOld 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: tcVtBackOld 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
   z-index: 2;
   background: var(--bg);
   box-shadow: -14px 0 36px rgba(0, 0, 0, 0.16);
 }
 
 html[data-nav-dir="back"]::view-transition-new(root) {
-  animation: tcVtBackNew 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: tcVtBackNew 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
   z-index: 1;
   background: var(--bg);
 }
 
 html[data-nav-dir="forward"]::view-transition-old(root) {
-  animation: tcVtFwdOld 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: tcVtFwdOld 0.44s cubic-bezier(0.22, 1, 0.36, 1) both;
   z-index: 1;
   background: var(--bg);
 }
 
 html[data-nav-dir="forward"]::view-transition-new(root) {
-  animation: tcVtFwdNew 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: tcVtFwdNew 0.44s cubic-bezier(0.22, 1, 0.36, 1) both;
   z-index: 2;
   background: var(--bg);
   box-shadow: -14px 0 36px rgba(0, 0, 0, 0.14);
 }
 
 html[data-nav-dir="tab"]::view-transition-old(root) {
-  animation: tcVtFadeOut 0.17s ease-out both;
+  animation: tcVtFadeOut 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
   z-index: 1;
 }
 
 html[data-nav-dir="tab"]::view-transition-new(root) {
-  animation: tcVtFadeIn 0.17s ease-out both;
+  animation: tcVtFadeIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
   z-index: 2;
 }
 

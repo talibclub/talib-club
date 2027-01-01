@@ -280,10 +280,25 @@ export default function Nav({ page, go, theme, setTheme, authState, readingSessi
       }
     }
 
-    setupRealtimeNotifications()
+    // Defer opening 6 background Firestore realtime listeners until after initial paint & hydration
+    let idleId = null
+    const startTimer = window.setTimeout(() => {
+      if (cancelled) return
+      if (typeof window.requestIdleCallback === "function") {
+        idleId = window.requestIdleCallback(() => {
+          if (!cancelled) setupRealtimeNotifications()
+        }, { timeout: 1500 })
+      } else {
+        setupRealtimeNotifications()
+      }
+    }, 1600)
 
     return () => {
       cancelled = true
+      window.clearTimeout(startTimer)
+      if (idleId !== null && typeof window.cancelIdleCallback === "function") {
+        window.cancelIdleCallback(idleId)
+      }
       unsubs.forEach(unsub => unsub && unsub())
     }
   }, [uid])
