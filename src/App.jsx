@@ -133,6 +133,20 @@ const PARENT_ROUTE_MAP = {
   tracking: "staff",
 }
 
+const TOP_LEVEL_TABS = new Set([
+  "home",
+  "articles",
+  "translations",
+  "library",
+  "media",
+  "video-search",
+  "scholars",
+  "openhouse",
+  "quran",
+  "member",
+  "auth",
+])
+
 export default function App() {
   const { theme, setTheme } = useTheme()
   const authState = useAuth()
@@ -140,9 +154,11 @@ export default function App() {
   const location = useLocation()
   const navigationType = useNavigationType()
   const [searchParams] = useSearchParams()
-  const [navDir, setNavDir] = useState("forward")
+  const [routeAnim, setRouteAnim] = useState("none")
   const navStackRef = useRef([location.pathname])
   const pendingDirRef = useRef(null)
+  const vtHandledPathRef = useRef(null)
+  const didMountRouteRef = useRef(false)
 
   const page = useMemo(() => {
     const path = location.pathname.replace(/^\//, "")
@@ -213,6 +229,14 @@ export default function App() {
     let dir = pendingDirRef.current
     pendingDirRef.current = null
 
+    if (!didMountRouteRef.current) {
+      didMountRouteRef.current = true
+      return
+    }
+
+    const handledByVt = vtHandledPathRef.current === curPath
+    vtHandledPathRef.current = null
+
     if (!dir) {
       if (navigationType === "POP") {
         dir = "back"
@@ -236,7 +260,17 @@ export default function App() {
     }
 
     if (stack.length > 30) stack.splice(0, stack.length - 30)
-    setNavDir(dir)
+
+    if (handledByVt) {
+      setRouteAnim("vt")
+    } else if (dir === "back") {
+      setRouteAnim("fallback-back")
+    } else if (dir === "tab") {
+      setRouteAnim("fallback-tab")
+    } else {
+      setRouteAnim("fallback-forward")
+    }
+
     window.scrollTo(0, 0)
   }, [location.pathname, navigationType])
 
@@ -385,16 +419,22 @@ export default function App() {
     const fromTarget = options.from || autoFrom;
     const navState = fromTarget ? { ctx: data, from: fromTarget } : { ctx: data };
 
-    // Determine slide direction: explicit back, returning to previous visited page, or returning to parent page
+    // Determine transition mode:
+    // - "back": explicit back, returning to parent route (e.g. admin -> staff, article -> articles), or returning to previous visited non-tab page
+    // - "tab": switching between peer top-level tabs (bottom nav / top nav) -> calm, crisp cross-fade
+    // - "forward": drilling into a detail or sub-page -> clean forward slide
     const stack = navStackRef.current;
     const prevVisited = stack.length > 1 ? stack[stack.length - 2] : null;
-    const isParentBack = PARENT_ROUTE_MAP[page] === p || (p === "home" && page !== "home" && options.back !== false && prevVisited === "/");
-    const isBack = Boolean(options.back) || (targetPathname !== location.pathname && (targetPathname === prevVisited || isParentBack));
-    const dir = options.replace ? "none" : (isBack ? "back" : "forward");
+    const isParentBack = PARENT_ROUTE_MAP[page] === p;
+    const isPrevVisitedBack = !options.tab && targetPathname !== location.pathname && targetPathname === prevVisited;
+    const isBack = Boolean(options.back) || isParentBack || isPrevVisitedBack;
+    const isPeerTab = !isBack && (Boolean(options.tab) || (TOP_LEVEL_TABS.has(page) && TOP_LEVEL_TABS.has(p)));
+    const dir = (options.replace || targetPathname === location.pathname)
+      ? "none"
+      : (isBack ? "back" : isPeerTab ? "tab" : "forward");
 
     if (dir !== "none") {
       pendingDirRef.current = dir;
-      setNavDir(dir);
     }
 
     const doNav = () => {
@@ -416,16 +456,21 @@ export default function App() {
       typeof document !== "undefined" &&
       typeof document.startViewTransition === "function"
     ) {
+      vtHandledPathRef.current = targetPathname;
       document.documentElement.dataset.navDir = dir;
       try {
         const vt = document.startViewTransition(() => {
-          flushSync(doNav);
+          flushSync(() => {
+            setRouteAnim("vt");
+            doNav();
+          });
         });
         vt.finished.finally(() => {
           delete document.documentElement.dataset.navDir;
         });
         return;
       } catch {
+        vtHandledPathRef.current = null;
         delete document.documentElement.dataset.navDir;
       }
     }
@@ -511,9 +556,9 @@ export default function App() {
           </button>
         </div>
       )}
-      <main className={page === "duas" ? "sanctuary-main" : `${WIDE_PAGES.has(page) ? "wide" : ""} fade-in-active`}>
+      <main className={page === "duas" ? "sanctuary-main" : (WIDE_PAGES.has(page) ? "wide" : "")}>
         <PageErrorBoundary resetKey={`${page}:${JSON.stringify(ctx || {})}`} go={go}>
-          <div key={location.pathname} className={`tc-route-view ${navDir === "back" ? "nav-back" : "nav-forward"}`}>
+          <div key={location.pathname} className={`tc-route-view${routeAnim !== "none" ? ` nav-${routeAnim}` : ""}`}>
             <Suspense fallback={<LoadingState message="กำลังโหลดหน้าเว็บ..." />}>
               <Routes>
               <Route path="/" element={<Home go={go} authState={authState} readingSessions={readingSessions} onOpenSearch={() => setSearchOpen(true)} />} />

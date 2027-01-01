@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useMemo } from "react"
 import { Link } from "react-router-dom"
 
 import { getPagePath } from "../utils/url.js"
+import { isPlainLeftClick } from "../utils/linkNavigation.js"
 import toast from "react-hot-toast"
 import { confirmAction } from "../utils/feedback.jsx"
 import { useUserDoc, invalidateContentCache } from "../lib/contentStore.js"
@@ -545,9 +546,9 @@ export default function Nav({ page, go, theme, setTheme, authState, readingSessi
     }
   }, [])
 
-  function nav(id, data = null, isLink = false) {
+  function nav(id, data = null, isLink = false, options = {}) {
     if (!isLink) {
-      go(id, data)
+      go(id, data, options)
     }
     setMenuOpen(false)
     setAccountOpen(false)
@@ -585,7 +586,7 @@ export default function Nav({ page, go, theme, setTheme, authState, readingSessi
 
   return (
     <>
-      <nav style={{
+      <nav className="tc-top-nav" style={{
         display: "flex", alignItems: "center", justifyContent: "space-between",
         gap: isCompactDesktop ? 8 : 14,
         padding: isCompactDesktop ? "10px 16px" : "11px 20px",
@@ -599,7 +600,7 @@ export default function Nav({ page, go, theme, setTheme, authState, readingSessi
               <i className={`ti ${menuOpen ? "ti-x" : "ti-menu-2"}`}></i>
             </button>
           )}
-          <div style={{ fontWeight: 600, cursor: "pointer", fontSize: 16 }} onClick={() => nav("home")}>
+          <div style={{ fontWeight: 600, cursor: "pointer", fontSize: 16 }} onClick={() => nav("home", null, false, { tab: true })}>
           <span style={{ 
   fontFamily: '"Times New Roman", Times, serif', 
   color: "var(--text)", /* <-- เปลี่ยนเป็น var(--text) */
@@ -888,7 +889,14 @@ function isNavActive(page, id) {
 function DesktopNavButton({ item, page, nav, compact = false }) {
   const active = isNavActive(page, item.id)
   return (
-    <Link to={getPagePath(item.id)} onClick={() => { nav(item.id, null, true) }} style={{
+    <Link
+      to={getPagePath(item.id)}
+      onClick={(e) => {
+        if (!isPlainLeftClick(e)) return
+        e.preventDefault()
+        nav(item.id, null, false, { tab: true })
+      }}
+      style={{
       background: active ? "var(--bg2)" : "transparent",
       border: "none", cursor: "pointer", padding: compact ? "6px 8px" : "6px 11px",
       borderRadius: 8, fontSize: compact ? 12.5 : 13,

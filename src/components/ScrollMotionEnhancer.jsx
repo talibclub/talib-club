@@ -86,11 +86,15 @@ export default function ScrollMotionEnhancer({ routeKey }) {
         observed.add(node)
 
         const rect = node.getBoundingClientRect()
+        const isVtRoute = Boolean(
+          document.documentElement.dataset.navDir ||
+          document.querySelector(".tc-route-view.nav-vt")
+        )
         if (rect.top > vh * 0.94) {
           node.classList.add("tc-reveal-pending")
           io.observe(node)
-        } else if (rect.height < vh * 1.2) {
-          // Above-the-fold cards cascade in cleanly on every page load!
+        } else if (!isVtRoute && rect.height < vh * 1.2) {
+          // Above-the-fold cards cascade in cleanly on initial load/non-VT routes
           node.style.setProperty("--tc-enter-delay", `${Math.min(aboveFoldIdx * 55, 320)}ms`)
           node.classList.add("tc-enter-cascade")
           aboveFoldIdx += 1

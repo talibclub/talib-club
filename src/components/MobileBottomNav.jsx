@@ -42,7 +42,7 @@ export default function MobileBottomNav({ page, go, isLoggedIn }) {
             onClick={(e) => {
               if (!isPlainLeftClick(e)) return
               e.preventDefault()
-              go(tab.id)
+              go(tab.id, null, { tab: true })
             }}
           >
             <span className="mobile-bottom-icon-wrap">

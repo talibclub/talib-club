@@ -67,6 +67,16 @@ svg {
 }
 
 /* --- 2. COLOR THEMES --- */
+html.dark {
+  --bg: #08090b;
+  background: #08090b;
+}
+
+html.light {
+  --bg: #f7f5f1;
+  background: #f7f5f1;
+}
+
 .app.dark,
 body.dark {
   --bg: #08090b;
@@ -3814,107 +3824,213 @@ body.dark .reader-btn.on {
   will-change: transform;
 }
 
-/* 2. Native Directional Page Route Transitions (Back: old slides right, new enters from left; Forward: gentle glide) */
+/* 2. Native Directional Page Route Transitions
+   - View Transitions API handles in-app navigations (chrome pinned, only page content animates)
+   - CSS fallback classes run ONLY when View Transitions did not run (browser POP / unsupported browsers)
+   - Zero double-animation after View Transition finishes */
 .tc-route-view {
   position: relative;
-  animation: tcRouteEnter 0.36s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
-.tc-route-view.nav-back {
-  animation: tcRouteEnterFromLeft 0.38s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+.tc-route-view.nav-fallback-forward {
+  animation: tcRouteEnter 0.24s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.tc-route-view.nav-fallback-back {
+  animation: tcRouteEnterFromLeft 0.28s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.tc-route-view.nav-fallback-tab {
+  animation: tcVtFadeIn 0.16s ease-out backwards;
 }
 
 @keyframes tcRouteEnterFromLeft {
   from {
     opacity: 0;
-    transform: translateX(-28px) scale(0.99);
+    transform: translateX(-26px);
   }
   to {
     opacity: 1;
-    transform: translateX(0) scale(1);
+    transform: translateX(0);
   }
 }
 
-/* Native View Transitions API (Chrome / Edge / Safari 18+ / Android WebView):
-   True simultaneous outgoing-page-slides-right + incoming-page-glides-in-from-left on Back */
+/* Pin persistent chrome during View Transitions so top nav, bottom tab bar, progress bar & audio dock never slide with the page */
+html[data-nav-dir] .tc-top-nav {
+  view-transition-name: tc-nav;
+}
+html[data-nav-dir] .mobile-bottom-nav {
+  view-transition-name: tc-bottom-nav;
+}
+html[data-nav-dir] .tc-scroll-progress-track {
+  view-transition-name: tc-progress;
+}
+html[data-nav-dir] .floating-audio-player {
+  view-transition-name: tc-audio-dock;
+}
+
+::view-transition-group(tc-nav),
+::view-transition-group(tc-bottom-nav),
+::view-transition-group(tc-progress),
+::view-transition-group(tc-audio-dock) {
+  z-index: 30;
+  animation: none;
+}
+
+::view-transition-old(tc-nav),
+::view-transition-old(tc-bottom-nav),
+::view-transition-old(tc-progress),
+::view-transition-old(tc-audio-dock) {
+  display: none;
+}
+
+::view-transition-new(tc-nav),
+::view-transition-new(tc-bottom-nav),
+::view-transition-new(tc-progress),
+::view-transition-new(tc-audio-dock) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* Smooth fade when chrome appears or hides (e.g. entering/leaving /duas or /admin) */
+::view-transition-old(tc-nav):only-child,
+::view-transition-old(tc-bottom-nav):only-child,
+::view-transition-old(tc-audio-dock):only-child {
+  display: block;
+  animation: tcVtFadeOut 0.16s ease both;
+}
+
+::view-transition-new(tc-nav):only-child,
+::view-transition-new(tc-bottom-nav):only-child,
+::view-transition-new(tc-audio-dock):only-child {
+  animation: tcVtFadeIn 0.16s ease both;
+}
+
+::view-transition-group(root) {
+  overflow: clip;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  mix-blend-mode: normal;
+}
+
+/* Native View Transitions API:
+   - Back: outgoing page stays solid & slides cleanly right (0 -> 100%); incoming glides in from left (-28% -> 0) to full
+   - Forward (drill-down): incoming page glides cleanly from right; outgoing gently recedes left
+   - Peer tab switch: crisp, calm cross-fade */
 @keyframes tcVtBackOld {
   from {
     transform: translateX(0);
-    opacity: 1;
   }
   to {
-    transform: translateX(34%);
-    opacity: 0;
+    transform: translateX(100%);
   }
 }
 
 @keyframes tcVtBackNew {
   from {
-    transform: translateX(-24%) scale(0.985);
-    opacity: 0.68;
+    transform: translateX(-28%);
+    filter: brightness(0.93);
   }
   to {
-    transform: translateX(0) scale(1);
-    opacity: 1;
+    transform: translateX(0);
+    filter: brightness(1);
   }
 }
 
 @keyframes tcVtFwdOld {
   from {
     transform: translateX(0);
-    opacity: 1;
+    filter: brightness(1);
   }
   to {
-    transform: translateX(-10%);
-    opacity: 0.82;
+    transform: translateX(-18%);
+    filter: brightness(0.94);
   }
 }
 
 @keyframes tcVtFwdNew {
   from {
-    transform: translateX(18%);
-    opacity: 0.7;
+    transform: translateX(100%);
   }
   to {
     transform: translateX(0);
-    opacity: 1;
   }
 }
 
+@keyframes tcVtFadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes tcVtFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 html[data-nav-dir="back"]::view-transition-old(root) {
-  animation: tcVtBackOld 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: tcVtBackOld 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
   z-index: 2;
-  box-shadow: -14px 0 36px rgba(0, 0, 0, 0.14);
+  background: var(--bg);
+  box-shadow: -14px 0 36px rgba(0, 0, 0, 0.16);
 }
 
 html[data-nav-dir="back"]::view-transition-new(root) {
-  animation: tcVtBackNew 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: tcVtBackNew 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
   z-index: 1;
+  background: var(--bg);
 }
 
 html[data-nav-dir="forward"]::view-transition-old(root) {
   animation: tcVtFwdOld 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
   z-index: 1;
+  background: var(--bg);
 }
 
 html[data-nav-dir="forward"]::view-transition-new(root) {
   animation: tcVtFwdNew 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
   z-index: 2;
+  background: var(--bg);
+  box-shadow: -14px 0 36px rgba(0, 0, 0, 0.14);
 }
 
-/* Disable inner route re-animation while View Transition is animating root so there's zero double-motion */
-html[data-nav-dir] .tc-route-view {
+html[data-nav-dir="tab"]::view-transition-old(root) {
+  animation: tcVtFadeOut 0.17s ease-out both;
+  z-index: 1;
+}
+
+html[data-nav-dir="tab"]::view-transition-new(root) {
+  animation: tcVtFadeIn 0.17s ease-out both;
+  z-index: 2;
+}
+
+/* Keep incoming View Transition snapshots 100% solid & populated from frame 1 (no blank-page slide or post-slide pop-in) */
+.tc-route-view.nav-vt,
+.tc-route-view.nav-vt h1,
+.tc-route-view.nav-vt .articles-editorial-tabs,
+.tc-route-view.nav-vt .st-header,
+.tc-route-view.nav-vt .st-status-tabs,
+.tc-route-view.nav-vt .yts-mode-bar,
+.tc-route-view.nav-vt .home-hero-main > *,
+.tc-route-view.nav-vt .home-dua-card,
+.tc-route-view.nav-vt .tc-stagger-grid > *,
+.tc-route-view.nav-vt .dua-ed-list > *,
+.tc-route-view.nav-vt .yts-results-list > *,
+.tc-route-view.nav-vt .yts-starter-grid > *,
+.tc-route-view.nav-vt .home-stats-grid > *,
+.tc-route-view.nav-vt .home-feature-grid > * {
   animation: none !important;
 }
 
-.tc-route-view h1 {
+.tc-route-view:not(.nav-vt) h1 {
   animation: tcHeroReveal 0.44s cubic-bezier(0.16, 1, 0.3, 1) 0.03s backwards;
 }
 
-.tc-route-view .articles-editorial-tabs,
-.tc-route-view .st-header,
-.tc-route-view .st-status-tabs,
-.tc-route-view .yts-mode-bar {
+.tc-route-view:not(.nav-vt) .articles-editorial-tabs,
+.tc-route-view:not(.nav-vt) .st-header,
+.tc-route-view:not(.nav-vt) .st-status-tabs,
+.tc-route-view:not(.nav-vt) .yts-mode-bar {
   animation: tcHeroReveal 0.52s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both;
 }
 

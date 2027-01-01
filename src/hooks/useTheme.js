@@ -6,6 +6,8 @@ export function useTheme() {
   })
   useEffect(() => {
     try { localStorage.setItem("talib-theme", theme) } catch { /* ignore */ }
+    document.documentElement.classList.remove("light", "dark")
+    document.documentElement.classList.add(theme)
     document.body.classList.remove("light", "dark")
     document.body.classList.add(theme)
   }, [theme])
