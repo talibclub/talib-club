@@ -1436,10 +1436,15 @@ export default function Duas({ go, theme, setTheme, authState }) {
       {/* Portaled Overlays (Click-Away + Popovers + Index Drawer) so position:fixed ALWAYS sticks to viewport even when scrolled down */}
       {openSheet && typeof document !== "undefined" && createPortal(
         <>
-          <div className="adhkar-click-away" onClick={() => setOpenSheet(null)} aria-hidden="true" />
+          <div
+            className={`adhkar-click-away ${openSheet === "edition" || openSheet === "settings" ? "has-backdrop" : ""}`}
+            onClick={() => setOpenSheet(null)}
+            aria-hidden="true"
+          />
 
           {openSheet === "edition" && (
-            <div className="adhkar-popover-panel" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="เลือกฉบับเรียบเรียงอัซการ์">
+            <div className="adhkar-popover-panel is-centered-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="เลือกฉบับเรียบเรียงอัซการ์">
+              <div className="adhkar-sheet-handle" aria-hidden="true" />
               <div className="adhkar-sheet-head">
                 <h3>เลือกฉบับเรียบเรียงอัซการ์</h3>
                 <button type="button" className="adhkar-top-btn" onClick={() => setOpenSheet(null)} aria-label="ปิด">

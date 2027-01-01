@@ -195,7 +195,7 @@ body.dark .adhkar-mode-pill.active {
   background: linear-gradient(90deg, #5b52b8, var(--teal));
 }
 
-/* ── Transparent Click-Outside Layer (NO Dimmed Backdrop!) ── */
+/* ── Click-Outside Layer (Subtle Frosted Backdrop for Modals/Sheets) ── */
 .adhkar-click-away {
   position: fixed;
   inset: 0;
@@ -203,20 +203,84 @@ body.dark .adhkar-mode-pill.active {
   background: transparent;
 }
 
-/* ── Anchored Popover Dropdown (Aa Settings / Edition Switcher) ── */
+.adhkar-click-away.has-backdrop {
+  background: rgba(15, 23, 20, 0.34);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.adhkar-sheet-handle {
+  display: none;
+  width: 38px;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--br);
+  margin: 0 auto 10px;
+}
+
+/* ── Anchored Popover Dropdown (Aa Settings) & Centered Modal / Bottom Sheet (Edition Picker) ── */
 .adhkar-popover-panel {
   position: fixed;
   top: 60px;
   right: 12px;
   z-index: 9995;
-  width: min(330px, calc(100vw - 24px));
+  width: min(340px, calc(100vw - 24px));
   max-height: calc(100dvh - 80px);
   overflow-y: auto;
   background: var(--card);
   border: 0.5px solid var(--br);
-  border-radius: 16px;
-  padding: 14px 16px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.05);
+  border-radius: 18px;
+  padding: 16px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.16), 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.adhkar-popover-panel.is-centered-sheet {
+  top: 50%;
+  left: 50%;
+  right: auto;
+  transform: translate(-50%, -50%);
+  width: min(440px, calc(100vw - 24px));
+  max-height: min(82dvh, 640px);
+}
+
+@media (max-width: 760px) {
+  .adhkar-popover-panel {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    transform: none;
+    width: 100%;
+    max-width: 100%;
+    max-height: 82dvh;
+    border-radius: 22px 22px 0 0;
+    border-bottom: none;
+    padding: 12px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+    animation: adhkarSheetUp 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .adhkar-popover-panel.is-centered-sheet {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    transform: none;
+    width: 100%;
+    max-height: 84dvh;
+  }
+  .adhkar-sheet-handle {
+    display: block;
+  }
+}
+
+@keyframes adhkarSheetUp {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 body.dark .adhkar-popover-panel {

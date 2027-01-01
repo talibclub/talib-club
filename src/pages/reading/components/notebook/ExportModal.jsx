@@ -2,6 +2,7 @@ import { createPortal } from 'react-dom';
 import React, { useEffect, useRef, useState } from 'react';
 import { X, Image as ImageIcon, FileText, FileStack, Columns, Download } from 'lucide-react';
 import { HW } from './theme.js';
+import AppSelect from "../../../../components/AppSelect.jsx";
 
 const Choice = ({ selected, onClick, disabled, icon, title, sub }) => (
   <button type="button" aria-pressed={selected} onClick={onClick} disabled={disabled} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: '16px 12px', borderRadius: 14, border: `2px solid ${selected ? HW.accent : 'rgba(0,0,0,0.08)'}`, background: selected ? HW.accentSoft : 'white', cursor: disabled ? 'default' : 'pointer', transition: 'all 0.15s' }}>
@@ -73,14 +74,23 @@ export default function ExportModal({ format, setFormat, scope, setScope, export
           <Choice selected={scope === 'all'} disabled={exporting} onClick={() => setScope('all')} icon={<Columns size={26} color={scope === 'all' ? HW.accent : '#6B7280'} />} title="ทุกหน้า" sub={`${pageCount} หน้า`} />
         </div>
 
-        <label style={{ display: 'block', marginBottom: 16, color: '#374151', fontSize: 13 }}>
-          การจัดหน้า
-          <select value={layout} disabled={exporting} onChange={e => { setLayout(e.target.value); if (e.target.value === 'a4') setFormat('pdf'); }} style={{ display: 'block', width: '100%', padding: 10, border: '1px solid #d1d5db', borderRadius: 10, marginTop: 6, color: '#111827', background: 'white' }}>
-            <option value="content">เฉพาะเนื้อหา — ตัดพื้นที่ว่างรอบกระดาน</option>
-            <option value="paper">เต็มกระดาษ — คงขนาดหน้าเดิม</option>
-            <option value="a4">PDF A4 หลายหน้า — แบ่งกระดาน ไม่ย่อจนอ่านยาก</option>
-          </select>
-        </label>
+        <div style={{ display: 'block', marginBottom: 16, color: '#374151', fontSize: 13 }}>
+          <div style={{ marginBottom: 6 }}>การจัดหน้า</div>
+          <AppSelect
+            value={layout}
+            disabled={exporting}
+            fullWidth
+            radius={10}
+            ariaLabel="การจัดหน้า"
+            onChange={val => { setLayout(val); if (val === 'a4') setFormat('pdf'); }}
+            style={{ background: 'white', color: '#111827', border: '1px solid #d1d5db' }}
+            options={[
+              { value: 'content', label: 'เฉพาะเนื้อหา — ตัดพื้นที่ว่างรอบกระดาน' },
+              { value: 'paper', label: 'เต็มกระดาษ — คงขนาดหน้าเดิม' },
+              { value: 'a4', label: 'PDF A4 หลายหน้า — แบ่งกระดาน ไม่ย่อจนอ่านยาก' },
+            ]}
+          />
+        </div>
         <button type="button" onClick={makePreview} disabled={exporting} style={{ padding: 12, width: '100%', borderRadius: 10, border: '1px solid #0f766e', background: '#f0fdfa', color: '#115e59', marginBottom: 12, cursor: 'pointer' }}>
           {exporting ? 'กำลังเตรียมไฟล์…' : preview ? 'สร้างตัวอย่างใหม่' : 'ดูตัวอย่างก่อนดาวน์โหลด'}
         </button>

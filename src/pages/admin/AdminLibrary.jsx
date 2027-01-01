@@ -6,6 +6,7 @@ import { getDownloadURL, ref, uploadBytes, getStorage } from "firebase/storage"
 import { storage, app } from "../../lib/firebase.js"
 import { compressImage } from "../../utils/image.js"
 import ContentStatusBanner from "../../components/ContentStatusBanner.jsx"
+import AppSelect from "../../components/AppSelect.jsx"
 import { clampPage } from "../../utils/pagination.js"
 
 const EMPTY = {
@@ -311,45 +312,75 @@ export default function AdminLibrary() {
       {/* ━━━ EXPANDABLE FILTERS ━━━ */}
       {showAdvanced && (
         <div style={{ background: "var(--bg2)", padding: "16px", borderRadius: 16, marginBottom: 24, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 12 }}>
-          <label style={{ display: "grid", gap: 6 }}>
+          <div style={{ display: "grid", gap: 6 }}>
             <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>ประเภท</span>
-            <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} style={{ background: "var(--card)", border: "none", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
-              <option value="all">-- ทุกประเภท --</option>
-              {normalizeBookTypes(taxonomy.bookTypes).map(type => (
-                <option key={type.id} value={type.id}>{type.label}</option>
-              ))}
-            </select>
-          </label>
+            <AppSelect
+              value={typeFilter}
+              onChange={val => setTypeFilter(val)}
+              ariaLabel="ประเภทหนังสือ"
+              radius={10}
+              fullWidth
+              minMenuWidth={180}
+              style={{ background: "var(--card)" }}
+              options={[
+                { value: "all", label: "-- ทุกประเภท --" },
+                ...normalizeBookTypes(taxonomy.bookTypes).map(type => ({ value: type.id, label: type.label })),
+              ]}
+            />
+          </div>
 
-          <label style={{ display: "grid", gap: 6 }}>
+          <div style={{ display: "grid", gap: 6 }}>
             <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>หมวดหมู่</span>
-            <select value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)} style={{ background: "var(--card)", border: "none", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
-              <option value="all">-- ทุกหมวดหมู่ --</option>
-              {(taxonomy.articleCategories || []).map(cat => (
-                <option key={cat.id} value={cat.id}>{cat.label}</option>
-              ))}
-            </select>
-          </label>
+            <AppSelect
+              value={categoryFilter}
+              onChange={val => setCategoryFilter(val)}
+              ariaLabel="หมวดหมู่หนังสือ"
+              radius={10}
+              fullWidth
+              minMenuWidth={180}
+              style={{ background: "var(--card)" }}
+              options={[
+                { value: "all", label: "-- ทุกหมวดหมู่ --" },
+                ...(taxonomy.articleCategories || []).map(cat => ({ value: cat.id, label: cat.label })),
+              ]}
+            />
+          </div>
 
-          <label style={{ display: "grid", gap: 6 }}>
+          <div style={{ display: "grid", gap: 6 }}>
             <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>สำนักพิมพ์</span>
-            <select value={sourceFilter} onChange={e => setSourceFilter(e.target.value)} style={{ background: "var(--card)", border: "none", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
-              <option value="all">-- ทุกสำนักพิมพ์ --</option>
-              {(taxonomy.bookSources || []).map(src => (
-                <option key={src} value={src}>{src}</option>
-              ))}
-            </select>
-          </label>
+            <AppSelect
+              value={sourceFilter}
+              onChange={val => setSourceFilter(val)}
+              ariaLabel="สำนักพิมพ์"
+              radius={10}
+              fullWidth
+              minMenuWidth={180}
+              style={{ background: "var(--card)" }}
+              options={[
+                { value: "all", label: "-- ทุกสำนักพิมพ์ --" },
+                ...(taxonomy.bookSources || []).map(src => ({ value: src, label: src })),
+              ]}
+            />
+          </div>
 
-          <label style={{ display: "grid", gap: 6 }}>
+          <div style={{ display: "grid", gap: 6 }}>
             <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>เรียงลำดับ</span>
-            <select value={sortOrder} onChange={e => setSortOrder(e.target.value)} style={{ background: "var(--card)", border: "none", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
-              <option value="created_desc">เพิ่มล่าสุด ➜ เก่าสุด</option>
-              <option value="issue_desc">เล่มที่ มาก ➜ น้อย</option>
-              <option value="newest">ปีที่พิมพ์ ใหม่ ➜ เก่า</option>
-              <option value="oldest">ปีที่พิมพ์ เก่า ➜ ใหม่</option>
-            </select>
-          </label>
+            <AppSelect
+              value={sortOrder}
+              onChange={val => setSortOrder(val)}
+              ariaLabel="เรียงลำดับ"
+              radius={10}
+              fullWidth
+              minMenuWidth={190}
+              style={{ background: "var(--card)" }}
+              options={[
+                { value: "created_desc", label: "เพิ่มล่าสุด ➜ เก่าสุด" },
+                { value: "issue_desc", label: "เล่มที่ มาก ➜ น้อย" },
+                { value: "newest", label: "ปีที่พิมพ์ ใหม่ ➜ เก่า" },
+                { value: "oldest", label: "ปีที่พิมพ์ เก่า ➜ ใหม่" },
+              ]}
+            />
+          </div>
         </div>
       )}
 
@@ -379,29 +410,59 @@ export default function AdminLibrary() {
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, alignItems: "flex-end" }}>
-            <label style={{ display: "grid", gap: 4 }}>
+            <div style={{ display: "grid", gap: 4 }}>
               <span style={{ fontSize: 11, color: "var(--t2)" }}>เปลี่ยนแหล่งที่มา</span>
-              <select value={bulkSource} onChange={e => setBulkSource(e.target.value)} style={{ fontSize: 12, padding: "6px 10px", background: "var(--card)" }}>
-                <option value="">-- ไม่เปลี่ยน --</option>
-                {(taxonomy.bookSources || []).map(src => <option key={src} value={src}>{src}</option>)}
-              </select>
-            </label>
+              <AppSelect
+                value={bulkSource}
+                onChange={val => setBulkSource(val)}
+                ariaLabel="เปลี่ยนแหล่งที่มา"
+                size="sm"
+                radius={8}
+                fullWidth
+                minMenuWidth={180}
+                style={{ background: "var(--card)" }}
+                options={[
+                  { value: "", label: "-- ไม่เปลี่ยน --" },
+                  ...(taxonomy.bookSources || []).map(src => ({ value: src, label: src })),
+                ]}
+              />
+            </div>
 
-            <label style={{ display: "grid", gap: 4 }}>
+            <div style={{ display: "grid", gap: 4 }}>
               <span style={{ fontSize: 11, color: "var(--t2)" }}>เปลี่ยนประเภท</span>
-              <select value={bulkType} onChange={e => setBulkType(e.target.value)} style={{ fontSize: 12, padding: "6px 10px", background: "var(--card)" }}>
-                <option value="">-- ไม่เปลี่ยน --</option>
-                {normalizeBookTypes(taxonomy.bookTypes).map(type => <option key={type.id} value={type.id}>{type.label}</option>)}
-              </select>
-            </label>
+              <AppSelect
+                value={bulkType}
+                onChange={val => setBulkType(val)}
+                ariaLabel="เปลี่ยนประเภท"
+                size="sm"
+                radius={8}
+                fullWidth
+                minMenuWidth={180}
+                style={{ background: "var(--card)" }}
+                options={[
+                  { value: "", label: "-- ไม่เปลี่ยน --" },
+                  ...normalizeBookTypes(taxonomy.bookTypes).map(type => ({ value: type.id, label: type.label })),
+                ]}
+              />
+            </div>
 
-            <label style={{ display: "grid", gap: 4 }}>
+            <div style={{ display: "grid", gap: 4 }}>
               <span style={{ fontSize: 11, color: "var(--t2)" }}>เปลี่ยนหมวดหมู่</span>
-              <select value={bulkCategory} onChange={e => setBulkCategory(e.target.value)} style={{ fontSize: 12, padding: "6px 10px", background: "var(--card)" }}>
-                <option value="">-- ไม่เปลี่ยน --</option>
-                {(taxonomy.articleCategories || []).map(cat => <option key={cat.id} value={cat.id}>{cat.label}</option>)}
-              </select>
-            </label>
+              <AppSelect
+                value={bulkCategory}
+                onChange={val => setBulkCategory(val)}
+                ariaLabel="เปลี่ยนหมวดหมู่"
+                size="sm"
+                radius={8}
+                fullWidth
+                minMenuWidth={180}
+                style={{ background: "var(--card)" }}
+                options={[
+                  { value: "", label: "-- ไม่เปลี่ยน --" },
+                  ...(taxonomy.articleCategories || []).map(cat => ({ value: cat.id, label: cat.label })),
+                ]}
+              />
+            </div>
 
             <label style={{ display: "grid", gap: 4 }}>
               <span style={{ fontSize: 11, color: "var(--t2)" }}>เปลี่ยนชื่อผู้แต่ง/ผู้จัดทำ</span>
@@ -532,19 +593,34 @@ function LibraryForm({ item, setItem, onSave, onCancel, taxonomy, busy }) {
         <Field label="ชื่อหนังสือ *" span><input value={item.title || ""} onChange={e => set("title", e.target.value)} placeholder="ชื่อหนังสือหรือเอกสาร" /></Field>
         <Field label="ผู้เขียน/ผู้จัดทำ"><input value={item.author || ""} onChange={e => set("author", e.target.value)} /></Field>
         <Field label="แหล่งที่มา">
-          <select value={item.source || ""} onChange={e => set("source", e.target.value)}>
-            {(taxonomy.bookSources || []).map(src => <option key={src} value={src}>{src}</option>)}
-          </select>
+          <AppSelect
+            value={item.source || ""}
+            onChange={val => set("source", val)}
+            ariaLabel="แหล่งที่มา"
+            fullWidth
+            radius={10}
+            options={(taxonomy.bookSources || []).map(src => ({ value: src, label: src }))}
+          />
         </Field>
         <Field label="ประเภท">
-          <select value={item.type || ""} onChange={e => set("type", e.target.value)}>
-            {normalizeBookTypes(taxonomy.bookTypes).map(type => <option key={type.id} value={type.id}>{type.label}</option>)}
-          </select>
+          <AppSelect
+            value={item.type || ""}
+            onChange={val => set("type", val)}
+            ariaLabel="ประเภท"
+            fullWidth
+            radius={10}
+            options={normalizeBookTypes(taxonomy.bookTypes).map(type => ({ value: type.id, label: type.label }))}
+          />
         </Field>
         <Field label="หมวดหมู่ (ใช้ร่วมกับบทความ)">
-          <select value={item.category || ""} onChange={e => set("category", e.target.value)}>
-            {(taxonomy.articleCategories || []).map(category => <option key={category.id} value={category.id}>{category.label}</option>)}
-          </select>
+          <AppSelect
+            value={item.category || ""}
+            onChange={val => set("category", val)}
+            ariaLabel="หมวดหมู่"
+            fullWidth
+            radius={10}
+            options={(taxonomy.articleCategories || []).map(category => ({ value: category.id, label: category.label }))}
+          />
         </Field>
         <Field label="ปีพิมพ์ (พ.ศ.)"><input type="number" value={item.year || ""} onChange={e => set("year", e.target.value)} /></Field>
         {(isJournalType(item.type) || isJournalType(normalizeBookTypes(taxonomy.bookTypes).find(t => t.id === item.type)?.label)) && (

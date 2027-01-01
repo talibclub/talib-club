@@ -5,6 +5,7 @@ import { QuizModal } from './QuizModal.jsx';
 import { MissionRow } from './MissionRow.jsx';
 import EditShelfModal from './EditShelfModal.jsx';
 import SEOHead from '../../../components/SEOHead.jsx';
+import AppSelect from "../../../components/AppSelect.jsx";
 
 export default function ReadingDashboard(props) {
   const {
@@ -199,16 +200,21 @@ export default function ReadingDashboard(props) {
 
                 {addMode === "library" ? (
                   <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-                    <select
+                    <AppSelect
                       value={selectedBookToAdd}
-                      onChange={event => setSelectedBookToAdd(event.target.value)}
-                      style={{ fontSize: 12, padding: "8px 10px", flex: 1, minWidth: 200 }}
-                    >
-                      <option value="">-- เลือกหนังสือจากคลัง --</option>
-                      {availableBooks.map(book => (
-                        <option key={book.id} value={book.id}>{book.title} ({book.author})</option>
-                      ))}
-                    </select>
+                      onChange={val => setSelectedBookToAdd(val)}
+                      radius={10}
+                      placeholder="-- เลือกหนังสือจากคลัง --"
+                      ariaLabel="เลือกหนังสือจากคลัง"
+                      style={{ flex: 1, minWidth: 200 }}
+                      options={[
+                        { value: "", label: "-- เลือกหนังสือจากคลัง --" },
+                        ...availableBooks.map(book => ({
+                          value: book.id,
+                          label: `${book.title} (${book.author})`,
+                        })),
+                      ]}
+                    />
                     <button
                       onClick={() => { addNewBookToShelf(); setShowAddForm(false); }}
                       disabled={!selectedBookToAdd}

@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from "react"
 import { BOOKS, DEFAULT_TAXONOMY, normalizeBookTypes } from "../data/index.js"
 import { useContentCollection, useTaxonomySettings } from "../lib/contentStore.js"
 import toast from "react-hot-toast"
-import { bumpContentMetric, logFileDownload } from "../utils/contentMetrics.js"
+import { bumpContentMetric, logFileDownload, logExternalLinkClick } from "../utils/contentMetrics.js"
 import { clampPage } from "../utils/pagination.js"
 import PaginationBar from "../components/PaginationBar.jsx"
 import ContentStatusBanner from "../components/ContentStatusBanner.jsx"
@@ -217,6 +217,15 @@ export default function Library({ go, authState, ctx }) {
           target="_blank"
           rel="noopener noreferrer"
           className="library-partner-card"
+          onClick={() => {
+            logExternalLinkClick({
+              id: "almaktabah",
+              label: "อัลมักตะบะฮ์ อัษรียะฮ์",
+              source: "library",
+              user: authState?.user || null,
+              displayNameOverride: authState?.profile?.displayName || "",
+            })
+          }}
         >
           <span style={{ display: "inline-flex", alignItems: "center", gap: 9, minWidth: 0 }}>
             <span style={{ width: 30, height: 30, borderRadius: 9, background: "var(--teal-bg)", color: "var(--teal)", display: "grid", placeItems: "center", flexShrink: 0 }}>

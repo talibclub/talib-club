@@ -3,6 +3,7 @@ import { DEFAULT_TAXONOMY, MEDIA } from "../../data/index.js"
 import { useContentCollection, useTaxonomySettings, bulkDeleteItems, bulkSaveItems } from "../../lib/contentStore.js"
 import { confirmAction, notifyError, notifySuccess } from "../../utils/feedback.jsx"
 import ContentStatusBanner from "../../components/ContentStatusBanner.jsx"
+import AppSelect from "../../components/AppSelect.jsx"
 import { clampPage } from "../../utils/pagination.js"
 
 const EMPTY = {
@@ -264,32 +265,57 @@ export default function AdminMedia() {
 
       {showAdvanced && (
         <div style={{ background: "var(--bg2)", padding: "16px", borderRadius: 16, marginBottom: 24, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 12 }}>
-          <label style={{ display: "grid", gap: 6 }}>
+          <div style={{ display: "grid", gap: 6 }}>
             <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>แพลตฟอร์ม</span>
-            <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} style={{ background: "var(--card)", border: "none", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
-              <option value="all">-- ทั้งหมด --</option>
-              <option value="youtube">YouTube</option>
-              <option value="spotify">Spotify</option>
-            </select>
-          </label>
+            <AppSelect
+              value={typeFilter}
+              onChange={val => setTypeFilter(val)}
+              ariaLabel="แพลตฟอร์ม"
+              radius={10}
+              fullWidth
+              minMenuWidth={160}
+              style={{ background: "var(--card)" }}
+              options={[
+                { value: "all", label: "-- ทั้งหมด --" },
+                { value: "youtube", label: "YouTube" },
+                { value: "spotify", label: "Spotify" },
+              ]}
+            />
+          </div>
 
-          <label style={{ display: "grid", gap: 6 }}>
+          <div style={{ display: "grid", gap: 6 }}>
             <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>เพลย์ลิสต์</span>
-            <select value={playlistFilter} onChange={e => setPlaylistFilter(e.target.value)} style={{ background: "var(--card)", border: "none", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
-              <option value="all">-- ทุกเพลย์ลิสต์ --</option>
-              {existingPlaylists.map(pl => (
-                <option key={pl} value={pl}>{pl}</option>
-              ))}
-            </select>
-          </label>
+            <AppSelect
+              value={playlistFilter}
+              onChange={val => setPlaylistFilter(val)}
+              ariaLabel="เพลย์ลิสต์"
+              radius={10}
+              fullWidth
+              minMenuWidth={180}
+              style={{ background: "var(--card)" }}
+              options={[
+                { value: "all", label: "-- ทุกเพลย์ลิสต์ --" },
+                ...existingPlaylists.map(pl => ({ value: pl, label: pl })),
+              ]}
+            />
+          </div>
 
-          <label style={{ display: "grid", gap: 6 }}>
+          <div style={{ display: "grid", gap: 6 }}>
             <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>เรียงลำดับ</span>
-            <select value={sortOrder} onChange={e => setSortOrder(e.target.value)} style={{ background: "var(--card)", border: "none", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
-              <option value="newest">ใหม่ไปเก่า</option>
-              <option value="oldest">เก่าไปใหม่</option>
-            </select>
-          </label>
+            <AppSelect
+              value={sortOrder}
+              onChange={val => setSortOrder(val)}
+              ariaLabel="เรียงลำดับ"
+              radius={10}
+              fullWidth
+              minMenuWidth={160}
+              style={{ background: "var(--card)" }}
+              options={[
+                { value: "newest", label: "ใหม่ไปเก่า" },
+                { value: "oldest", label: "เก่าไปใหม่" },
+              ]}
+            />
+          </div>
         </div>
       )}
 
@@ -319,14 +345,24 @@ export default function AdminMedia() {
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, alignItems: "flex-end" }}>
-            <label style={{ display: "grid", gap: 4 }}>
+            <div style={{ display: "grid", gap: 4 }}>
               <span style={{ fontSize: 11, color: "var(--t2)" }}>เปลี่ยนประเภท</span>
-              <select value={bulkType} onChange={e => setBulkType(e.target.value)} style={{ fontSize: 12, padding: "6px 10px", background: "var(--card)" }}>
-                <option value="">-- ไม่เปลี่ยน --</option>
-                <option value="youtube">YouTube</option>
-                <option value="spotify">Spotify</option>
-              </select>
-            </label>
+              <AppSelect
+                value={bulkType}
+                onChange={val => setBulkType(val)}
+                ariaLabel="เปลี่ยนประเภท"
+                size="sm"
+                radius={8}
+                fullWidth
+                minMenuWidth={160}
+                style={{ background: "var(--card)" }}
+                options={[
+                  { value: "", label: "-- ไม่เปลี่ยน --" },
+                  { value: "youtube", label: "YouTube" },
+                  { value: "spotify", label: "Spotify" },
+                ]}
+              />
+            </div>
 
             <label style={{ display: "grid", gap: 4 }}>
               <span style={{ fontSize: 11, color: "var(--t2)" }}>เปลี่ยนช่อง</span>
@@ -339,11 +375,20 @@ export default function AdminMedia() {
                 {bulkIsNewPlaylist ? (
                   <input value={bulkPlaylist === "__none__" ? "" : bulkPlaylist} onChange={e => setBulkPlaylist(e.target.value)} placeholder="พิมพ์ชื่อใหม่..." style={{ fontSize: 12, padding: "7px 10px", borderRadius: 8, background: "var(--card)", border: "0.5px solid var(--br)", flex: 1 }} />
                 ) : (
-                  <select value={bulkPlaylist} onChange={e => setBulkPlaylist(e.target.value)} style={{ fontSize: 12, padding: "6px 10px", background: "var(--card)", flex: 1 }}>
-                    <option value="">-- ไม่เปลี่ยน --</option>
-                    <option value="__none__">-- ไม่มีเพลย์ลิสต์ (ล้างค่า) --</option>
-                    {existingPlaylists.map(pl => <option key={pl} value={pl}>{pl}</option>)}
-                  </select>
+                  <AppSelect
+                    value={bulkPlaylist}
+                    onChange={val => setBulkPlaylist(val)}
+                    ariaLabel="เปลี่ยนเพลย์ลิสต์"
+                    size="sm"
+                    radius={8}
+                    minMenuWidth={180}
+                    style={{ flex: 1, minWidth: 0, background: "var(--card)" }}
+                    options={[
+                      { value: "", label: "-- ไม่เปลี่ยน --" },
+                      { value: "__none__", label: "-- ไม่มีเพลย์ลิสต์ (ล้างค่า) --" },
+                      ...existingPlaylists.map(pl => ({ value: pl, label: pl })),
+                    ]}
+                  />
                 )}
                 <button className="btn btn-outline" onClick={() => { setBulkIsNewPlaylist(!bulkIsNewPlaylist); setBulkPlaylist(""); }} style={{ fontSize: 10, padding: "8px", height: "32px", whiteSpace: "nowrap" }}>
                   {bulkIsNewPlaylist ? "เลือกที่มี" : "+ พิมพ์เอง"}
@@ -438,15 +483,20 @@ function MediaForm({ item, setItem, onSave, onCancel, taxonomy, existingPlaylist
       <div className="card" style={{ padding: 24, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
         <Field label="ชื่อรายการ/ตอน *" span><input value={item.title || ""} onChange={e => set("title", e.target.value)} placeholder="เช่น ปรัชญาอิสลาม Ep.1" /></Field>
         <Field label="ประเภท">
-          <select value={item.type || "youtube"} onChange={e => set("type", e.target.value)}>
-            {(taxonomy.mediaTypes?.length ? taxonomy.mediaTypes : ["youtube", "spotify"]).map(type => {
+          <AppSelect
+            value={item.type || "youtube"}
+            onChange={val => set("type", val)}
+            ariaLabel="ประเภท"
+            fullWidth
+            radius={10}
+            options={(taxonomy.mediaTypes?.length ? taxonomy.mediaTypes : ["youtube", "spotify"]).map(type => {
               const id = typeof type === "string" ? type : type.id
               const label = typeof type === "string"
                 ? (type === "youtube" ? "YouTube" : type === "spotify" ? "Spotify" : type)
                 : (type.label || type.id)
-              return <option key={id} value={id}>{label}</option>
+              return { value: id, label }
             })}
-          </select>
+          />
         </Field>
         <Field label="จากช่อง"><input value={item.channel || ""} onChange={e => set("channel", e.target.value)} placeholder="เช่น Talib Club" /></Field>
         
@@ -455,10 +505,18 @@ function MediaForm({ item, setItem, onSave, onCancel, taxonomy, existingPlaylist
             {isNewPlaylist ? (
                <input value={item.series || ""} onChange={e => set("series", e.target.value)} placeholder="พิมพ์ชื่อเพลย์ลิสต์ใหม่ (และอย่าลืมไปตั้งค่าเพิ่มในเมนูหมวดตัวเลือกด้วยนะครับ)..." style={{ flex: 1 }} />
             ) : (
-               <select value={item.series || ""} onChange={e => set("series", e.target.value)} style={{ flex: 1 }}>
-                 <option value="">-- ไม่จัดลงเพลย์ลิสต์ --</option>
-                 {existingPlaylists.map(pl => <option key={pl} value={pl}>{pl}</option>)}
-               </select>
+               <AppSelect
+                 value={item.series || ""}
+                 onChange={val => set("series", val)}
+                 ariaLabel="เพลย์ลิสต์"
+                 radius={10}
+                 minMenuWidth={200}
+                 style={{ flex: 1, minWidth: 0 }}
+                 options={[
+                   { value: "", label: "-- ไม่จัดลงเพลย์ลิสต์ --" },
+                   ...existingPlaylists.map(pl => ({ value: pl, label: pl })),
+                 ]}
+               />
             )}
             <button className="btn btn-outline" onClick={() => { setIsNewPlaylist(!isNewPlaylist); set("series", ""); }} style={{ fontSize: 11, padding: "8px 12px", whiteSpace: "nowrap" }}>
               {isNewPlaylist ? "เลือกที่มีอยู่" : "+ สร้างพิมพ์เอง"}

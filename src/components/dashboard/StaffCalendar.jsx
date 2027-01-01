@@ -4,6 +4,7 @@ import { toast } from "react-hot-toast"
 import { db } from "../../lib/firebase.js"
 import { triggerPushNotification } from "../../utils/pushNotifications.js"
 import { confirmAction } from "../../utils/feedback.jsx"
+import AppSelect from "../AppSelect.jsx"
 
 const notifySuccess = (msg) => toast.success(msg)
 const notifyError = (msg) => toast.error(msg)
@@ -57,6 +58,10 @@ export default function StaffCalendar({ currentUser, staffTeam, sendBotNotificat
     e.preventDefault()
     if (!form.title) {
       notifyError("กรุณาระบุชื่องาน/เนื้อหา")
+      return
+    }
+    if (!form.assignee) {
+      notifyError("กรุณาเลือกผู้รับผิดชอบ")
       return
     }
     
@@ -248,13 +253,21 @@ export default function StaffCalendar({ currentUser, staffTeam, sendBotNotificat
                 <span className="label-text">เนื้อหา / ชื่องาน</span>
                 <input autoFocus required type="text" value={form.title} onChange={e => setForm({...form, title: e.target.value})} placeholder="เช่น บทความเรื่องตักวา" />
               </label>
-              <label>
-                <span className="label-text">ผู้รับผิดชอบ (การโพสต์)</span>
-                <select required value={form.assignee} onChange={e => setForm({...form, assignee: e.target.value})}>
-                  <option value="">-- เลือกผู้รับผิดชอบ --</option>
-                  {staffTeam.map(name => <option key={name} value={name}>{name}</option>)}
-                </select>
-              </label>
+              <div>
+                <span className="label-text" style={{ display: "block", marginBottom: 6 }}>ผู้รับผิดชอบ (การโพสต์)</span>
+                <AppSelect
+                  value={form.assignee}
+                  onChange={val => setForm({ ...form, assignee: val })}
+                  fullWidth
+                  radius={10}
+                  placeholder="-- เลือกผู้รับผิดชอบ --"
+                  ariaLabel="ผู้รับผิดชอบ (การโพสต์)"
+                  options={[
+                    { value: "", label: "-- เลือกผู้รับผิดชอบ --" },
+                    ...staffTeam.map(name => ({ value: name, label: name })),
+                  ]}
+                />
+              </div>
               <label>
                 <span className="label-text" style={{ marginBottom: 8, display: "block" }}>แพลตฟอร์ม</span>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>

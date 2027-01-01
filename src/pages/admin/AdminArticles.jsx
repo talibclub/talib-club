@@ -153,6 +153,7 @@ import { SURA_LIST } from "../../data/surahs.js"
 import { useContentCollection, useTaxonomySettings, bulkDeleteItems, bulkSaveItems } from "../../lib/contentStore.js"
 import { confirmAction, notifyError, notifySuccess } from "../../utils/feedback.jsx"
 import ContentStatusBanner from "../../components/ContentStatusBanner.jsx"
+import AppSelect from "../../components/AppSelect.jsx"
 import BroadcastModal from "./components/BroadcastModal.jsx"
 import { clampPage } from "../../utils/pagination.js"
 import { getDownloadURL, ref, uploadBytes, getStorage } from "firebase/storage"
@@ -499,45 +500,75 @@ export default function AdminArticles() {
       {/* ━━━ EXPANDABLE FILTERS ━━━ */}
       {showAdvanced && (
         <div style={{ background: "var(--bg2)", padding: "16px", borderRadius: 16, marginBottom: 24, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 12 }}>
-          <label style={{ display: "grid", gap: 6 }}>
+          <div style={{ display: "grid", gap: 6 }}>
             <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>ประเภท</span>
-            <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} style={{ background: "var(--card)", border: "none", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
-              <option value="all">-- ทุกประเภท --</option>
-              {(taxonomy.articleTypes || []).map(type => (
-                <option key={type.id} value={type.id}>{type.label}</option>
-              ))}
-            </select>
-          </label>
+            <AppSelect
+              value={typeFilter}
+              onChange={val => setTypeFilter(val)}
+              ariaLabel="ประเภทบทความ"
+              radius={10}
+              fullWidth
+              minMenuWidth={180}
+              style={{ background: "var(--card)" }}
+              options={[
+                { value: "all", label: "-- ทุกประเภท --" },
+                ...(taxonomy.articleTypes || []).map(type => ({ value: type.id, label: type.label })),
+              ]}
+            />
+          </div>
 
           {isSeriesType(typeFilter) && (
-            <label style={{ display: "grid", gap: 6 }}>
+            <div style={{ display: "grid", gap: 6 }}>
               <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>ซีรีส์</span>
-              <select value={seriesFilter} onChange={e => setSeriesFilter(e.target.value)} style={{ background: "var(--card)", border: "none", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
-                <option value="all">-- ทุกซีรีส์ --</option>
-                {(taxonomy.articleSeries || []).map(series => (
-                  <option key={series.id} value={series.id}>{series.name}</option>
-                ))}
-              </select>
-            </label>
+              <AppSelect
+                value={seriesFilter}
+                onChange={val => setSeriesFilter(val)}
+                ariaLabel="ซีรีส์บทความ"
+                radius={10}
+                fullWidth
+                minMenuWidth={180}
+                style={{ background: "var(--card)" }}
+                options={[
+                  { value: "all", label: "-- ทุกซีรีส์ --" },
+                  ...(taxonomy.articleSeries || []).map(series => ({ value: series.id, label: series.name })),
+                ]}
+              />
+            </div>
           )}
 
-          <label style={{ display: "grid", gap: 6 }}>
+          <div style={{ display: "grid", gap: 6 }}>
             <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>หมวดหมู่</span>
-            <select value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)} style={{ background: "var(--card)", border: "none", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
-              <option value="all">-- ทุกหมวดหมู่ --</option>
-              {(taxonomy.articleCategories || []).map(cat => (
-                <option key={cat.id} value={cat.id}>{cat.label}</option>
-              ))}
-            </select>
-          </label>
+            <AppSelect
+              value={categoryFilter}
+              onChange={val => setCategoryFilter(val)}
+              ariaLabel="หมวดหมู่บทความ"
+              radius={10}
+              fullWidth
+              minMenuWidth={180}
+              style={{ background: "var(--card)" }}
+              options={[
+                { value: "all", label: "-- ทุกหมวดหมู่ --" },
+                ...(taxonomy.articleCategories || []).map(cat => ({ value: cat.id, label: cat.label })),
+              ]}
+            />
+          </div>
 
-          <label style={{ display: "grid", gap: 6 }}>
+          <div style={{ display: "grid", gap: 6 }}>
             <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>การเรียงลำดับ</span>
-            <select value={sortOrder} onChange={e => setSortOrder(e.target.value)} style={{ background: "var(--card)", border: "none", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
-              <option value="newest">ใหม่ไปเก่า</option>
-              <option value="oldest">เก่าไปใหม่</option>
-            </select>
-          </label>
+            <AppSelect
+              value={sortOrder}
+              onChange={val => setSortOrder(val)}
+              ariaLabel="การเรียงลำดับ"
+              radius={10}
+              fullWidth
+              minMenuWidth={160}
+              style={{ background: "var(--card)" }}
+              options={[
+                { value: "newest", label: "ใหม่ไปเก่า" },
+                { value: "oldest", label: "เก่าไปใหม่" },
+              ]}
+            />
+          </div>
         </div>
       )}
 
@@ -567,33 +598,63 @@ export default function AdminArticles() {
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, alignItems: "flex-end" }}>
-            <label style={{ display: "grid", gap: 4 }}>
+            <div style={{ display: "grid", gap: 4 }}>
               <span style={{ fontSize: 11, color: "var(--t2)" }}>เปลี่ยนประเภท</span>
-              <select value={bulkType} onChange={e => {
-                setBulkType(e.target.value);
-                if (!isSeriesType(e.target.value)) setBulkSeries("");
-              }} style={{ fontSize: 12, padding: "6px 10px", background: "var(--card)" }}>
-                <option value="">-- ไม่เปลี่ยน --</option>
-                {(taxonomy.articleTypes || []).map(type => <option key={type.id} value={type.id}>{type.label}</option>)}
-              </select>
-            </label>
+              <AppSelect
+                value={bulkType}
+                onChange={val => {
+                  setBulkType(val);
+                  if (!isSeriesType(val)) setBulkSeries("");
+                }}
+                ariaLabel="เปลี่ยนประเภท"
+                size="sm"
+                radius={8}
+                fullWidth
+                minMenuWidth={180}
+                style={{ background: "var(--card)" }}
+                options={[
+                  { value: "", label: "-- ไม่เปลี่ยน --" },
+                  ...(taxonomy.articleTypes || []).map(type => ({ value: type.id, label: type.label })),
+                ]}
+              />
+            </div>
 
-            <label style={{ display: "grid", gap: 4 }}>
+            <div style={{ display: "grid", gap: 4 }}>
               <span style={{ fontSize: 11, color: "var(--t2)" }}>เปลี่ยนหมวดหมู่</span>
-              <select value={bulkCategory} onChange={e => setBulkCategory(e.target.value)} style={{ fontSize: 12, padding: "6px 10px", background: "var(--card)" }}>
-                <option value="">-- ไม่เปลี่ยน --</option>
-                {(taxonomy.articleCategories || []).map(cat => <option key={cat.id} value={cat.id}>{cat.label}</option>)}
-              </select>
-            </label>
+              <AppSelect
+                value={bulkCategory}
+                onChange={val => setBulkCategory(val)}
+                ariaLabel="เปลี่ยนหมวดหมู่"
+                size="sm"
+                radius={8}
+                fullWidth
+                minMenuWidth={180}
+                style={{ background: "var(--card)" }}
+                options={[
+                  { value: "", label: "-- ไม่เปลี่ยน --" },
+                  ...(taxonomy.articleCategories || []).map(cat => ({ value: cat.id, label: cat.label })),
+                ]}
+              />
+            </div>
 
             {isSeriesType(bulkType) && (
-              <label style={{ display: "grid", gap: 4 }}>
+              <div style={{ display: "grid", gap: 4 }}>
                 <span style={{ fontSize: 11, color: "var(--t2)" }}>ย้ายเข้าซีรีส์</span>
-                <select value={bulkSeries} onChange={e => setBulkSeries(e.target.value)} style={{ fontSize: 12, padding: "6px 10px", background: "var(--card)" }}>
-                  <option value="">-- เลือกซีรีส์ --</option>
-                  {(taxonomy.articleSeries || []).map(series => <option key={series.id} value={series.id}>{series.name}</option>)}
-                </select>
-              </label>
+                <AppSelect
+                  value={bulkSeries}
+                  onChange={val => setBulkSeries(val)}
+                  ariaLabel="ย้ายเข้าซีรีส์"
+                  size="sm"
+                  radius={8}
+                  fullWidth
+                  minMenuWidth={180}
+                  style={{ background: "var(--card)" }}
+                  options={[
+                    { value: "", label: "-- เลือกซีรีส์ --" },
+                    ...(taxonomy.articleSeries || []).map(series => ({ value: series.id, label: series.name })),
+                  ]}
+                />
+              </div>
             )}
 
             <label style={{ display: "grid", gap: 4 }}>
@@ -1125,24 +1186,41 @@ function ArticleForm({ item, setItem, onSave, onCancel, taxonomy, busy, articles
           <div style={{ padding: 24, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
         <Field label="ชื่อบทความ *" span><input value={item.title || ""} onChange={e => set("title", e.target.value)} placeholder="ชื่อบทความ" /></Field>
         <Field label="ประเภท">
-          <select value={item.type || "general"} onChange={e => set("type", e.target.value)}>
-            {(taxonomy.articleTypes || []).map(type => <option key={type.id} value={type.id}>{type.label}</option>)}
-          </select>
+          <AppSelect
+            value={item.type || "general"}
+            onChange={val => set("type", val)}
+            ariaLabel="ประเภท"
+            fullWidth
+            radius={10}
+            options={(taxonomy.articleTypes || []).map(type => ({ value: type.id, label: type.label }))}
+          />
         </Field>
         <Field label="หมวดหมู่">
-          <select value={item.category || ""} onChange={e => set("category", e.target.value)}>
-            {(taxonomy.articleCategories || []).map(category => <option key={category.id} value={category.id}>{category.label}</option>)}
-          </select>
+          <AppSelect
+            value={item.category || ""}
+            onChange={val => set("category", val)}
+            ariaLabel="หมวดหมู่"
+            fullWidth
+            radius={10}
+            options={(taxonomy.articleCategories || []).map(category => ({ value: category.id, label: category.label }))}
+          />
         </Field>
 
         {/* เช็คประเภทซีรีส์ให้ยืดหยุ่นขึ้น */}
         {isSeriesType(item.type) && (
           <>
             <Field label="ซีรีส์">
-              <select value={item.seriesId || ""} onChange={e => set("seriesId", e.target.value)}>
-                <option value="">เลือกซีรีส์</option>
-                {(taxonomy.articleSeries || []).map(series => <option key={series.id} value={series.id}>{series.name}</option>)}
-              </select>
+              <AppSelect
+                value={item.seriesId || ""}
+                onChange={val => set("seriesId", val)}
+                ariaLabel="ซีรีส์"
+                fullWidth
+                radius={10}
+                options={[
+                  { value: "", label: "เลือกซีรีส์" },
+                  ...(taxonomy.articleSeries || []).map(series => ({ value: series.id, label: series.name })),
+                ]}
+              />
             </Field>
             <Field label="ตอนที่"><input type="number" value={item.part || ""} onChange={e => set("part", e.target.value)} min="1" /></Field>
           </>

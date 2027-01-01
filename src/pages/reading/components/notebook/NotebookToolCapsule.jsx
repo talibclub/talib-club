@@ -8,6 +8,7 @@ import MindmapStylePicker from './MindmapStylePicker.jsx';
 import { MINDMAP_STYLES } from './mindmap.js';
 import { LASSO_KINDS, TOOLS_WITH_OPTIONS, DEFAULT_LASSO_FILTER } from './notebookConstants.js';
 import { PEN_TYPES, EXTRA_TOOLS, TOOL_GROUPS, WRITE_MODES, ACTION_TOOLS, readWriteMode, WRITE_MODE_KEY } from './notebookTools.js';
+import AppSelect from "../../../../components/AppSelect.jsx";
 
 // The floating tool capsule at the bottom of the notebook: pen/eraser/shape
 // pickers and every tool's options popover.
@@ -613,15 +614,18 @@ export default function NotebookToolCapsule({ ui }) {
                      };
                      return (
                        <>
-                          <select
+                          <AppSelect
                             value={textStyle.fontFamily}
-                            onChange={(e) => setStyle({ fontFamily: e.target.value }, { fontFamily: e.target.value })}
-                            style={{ flexShrink: 0, height: 30, borderRadius: 999, border: `1px solid ${HW.hairline}`, background: 'white', color: HW.text, fontSize: 12, padding: '0 10px', cursor: 'pointer', fontFamily: textStyle.fontFamily, outline: 'none' }}
-                          >
-                            {FONT_OPTIONS.map(f => (
-                              <option key={f.value} value={f.value} style={{ fontFamily: f.value }}>{f.label}</option>
-                            ))}
-                          </select>
+                            onChange={(val) => setStyle({ fontFamily: val }, { fontFamily: val })}
+                            size="sm"
+                            radius={8}
+                            preferUp
+                            minMenuWidth={140}
+                            ariaLabel="เลือกฟอนต์"
+                            title="เลือกฟอนต์"
+                            style={{ flexShrink: 0, height: 30, border: `1px solid ${HW.hairline}`, background: 'white', color: HW.text, fontSize: 12, fontFamily: textStyle.fontFamily, maxWidth: 124 }}
+                            options={FONT_OPTIONS.map(f => ({ value: f.value, label: f.label }))}
+                          />
 
                           <div style={{ width: 1, background: HW.hairline, height: 20, flexShrink: 0 }}></div>
 

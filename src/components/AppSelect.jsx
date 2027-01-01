@@ -11,6 +11,7 @@ export default function AppSelect({
   options = [],
   onChange,
   ariaLabel,
+  title,
   icon,
   placeholder = "เลือก...",
   size = "md", // "sm" | "md"
@@ -18,17 +19,19 @@ export default function AppSelect({
   align = "left", // "left" | "right"
   preferUp = false,
   fullWidth = false,
+  disabled = false,
   radius = 999,
   maxWidth,
-  minMenuWidth = 200,
+  minMenuWidth = 180,
   className = "",
+  style,
 }) {
   const [open, setOpen] = useState(false)
   const [menuPos, setMenuPos] = useState(null)
   const triggerRef = useRef(null)
   const menuRef = useRef(null)
 
-  const selected = options.find((o) => String(o.value) === String(value)) || options[0]
+  const selected = options.find((o) => String(o.value) === String(value ?? "")) || null
 
   const computePosition = () => {
     const el = triggerRef.current
@@ -114,12 +117,14 @@ export default function AppSelect({
     alignItems: "center",
     justifyContent: "space-between",
     gap: 7,
-    cursor: "pointer",
+    cursor: disabled ? "not-allowed" : "pointer",
+    opacity: disabled ? 0.55 : 1,
     width: fullWidth ? "100%" : "auto",
     maxWidth: maxWidth || "100%",
     minWidth: 0,
     boxShadow: open && !isGlass ? "0 0 0 3px var(--teal-bg)" : "none",
     transition: "border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease",
+    ...(style || {}),
   }
 
   return (
@@ -127,11 +132,16 @@ export default function AppSelect({
       <button
         ref={triggerRef}
         type="button"
+        disabled={disabled}
         className={className}
         aria-label={ariaLabel}
+        title={title}
         aria-haspopup="listbox"
         aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
+        onClick={(e) => {
+          e.stopPropagation()
+          if (!disabled) setOpen((v) => !v)
+        }}
         style={triggerStyle}
       >
         <span style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0, flex: 1 }}>

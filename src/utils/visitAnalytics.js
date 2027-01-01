@@ -76,6 +76,12 @@ export function classifyVisitActivity(rawPath = "/") {
     "library": { category: "library", label: "เข้าห้องสมุด", icon: "ti-books", color: "#d97706" },
     "library-detail": { category: "library", label: "ดูหนังสือ/PDF", icon: "ti-file-download", color: "#d97706" },
     "download": { category: "downloads", label: "ดาวน์โหลดไฟล์", icon: "ti-download", color: "#0f766e" },
+    "outbound": {
+      category: "outbound",
+      label: clean.includes("almaktabah") ? "คลิกลิงก์ อัลมักตะบะฮ์ อัษรียะฮ์" : "คลิกลิงก์ภายนอก",
+      icon: "ti-external-link",
+      color: "#0f6e56",
+    },
     "media": { category: "media", label: "เข้าคลังมีเดีย", icon: "ti-player-play", color: "#e05555" },
     "media-detail": { category: "media", label: "รับชมมีเดีย", icon: "ti-brand-youtube", color: "#e05555" },
     "video-search": { category: "media", label: "ค้นคลิปบรรยาย", icon: "ti-search", color: "#0f766e" },

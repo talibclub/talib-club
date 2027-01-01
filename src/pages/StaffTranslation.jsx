@@ -5,6 +5,7 @@ import { db } from "../lib/firebase.js"
 import { confirmAction, notifyError, notifySuccess } from "../utils/feedback.jsx"
 import { buildPageRange } from "../utils/pagination.js"
 import { TRANSLATION_SOURCES, TRANSLATION_SOURCE_MAP, detectSourceFromUrl } from "../data/translationSources.js"
+import AppSelect from "../components/AppSelect.jsx"
 
 const COLLECTION = "translation_abuiyaad"
 const PUBLIC_COLLECTION = "content_translations"
@@ -809,16 +810,16 @@ export default function StaffTranslation({ authState, go }) {
       {(showTools || scraping || batchTranslating) && (
         <div className="card st-tools-panel">
           <div className="st-tools-row">
-            <select
+            <AppSelect
               className="filter-select"
               value={scrapeSourceId}
-              onChange={e => setScrapeSourceId(e.target.value)}
+              onChange={val => setScrapeSourceId(val)}
               disabled={scraping || batchTranslating}
-            >
-              {TRANSLATION_SOURCES.map(s => (
-                <option key={s.id} value={s.id}>{s.label}</option>
-              ))}
-            </select>
+              fullWidth
+              radius={10}
+              ariaLabel="เลือกเว็บไซต์สำหรับกวาดบทความ"
+              options={TRANSLATION_SOURCES.map(s => ({ value: s.id, label: s.label }))}
+            />
             <button type="button" className="st-ctrl-btn is-primary" onClick={runScrape} disabled={scraping || batchTranslating}>
               <i className={`ti ${scraping ? "ti-loader-2 spin" : "ti-refresh"}`} />
               <span>{scraping ? `กำลังกวาด... ${scrapeProgress}%` : "กวาดบทความ"}</span>
@@ -892,27 +893,35 @@ export default function StaffTranslation({ authState, go }) {
           />
         </div>
         <div className="st-filter-controls">
-          <select
+          <AppSelect
             className="filter-select"
             value={sourceFilter}
-            onChange={e => setSourceFilter(e.target.value)}
-          >
-            <option value="all">ทุกเว็บไซต์ ({total})</option>
-            {TRANSLATION_SOURCES.map(s => {
-              const cnt = items.filter(i => (i.sourceId || detectSourceFromUrl(i.url).id) === s.id).length
-              return cnt > 0 ? <option key={s.id} value={s.id}>{s.shortLabel} ({cnt})</option> : null
-            })}
-          </select>
-          <select
+            onChange={val => setSourceFilter(val)}
+            fullWidth
+            radius={10}
+            ariaLabel="กรองตามเว็บไซต์"
+            options={[
+              { value: "all", label: `ทุกเว็บไซต์ (${total})` },
+              ...TRANSLATION_SOURCES.flatMap(s => {
+                const cnt = items.filter(i => (i.sourceId || detectSourceFromUrl(i.url).id) === s.id).length
+                return cnt > 0 ? [{ value: s.id, label: `${s.shortLabel} (${cnt})` }] : []
+              }),
+            ]}
+          />
+          <AppSelect
             className="filter-select"
             value={pageSize}
-            onChange={e => setPageSize(Number(e.target.value))}
-            aria-label="จำนวนรายการต่อหน้า"
-          >
-            <option value={10}>10 / หน้า</option>
-            <option value={20}>20 / หน้า</option>
-            <option value={50}>50 / หน้า</option>
-          </select>
+            onChange={val => setPageSize(Number(val))}
+            fullWidth
+            radius={10}
+            minMenuWidth={120}
+            ariaLabel="จำนวนรายการต่อหน้า"
+            options={[
+              { value: 10, label: "10 / หน้า" },
+              { value: 20, label: "20 / หน้า" },
+              { value: 50, label: "50 / หน้า" },
+            ]}
+          />
           <button
             type="button"
             className={`st-ctrl-btn ${myTasksOnly ? "is-active" : ""}`}

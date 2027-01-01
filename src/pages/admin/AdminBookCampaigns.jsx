@@ -8,6 +8,7 @@ import BroadcastModal from "./components/BroadcastModal.jsx"
 import { triggerPushNotification } from "../../utils/pushNotifications.js"
 import CampaignRegistrationsViewer from "./CampaignRegistrationsViewer.jsx"
 import { getNextSequenceId } from "../../lib/contentStore/hooks.js"
+import AppSelect from "../../components/AppSelect.jsx"
 
 export default function AdminBookCampaigns() {
   const [campaigns, setCampaigns] = useState([])
@@ -244,10 +245,18 @@ export default function AdminBookCampaigns() {
             </label>
             <label>
               <span className="label-text">สถานะแคมเปญ</span>
-              <select value={formData.status} onChange={e => setFormData({...formData, status: e.target.value})}>
-                <option value="active">เปิดรับลงทะเบียน (Active)</option>
-                <option value="closed">ปิดรับลงทะเบียน (Closed)</option>
-              </select>
+              <AppSelect
+                value={formData.status}
+                onChange={val => setFormData({...formData, status: val})}
+                ariaLabel="สถานะแคมเปญ"
+                fullWidth
+                radius={10}
+                style={{ background: "var(--card)" }}
+                options={[
+                  { value: "active", label: "เปิดรับลงทะเบียน (Active)" },
+                  { value: "closed", label: "ปิดรับลงทะเบียน (Closed)" },
+                ]}
+              />
             </label>
           </div>
 

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react"
 import { useContentCollection } from "../../lib/contentStore.js"
 import { confirmAction, notifyError, notifySuccess } from "../../utils/feedback.jsx"
+import AppSelect from "../../components/AppSelect.jsx"
 
 export default function AdminDraftList({ title, collectionName, initialItems = [], fields = [], emptyItem = {} }) {
   const { items, loading, error, saveItem, deleteItem, isUsingFallback } = useContentCollection(collectionName, initialItems)
@@ -74,13 +75,17 @@ export default function AdminDraftList({ title, collectionName, initialItems = [
               {field.type === "textarea" ? (
                 <textarea rows={field.rows || 4} value={editing[field.key] || ""} onChange={e => setEditing({ ...editing, [field.key]: e.target.value })} />
               ) : field.type === "select" ? (
-                <select value={editing[field.key] || ""} onChange={e => setEditing({ ...editing, [field.key]: e.target.value })}>
-                  {(field.options || []).map(option => {
-                    const value = typeof option === "object" ? option.value : option
-                    const label = typeof option === "object" ? option.label : option
-                    return <option key={value} value={value}>{label}</option>
-                  })}
-                </select>
+                <AppSelect
+                  value={editing[field.key] || ""}
+                  onChange={(val) => setEditing({ ...editing, [field.key]: val })}
+                  ariaLabel={field.label}
+                  fullWidth
+                  radius={10}
+                  options={(field.options || []).map((option) => ({
+                    value: typeof option === "object" ? option.value : option,
+                    label: typeof option === "object" ? option.label : option,
+                  }))}
+                />
               ) : (
                 <input type={field.type || "text"} value={editing[field.key] || ""} onChange={e => setEditing({ ...editing, [field.key]: e.target.value })} />
               )}

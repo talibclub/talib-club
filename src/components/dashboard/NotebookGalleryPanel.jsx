@@ -4,6 +4,7 @@ import { db } from "../../lib/firebase.js";
 import toast from "react-hot-toast";
 import { confirmAction } from "../../utils/feedback.jsx";
 import ProNotebook from "../../pages/reading/components/ProNotebook.jsx";
+import AppSelect from "../AppSelect.jsx";
 
 const COVER_GRADIENTS = {
   red: "linear-gradient(135deg, #ef4444, #b91c1c)",
@@ -365,15 +366,19 @@ export default function NotebookGalleryPanel({ authState, setView }) {
                 </button>
               )}
             </div>
-            <select
+            <AppSelect
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
-              className="notebook-sort-select"
-              aria-label="เรียงลำดับสมุดโน้ต"
-            >
-              <option value="recent">อัปเดตล่าสุด</option>
-              <option value="title">เรียงตามชื่อ (ก-ฮ)</option>
-            </select>
+              onChange={setSortBy}
+              ariaLabel="เรียงลำดับสมุดโน้ต"
+              icon="ti-arrows-sort"
+              radius={10}
+              align="right"
+              minMenuWidth={165}
+              options={[
+                { value: "recent", label: "อัปเดตล่าสุด" },
+                { value: "title", label: "เรียงตามชื่อ (ก-ฮ)" },
+              ]}
+            />
             <div style={{ display: "inline-flex", borderRadius: 10, border: "0.5px solid var(--br)", overflow: "hidden", background: "var(--card)" }}>
               <button
                 type="button"

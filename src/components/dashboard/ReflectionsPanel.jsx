@@ -5,6 +5,7 @@ import toast from 'react-hot-toast'
 import { useContentCollection, useUserCollection } from "../../lib/contentStore.js"
 import { confirmAction } from "../../utils/feedback.jsx"
 import { BOOKS } from "../../data/index.js"
+import AppSelect from "../AppSelect.jsx"
 
 export default function ReflectionsPanel({ authState, setView, theme }) {
   const uid = authState?.user?.uid
@@ -295,15 +296,19 @@ export default function ReflectionsPanel({ authState, setView, theme }) {
                   style={{ paddingLeft: 36, width: "100%", height: 38 }}
                 />
               </div>
-              <select
+              <AppSelect
                 value={sortOrder}
-                onChange={(e) => setSortOrder(e.target.value)}
-                aria-label="เรียงลำดับข้อคิด"
-                style={{ height: 38, padding: "0 12px", borderRadius: 10, border: "0.5px solid var(--br)", background: "var(--bg2)", color: "var(--text)", fontSize: 12.5 }}
-              >
-                <option value="newest">ล่าสุดก่อน</option>
-                <option value="oldest">เก่าสุดก่อน</option>
-              </select>
+                onChange={setSortOrder}
+                ariaLabel="เรียงลำดับข้อคิด"
+                icon="ti-arrows-sort"
+                radius={10}
+                align="right"
+                minMenuWidth={150}
+                options={[
+                  { value: "newest", label: "ล่าสุดก่อน" },
+                  { value: "oldest", label: "เก่าสุดก่อน" },
+                ]}
+              />
             </div>
 
             {filteredNotes.length === 0 ? (

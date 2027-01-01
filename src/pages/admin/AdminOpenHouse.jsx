@@ -4,6 +4,7 @@ import { db } from "../../lib/firebase.js"
 import { toast } from "react-hot-toast"
 import { confirmAction } from "../../utils/feedback.jsx"
 import { OPENHOUSE_BOOTHS, normalizeFirestoreBooth } from "../../data/openhouse.js"
+import AppSelect from "../../components/AppSelect.jsx"
 
 const notifySuccess = (msg) => toast.success(msg)
 const notifyError = (msg) => toast.error(msg)
@@ -422,13 +423,21 @@ export default function AdminOpenHouse() {
                 </label>
                 <label>
                   <span className="label-text">ภาษาหลัก</span>
-                  <select value={boothForm.language} onChange={e => setBoothForm({...boothForm, language: e.target.value})}>
-                    <option value="Thai">ภาษาไทย</option>
-                    <option value="English">ภาษาอังกฤษ</option>
-                    <option value="Arabic">ภาษาอาหรับ</option>
-                    <option value="Indonesian">ภาษาอินโด</option>
-                    <option value="Malay">ภาษามลายู</option>
-                  </select>
+                  <AppSelect
+                    value={boothForm.language}
+                    onChange={val => setBoothForm({...boothForm, language: val})}
+                    ariaLabel="ภาษาหลัก"
+                    fullWidth
+                    radius={10}
+                    style={{ background: "var(--card)" }}
+                    options={[
+                      { value: "Thai", label: "ภาษาไทย" },
+                      { value: "English", label: "ภาษาอังกฤษ" },
+                      { value: "Arabic", label: "ภาษาอาหรับ" },
+                      { value: "Indonesian", label: "ภาษาอินโด" },
+                      { value: "Malay", label: "ภาษามลายู" },
+                    ]}
+                  />
                 </label>
               </div>
               <label style={{ marginTop: 12, display: "block" }}>

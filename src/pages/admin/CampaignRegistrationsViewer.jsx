@@ -4,6 +4,7 @@ import { db } from "../../lib/firebase.js"
 import { trackingDb } from "../../lib/trackingFirebase.js"
 import toast from "react-hot-toast"
 import { confirmAction, promptAction } from "../../utils/feedback.jsx"
+import AppSelect from "../../components/AppSelect.jsx"
 
 export default function CampaignRegistrationsViewer({ campaign, onBack }) {
   const [registrations, setRegistrations] = useState([])
@@ -401,14 +402,22 @@ export default function CampaignRegistrationsViewer({ campaign, onBack }) {
 
       <div className="card" style={{ padding: 24 }}>
         <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 16, marginBottom: 20 }}>
-          <div style={{ display: "flex", gap: 8 }}>
-            <select className="inp" value={filter} onChange={e => setFilter(e.target.value)} style={{ minWidth: 150 }}>
-              <option value="all">สถานะทั้งหมด</option>
-              <option value="submitted">รอตรวจสอบสลิป</option>
-              <option value="approved">อนุมัติแล้ว</option>
-              <option value="shipped">จัดส่งแล้ว</option>
-              <option value="rejected">ปฏิเสธ</option>
-            </select>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <AppSelect
+              value={filter}
+              onChange={setFilter}
+              ariaLabel="กรองสถานะผู้ลงทะเบียน"
+              icon="ti-filter"
+              radius={10}
+              minMenuWidth={170}
+              options={[
+                { value: "all", label: "สถานะทั้งหมด" },
+                { value: "submitted", label: "รอตรวจสอบสลิป" },
+                { value: "approved", label: "อนุมัติแล้ว" },
+                { value: "shipped", label: "จัดส่งแล้ว" },
+                { value: "rejected", label: "ปฏิเสธ" },
+              ]}
+            />
             <input 
               type="text" 
               className="inp" 

@@ -3,6 +3,7 @@ import { collection, deleteDoc, doc, getDocs, orderBy, query, updateDoc } from "
 import toast from "react-hot-toast"
 import { db } from "../../lib/firebase.js"
 import { confirmAction } from "../../utils/feedback.jsx"
+import AppSelect from "../../components/AppSelect.jsx"
 
 const TYPE_META = {
   feature: { label: "เสนอฟีเจอร์", icon: "ti-bulb", color: "var(--teal)" },
@@ -92,27 +93,35 @@ export default function AdminFeedback() {
       </div>
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 18 }}>
-        <select
+        <AppSelect
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          style={{ padding: "8px 12px", borderRadius: 10, border: "0.5px solid var(--br)", background: "var(--card)", color: "var(--text)", fontSize: 13 }}
-        >
-          <option value="all">ทุกสถานะ</option>
-          <option value="open">รอดำเนินการ</option>
-          <option value="in_progress">กำลังปรับปรุง</option>
-          <option value="done">ดำเนินการแล้ว</option>
-        </select>
-        <select
+          onChange={setStatusFilter}
+          ariaLabel="กรองตามสถานะ"
+          icon="ti-filter"
+          radius={10}
+          minMenuWidth={170}
+          options={[
+            { value: "all", label: "ทุกสถานะ" },
+            { value: "open", label: "รอดำเนินการ" },
+            { value: "in_progress", label: "กำลังปรับปรุง" },
+            { value: "done", label: "ดำเนินการแล้ว" },
+          ]}
+        />
+        <AppSelect
           value={typeFilter}
-          onChange={(e) => setTypeFilter(e.target.value)}
-          style={{ padding: "8px 12px", borderRadius: 10, border: "0.5px solid var(--br)", background: "var(--card)", color: "var(--text)", fontSize: 13 }}
-        >
-          <option value="all">ทุกหมวดหมู่</option>
-          <option value="feature">เสนอฟีเจอร์ใหม่</option>
-          <option value="bug">แจ้งบั๊ก / ปัญหา</option>
-          <option value="ux">หน้าตา / UX</option>
-          <option value="other">อื่นๆ</option>
-        </select>
+          onChange={setTypeFilter}
+          ariaLabel="กรองตามหมวดหมู่"
+          icon="ti-category"
+          radius={10}
+          minMenuWidth={180}
+          options={[
+            { value: "all", label: "ทุกหมวดหมู่" },
+            { value: "feature", label: "เสนอฟีเจอร์ใหม่" },
+            { value: "bug", label: "แจ้งบั๊ก / ปัญหา" },
+            { value: "ux", label: "หน้าตา / UX" },
+            { value: "other", label: "อื่นๆ" },
+          ]}
+        />
       </div>
 
       {loading ? (
@@ -144,15 +153,20 @@ export default function AdminFeedback() {
                   </div>
 
                   <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <select
+                    <AppSelect
                       value={item.status || "open"}
-                      onChange={(e) => handleStatusChange(item.id, e.target.value)}
-                      style={{ padding: "5px 10px", borderRadius: 8, border: "0.5px solid var(--br)", background: "var(--bg2)", color: "var(--text)", fontSize: 12 }}
-                    >
-                      <option value="open">รอดำเนินการ</option>
-                      <option value="in_progress">กำลังปรับปรุง</option>
-                      <option value="done">ดำเนินการแล้ว</option>
-                    </select>
+                      onChange={(val) => handleStatusChange(item.id, val)}
+                      ariaLabel="เปลี่ยนสถานะข้อเสนอแนะ"
+                      size="sm"
+                      radius={8}
+                      align="right"
+                      minMenuWidth={155}
+                      options={[
+                        { value: "open", label: "รอดำเนินการ" },
+                        { value: "in_progress", label: "กำลังปรับปรุง" },
+                        { value: "done", label: "ดำเนินการแล้ว" },
+                      ]}
+                    />
                     <button
                       type="button"
                       onClick={() => handleDelete(item.id)}

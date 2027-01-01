@@ -5,6 +5,7 @@ import { toast } from "react-hot-toast"
 import { db, app } from "../../lib/firebase.js"
 import { triggerPushNotification } from "../../utils/pushNotifications.js"
 import { confirmAction } from "../../utils/feedback.jsx"
+import AppSelect from "../AppSelect.jsx"
 
 const notifySuccess = (msg) => toast.success(msg)
 const notifyError = (msg) => toast.error(msg)
@@ -229,13 +230,21 @@ export default function StaffTasks({ currentUser, staffTeam, sendBotNotification
               <span className="label-text">หัวข้องาน *</span>
               <input required type="text" value={form.title} onChange={e => setForm({...form, title: e.target.value})} placeholder="เช่น แปลบทที่ 1" />
             </label>
-            <label>
-              <span className="label-text">ผู้รับผิดชอบ *</span>
-              <select required value={form.assignee} onChange={e => setForm({...form, assignee: e.target.value})}>
-                <option value="">-- เลือกผู้รับผิดชอบ --</option>
-                {staffTeam.map(name => <option key={name} value={name}>{name}</option>)}
-              </select>
-            </label>
+            <div>
+              <span className="label-text" style={{ display: "block", marginBottom: 6 }}>ผู้รับผิดชอบ *</span>
+              <AppSelect
+                value={form.assignee}
+                onChange={val => setForm({ ...form, assignee: val })}
+                fullWidth
+                radius={10}
+                placeholder="-- เลือกผู้รับผิดชอบ --"
+                ariaLabel="ผู้รับผิดชอบ"
+                options={[
+                  { value: "", label: "-- เลือกผู้รับผิดชอบ --" },
+                  ...staffTeam.map(name => ({ value: name, label: name })),
+                ]}
+              />
+            </div>
           </div>
           <div className="grid2" style={{ marginTop: 12 }}>
             <label>
@@ -286,14 +295,19 @@ export default function StaffTasks({ currentUser, staffTeam, sendBotNotification
                 </div>
                 <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
                   <span className={`badge ${isDone ? "badge-green" : "badge-teal"}`}>{isDone ? "เสร็จสิ้น" : "กำลังดำเนินการ"}</span>
-                  <select 
-                    value={task.status} 
-                    onChange={(e) => handleUpdateStatus(task, e.target.value)}
-                    style={{ fontSize: 12, padding: "4px 8px" }}
-                  >
-                    <option value="IN_PROGRESS">กำลังดำเนินการ</option>
-                    <option value="DONE">เสร็จสิ้น</option>
-                  </select>
+                  <AppSelect
+                    value={task.status}
+                    onChange={(val) => handleUpdateStatus(task, val)}
+                    size="sm"
+                    radius={10}
+                    align="right"
+                    minMenuWidth={150}
+                    ariaLabel="สถานะงาน"
+                    options={[
+                      { value: "IN_PROGRESS", label: "กำลังดำเนินการ" },
+                      { value: "DONE", label: "เสร็จสิ้น" },
+                    ]}
+                  />
                   <button onClick={() => handleDeleteTask(task.id)} style={{ background: "none", border: "none", color: "var(--red)", cursor: "pointer" }}><i className="ti ti-trash"></i></button>
                 </div>
               </div>

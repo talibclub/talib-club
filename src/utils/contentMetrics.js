@@ -116,3 +116,47 @@ export async function logFileDownload({ id, title = "", type = "book", user = nu
     console.error("logFileDownload failed:", err)
   }
 }
+
+/**
+ * Records an outbound partner link click (e.g. Al-Maktabah Al-Athariyah) in `site_visits`
+ * so staff can track which members clicked the external link in AdminDashboard.
+ */
+export async function logExternalLinkClick({ id = "almaktabah", label = "อัลมักตะบะฮ์ อัษรียะฮ์", source = "library", user = null, displayNameOverride = "" } = {}) {
+  const safeId = String(id || "partner").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48)
+  const safeSource = String(source || "web").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32)
+  const prefix = `/outbound/${safeId}?from=${safeSource}`
+  let rawLabel = String(label || "").trim()
+  let path = prefix
+  if (rawLabel) {
+    while (rawLabel.length > 0) {
+      const candidate = `${prefix}&label=${encodeURIComponent(rawLabel)}`
+      if (candidate.length <= 248) {
+        path = candidate
+        break
+      }
+      rawLabel = rawLabel.slice(0, Math.max(0, rawLabel.length - 6))
+    }
+  }
+
+  const ua = typeof navigator !== "undefined" ? String(navigator.userAgent || "").slice(0, 500) : "unknown"
+  const uid = user?.uid ? String(user.uid).slice(0, 120) : "unknown"
+  const displayName = (displayNameOverride || user?.displayName)
+    ? String(displayNameOverride || user.displayName).slice(0, 240)
+    : user?.uid
+      ? String(user.email?.split("@")[0] || "สมาชิก").slice(0, 240)
+      : "ผู้เยี่ยมชมทั่วไป"
+  const email = user?.email ? String(user.email).slice(0, 240) : "-"
+
+  try {
+    await addDoc(collection(db, "site_visits"), {
+      createdAt: serverTimestamp(),
+      userAgent: ua,
+      path,
+      uid,
+      displayName,
+      email,
+    })
+  } catch (err) {
+    console.error("logExternalLinkClick failed:", err)
+  }
+}

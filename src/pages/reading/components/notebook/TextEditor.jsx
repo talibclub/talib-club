@@ -7,6 +7,7 @@ import { filterSlashCommands, matchSlashCommand } from './slashCommands.js';
 import { filterPages, matchWikiLink } from './wikiLinks.js';
 import SlashMenu from './SlashMenu.jsx';
 import { formatShortcut, textRowHeight } from './textLayout.js';
+import AppSelect from "../../../../components/AppSelect.jsx";
 
 // WYSIWYG in-place editor for a text object with PER-LINE formatting.
 //
@@ -632,14 +633,18 @@ export default function TextEditor({ x, y, scale, t, textareaRef, onChange, onLi
       className="hide-scroll"
       onWheel={(e) => { const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; if (d) e.currentTarget.scrollLeft += d; }}
       ref={barRef}>
-        <select
+        <AppSelect
           value={fontFamily}
-          onChange={(e) => { onFont(e.target.value); setTimeout(() => edRef.current?.focus(), 0); }}
+          onChange={(val) => { onFont(val); setTimeout(() => edRef.current?.focus(), 0); }}
+          size="sm"
+          radius={8}
+          minMenuWidth={130}
+          maxWidth={112}
+          ariaLabel="เปลี่ยนฟอนต์"
           title="เปลี่ยนฟอนต์"
-          style={{ height: 28, borderRadius: 9, border: 'none', background: 'rgba(35,31,27,0.05)', color: HW.text, fontSize: 12, padding: '0 22px 0 9px', cursor: 'pointer', fontFamily, maxWidth: 104, flexShrink: 0, appearance: 'none', WebkitAppearance: 'none', MozAppearance: 'none', backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%235d5850' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E")`, backgroundRepeat: 'no-repeat', backgroundPosition: 'right 8px center' }}
-        >
-          {FONT_OPTIONS.map((f) => <option key={f.value} value={f.value} style={{ fontFamily: f.value }}>{f.label}</option>)}
-        </select>
+          style={{ height: 28, padding: '0 8px', border: 'none', background: 'rgba(35,31,27,0.05)', color: HW.text, fontSize: 12, fontFamily, flexShrink: 0 }}
+          options={FONT_OPTIONS.map((f) => ({ value: f.value, label: f.label }))}
+        />
 
         {onSize && (
           <div style={{ display: 'flex', alignItems: 'center', background: 'rgba(35,31,27,0.05)', borderRadius: 9, height: 28 }}>
@@ -740,9 +745,9 @@ export default function TextEditor({ x, y, scale, t, textareaRef, onChange, onLi
         onPointerDown={(e) => e.stopPropagation()}
         onMouseDown={(e) => e.stopPropagation()}
         onBlur={(e) => {
-          // Stay open when focus moves to one of our own controls.
+          // Stay open when focus moves to one of our own controls (including AppSelect portal menu).
           const editor = e.currentTarget.closest('[data-text-editor]');
-          if (editor && e.relatedTarget && editor.contains(e.relatedTarget)) return;
+          if (editor && e.relatedTarget && (editor.contains(e.relatedTarget) || e.relatedTarget.closest?.('[role="listbox"]'))) return;
           onCommit(emit());
         }}
         style={{

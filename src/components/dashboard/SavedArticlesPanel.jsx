@@ -2,6 +2,7 @@ import { useState, useMemo } from "react"
 import { useContentCollection } from "../../lib/contentStore.js"
 import { ARTICLES } from "../../data/index.js"
 import { CATEGORY_MAP, TYPE_MAP, getSavedMonthString, getArticleMonthString } from "./dashboardUtils.js"
+import AppSelect from "../AppSelect.jsx"
 
 export default function SavedArticlesPanel({ authState, go, setView }) {
   const uid = authState?.user?.uid;
@@ -169,16 +170,19 @@ export default function SavedArticlesPanel({ authState, go, setView }) {
                   />
                 </div>
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                  <select
+                  <AppSelect
                     value={sortBy}
-                    onChange={e => setSortBy(e.target.value)}
-                    style={{ padding: "8px 12px", fontSize: 13, borderRadius: 8, border: "0.5px solid var(--br)", background: "var(--card)", color: "var(--text)", height: 38 }}
-                  >
-                    <option value="newest_saved">บันทึกล่าสุด</option>
-                    <option value="oldest_saved">บันทึกเก่าสุด</option>
-                    <option value="newest_article">บทความใหม่สุด</option>
-                    <option value="oldest_article">บทความเก่าสุด</option>
-                  </select>
+                    onChange={val => setSortBy(val)}
+                    radius={10}
+                    minMenuWidth={160}
+                    ariaLabel="เรียงลำดับบทความ"
+                    options={[
+                      { value: "newest_saved", label: "บันทึกล่าสุด" },
+                      { value: "oldest_saved", label: "บันทึกเก่าสุด" },
+                      { value: "newest_article", label: "บทความใหม่สุด" },
+                      { value: "oldest_article", label: "บทความเก่าสุด" },
+                    ]}
+                  />
                   {hasActiveFilters && (
                     <button className="btn btn-outline" onClick={clearFilters} style={{ padding: "6px 14px", display: "flex", alignItems: "center", gap: 6, fontSize: 12, height: 38, borderRadius: 8 }}>
                       <i className="ti ti-rotate-clockwise"></i> ล้างตัวกรอง
@@ -191,31 +195,63 @@ export default function SavedArticlesPanel({ authState, go, setView }) {
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 10 }}>
                 <div>
                   <label style={{ display: "block", fontSize: 10, color: "var(--t2)", marginBottom: 4, fontWeight: 500 }}>หมวดหมู่</label>
-                  <select value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)} style={{ width: "100%", padding: "6px 10px", fontSize: 12, borderRadius: 6, border: "0.5px solid var(--br)", background: "var(--card)", color: "var(--text)", height: 32 }}>
-                    <option value="all">ทั้งหมด</option>
-                    {categories.map(c => <option key={c} value={c}>{CATEGORY_MAP[c] || c}</option>)}
-                  </select>
+                  <AppSelect
+                    value={categoryFilter}
+                    onChange={val => setCategoryFilter(val)}
+                    size="sm"
+                    fullWidth
+                    radius={10}
+                    ariaLabel="กรองตามหมวดหมู่"
+                    options={[
+                      { value: "all", label: "ทั้งหมด" },
+                      ...categories.map(c => ({ value: c, label: CATEGORY_MAP[c] || c })),
+                    ]}
+                  />
                 </div>
                 <div>
                   <label style={{ display: "block", fontSize: 10, color: "var(--t2)", marginBottom: 4, fontWeight: 500 }}>ประเภท</label>
-                  <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} style={{ width: "100%", padding: "6px 10px", fontSize: 12, borderRadius: 6, border: "0.5px solid var(--br)", background: "var(--card)", color: "var(--text)", height: 32 }}>
-                    <option value="all">ทุกประเภท</option>
-                    {types.map(t => <option key={t} value={t}>{TYPE_MAP[t] || t}</option>)}
-                  </select>
+                  <AppSelect
+                    value={typeFilter}
+                    onChange={val => setTypeFilter(val)}
+                    size="sm"
+                    fullWidth
+                    radius={10}
+                    ariaLabel="กรองตามประเภท"
+                    options={[
+                      { value: "all", label: "ทุกประเภท" },
+                      ...types.map(t => ({ value: t, label: TYPE_MAP[t] || t })),
+                    ]}
+                  />
                 </div>
                 <div>
                   <label style={{ display: "block", fontSize: 10, color: "var(--t2)", marginBottom: 4, fontWeight: 500 }}>ผู้เขียน</label>
-                  <select value={authorFilter} onChange={e => setAuthorFilter(e.target.value)} style={{ width: "100%", padding: "6px 10px", fontSize: 12, borderRadius: 6, border: "0.5px solid var(--br)", background: "var(--card)", color: "var(--text)", height: 32 }}>
-                    <option value="all">ทุกคน</option>
-                    {authors.map(a => <option key={a} value={a}>{a}</option>)}
-                  </select>
+                  <AppSelect
+                    value={authorFilter}
+                    onChange={val => setAuthorFilter(val)}
+                    size="sm"
+                    fullWidth
+                    radius={10}
+                    ariaLabel="กรองตามผู้เขียน"
+                    options={[
+                      { value: "all", label: "ทุกคน" },
+                      ...authors.map(a => ({ value: a, label: a })),
+                    ]}
+                  />
                 </div>
                 <div>
                   <label style={{ display: "block", fontSize: 10, color: "var(--t2)", marginBottom: 4, fontWeight: 500 }}>เดือนที่บันทึก</label>
-                  <select value={monthFilter} onChange={e => setMonthFilter(e.target.value)} style={{ width: "100%", padding: "6px 10px", fontSize: 12, borderRadius: 6, border: "0.5px solid var(--br)", background: "var(--card)", color: "var(--text)", height: 32 }}>
-                    <option value="all">ทุกช่วงเวลา</option>
-                    {months.map(m => <option key={m} value={m}>{m}</option>)}
-                  </select>
+                  <AppSelect
+                    value={monthFilter}
+                    onChange={val => setMonthFilter(val)}
+                    size="sm"
+                    fullWidth
+                    radius={10}
+                    ariaLabel="กรองตามเดือนที่บันทึก"
+                    options={[
+                      { value: "all", label: "ทุกช่วงเวลา" },
+                      ...months.map(m => ({ value: m, label: m })),
+                    ]}
+                  />
                 </div>
               </div>
             </div>

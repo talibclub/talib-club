@@ -13,6 +13,7 @@ import { Z } from "../utils/ui.js"
 import { formatFirebaseDate } from "../utils/format.js"
 import StaffTasks from "../components/dashboard/StaffTasks.jsx"
 import StaffCalendar from "../components/dashboard/StaffCalendar.jsx"
+import AppSelect from "../components/AppSelect.jsx"
 
 // ฟังก์ชันแจ้งเตือนด้วย Toast
 const notifySuccess = (msg) => toast.success(msg)
@@ -792,10 +793,18 @@ export default function StaffWork({ authState, go }) {
                 </div>
                 <div>
                   <label>🏷️ ประเภทงาน <span style={{ color: "#d84f4f" }}>*</span></label>
-                  <select required value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
-                    <option value="">-- เลือกประเภท --</option>
-                    {SUBMISSION_TYPES.map(type => <option key={type} value={type}>{type}</option>)}
-                  </select>
+                  <AppSelect
+                    value={form.type}
+                    onChange={(val) => setForm({ ...form, type: val })}
+                    fullWidth
+                    radius={10}
+                    placeholder="-- เลือกประเภท --"
+                    ariaLabel="ประเภทงาน"
+                    options={[
+                      { value: "", label: "-- เลือกประเภท --" },
+                      ...SUBMISSION_TYPES.map(type => ({ value: type, label: type })),
+                    ]}
+                  />
                 </div>
               </div>
 
@@ -810,24 +819,51 @@ export default function StaffWork({ authState, go }) {
                 <div className="grid3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" }}>
                   <div>
                     <label style={{ fontSize: "11px", color: "var(--t2)" }}>✍️ ผู้เขียน/แปล</label>
-                    <select value={form.writer} onChange={(e) => setForm({ ...form, writer: e.target.value })} style={{ marginTop: "4px" }}>
-                      <option value="">-- ระบุชื่อ --</option>
-                      {staffTeam.map(name => <option key={name} value={name}>{name}</option>)}
-                    </select>
+                    <AppSelect
+                      value={form.writer}
+                      onChange={(val) => setForm({ ...form, writer: val })}
+                      fullWidth
+                      radius={10}
+                      placeholder="-- ระบุชื่อ --"
+                      ariaLabel="ผู้เขียนหรือแปล"
+                      style={{ marginTop: "4px" }}
+                      options={[
+                        { value: "", label: "-- ระบุชื่อ --" },
+                        ...staffTeam.map(name => ({ value: name, label: name })),
+                      ]}
+                    />
                   </div>
                   <div>
                     <label style={{ fontSize: "11px", color: "var(--t2)" }}>🎨 ผู้ทำกราฟิก</label>
-                    <select value={form.graphic} onChange={(e) => setForm({ ...form, graphic: e.target.value })} style={{ marginTop: "4px" }}>
-                      <option value="">-- ระบุชื่อ --</option>
-                      {staffTeam.map(name => <option key={name} value={name}>{name}</option>)}
-                    </select>
+                    <AppSelect
+                      value={form.graphic}
+                      onChange={(val) => setForm({ ...form, graphic: val })}
+                      fullWidth
+                      radius={10}
+                      placeholder="-- ระบุชื่อ --"
+                      ariaLabel="ผู้ทำกราฟิก"
+                      style={{ marginTop: "4px" }}
+                      options={[
+                        { value: "", label: "-- ระบุชื่อ --" },
+                        ...staffTeam.map(name => ({ value: name, label: name })),
+                      ]}
+                    />
                   </div>
                   <div>
                     <label style={{ fontSize: "11px", color: "var(--t2)" }}>📢 ผู้โพสต์ลงแพลตฟอร์ม</label>
-                    <select value={form.poster} onChange={(e) => setForm({ ...form, poster: e.target.value })} style={{ marginTop: "4px" }}>
-                      <option value="">-- ระบุชื่อ --</option>
-                      {staffTeam.map(name => <option key={name} value={name}>{name}</option>)}
-                    </select>
+                    <AppSelect
+                      value={form.poster}
+                      onChange={(val) => setForm({ ...form, poster: val })}
+                      fullWidth
+                      radius={10}
+                      placeholder="-- ระบุชื่อ --"
+                      ariaLabel="ผู้โพสต์ลงแพลตฟอร์ม"
+                      style={{ marginTop: "4px" }}
+                      options={[
+                        { value: "", label: "-- ระบุชื่อ --" },
+                        ...staffTeam.map(name => ({ value: name, label: name })),
+                      ]}
+                    />
                   </div>
                 </div>
               </div>
@@ -942,16 +978,19 @@ export default function StaffWork({ authState, go }) {
                 {magazineQueue.map((item, i) => (
                   <div key={i} style={{ padding: "12px", background: "var(--bg2)", borderRadius: "8px" }}>
                     <label style={{ fontSize: "11px", color: "var(--t2)", display: "block", marginBottom: "6px" }}>{item.month}</label>
-                    <select 
-                      value={item.user} 
-                      onChange={(e) => handleUpdateMagazine(i, e.target.value)}
-                      style={{ padding: "6px 8px", fontSize: "13px" }}
-                    >
-                      <option value="">-- เลือกผู้รับผิดชอบ --</option>
-                      {staffTeam.map(name => (
-                        <option key={name} value={name}>{name}</option>
-                      ))}
-                    </select>
+                    <AppSelect
+                      value={item.user}
+                      onChange={(val) => handleUpdateMagazine(i, val)}
+                      fullWidth
+                      size="sm"
+                      radius={10}
+                      placeholder="-- เลือกผู้รับผิดชอบ --"
+                      ariaLabel={`ผู้รับผิดชอบวารสารเดือน ${item.month}`}
+                      options={[
+                        { value: "", label: "-- เลือกผู้รับผิดชอบ --" },
+                        ...staffTeam.map(name => ({ value: name, label: name })),
+                      ]}
+                    />
                   </div>
                 ))}
               </div>

@@ -4,6 +4,7 @@ import { ALL_VERIFIED_SCHOLARS, ADDED_SCHOLARS, normalizeScholarThaiName } from 
 import { useContentCollection, useTaxonomySettings, bulkDeleteItems } from "../../lib/contentStore.js"
 import { confirmAction, notifyError, notifySuccess } from "../../utils/feedback.jsx"
 import ContentStatusBanner from "../../components/ContentStatusBanner.jsx"
+import AppSelect from "../../components/AppSelect.jsx"
 import { clampPage } from "../../utils/pagination.js"
 
 const EMPTY = {
@@ -267,26 +268,42 @@ export default function AdminScholars() {
       {/* ━━━ EXPANDABLE FILTERS ━━━ */}
       {showAdvanced && (
         <div style={{ background: "var(--bg2)", padding: "16px", borderRadius: 16, marginBottom: 24, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 12 }}>
-          <label style={{ display: "grid", gap: 6 }}>
+          <div style={{ display: "grid", gap: 6 }}>
             <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>สาขาวิชา</span>
-            <select value={fieldFilter} onChange={e => setFieldFilter(e.target.value)} style={{ background: "var(--card)", border: "none", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
-              <option value="all">-- ทุกสาขาวิชา --</option>
-              {(taxonomy.scholarFields || []).map(field => {
-                const val = typeof field === 'string' ? field : field.label;
-                return <option key={val} value={val}>{val}</option>;
-              })}
-            </select>
-          </label>
+            <AppSelect
+              value={fieldFilter}
+              onChange={val => setFieldFilter(val)}
+              ariaLabel="สาขาวิชา"
+              radius={10}
+              fullWidth
+              minMenuWidth={180}
+              style={{ background: "var(--card)" }}
+              options={[
+                { value: "all", label: "-- ทุกสาขาวิชา --" },
+                ...(taxonomy.scholarFields || []).map(field => {
+                  const val = typeof field === "string" ? field : field.label;
+                  return { value: val, label: val };
+                }),
+              ]}
+            />
+          </div>
 
-          <label style={{ display: "grid", gap: 6 }}>
+          <div style={{ display: "grid", gap: 6 }}>
             <span style={{ fontSize: 12, color: "var(--t2)", fontWeight: 500 }}>ยุคสมัย</span>
-            <select value={eraFilter} onChange={e => setEraFilter(e.target.value)} style={{ background: "var(--card)", border: "none", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
-              <option value="all">-- ทุกยุคสมัย --</option>
-              {(taxonomy.scholarEras || []).map(era => (
-                <option key={era.id} value={era.id}>{era.label}</option>
-              ))}
-            </select>
-          </label>
+            <AppSelect
+              value={eraFilter}
+              onChange={val => setEraFilter(val)}
+              ariaLabel="ยุคสมัย"
+              radius={10}
+              fullWidth
+              minMenuWidth={180}
+              style={{ background: "var(--card)" }}
+              options={[
+                { value: "all", label: "-- ทุกยุคสมัย --" },
+                ...(taxonomy.scholarEras || []).map(era => ({ value: era.id, label: era.label })),
+              ]}
+            />
+          </div>
         </div>
       )}
 
@@ -398,52 +415,85 @@ function ScholarForm({ item, setItem, onSave, onCancel, taxonomy, busy }) {
         </Field>
 
         <Field label="ยุคสมัย">
-          <select value={item.era || ""} onChange={e => set("era", e.target.value)}>
-            {(taxonomy.scholarEras || []).map(era => <option key={era.id} value={era.id}>{era.label}</option>)}
-          </select>
+          <AppSelect
+            value={item.era || ""}
+            onChange={val => set("era", val)}
+            ariaLabel="ยุคสมัย"
+            fullWidth
+            radius={10}
+            options={(taxonomy.scholarEras || []).map(era => ({ value: era.id, label: era.label }))}
+          />
         </Field>
         
         <Field label="สาขาความรู้">
-          <select value={item.field || ""} onChange={e => set("field", e.target.value)}>
-             <option value="">-- ไม่ระบุ --</option>
-            {(taxonomy.scholarFields || []).map(field => {
-              const val = typeof field === 'string' ? field : field.label;
-              return <option key={val} value={val}>{val}</option>;
-            })}
-          </select>
+          <AppSelect
+            value={item.field || ""}
+            onChange={val => set("field", val)}
+            ariaLabel="สาขาความรู้"
+            fullWidth
+            radius={10}
+            options={[
+              { value: "", label: "-- ไม่ระบุ --" },
+              ...(taxonomy.scholarFields || []).map(field => {
+                const val = typeof field === "string" ? field : field.label;
+                return { value: val, label: val };
+              }),
+            ]}
+          />
         </Field>
         
         <Field label="อากีดะฮฺ (Aqidah)">
-          <select value={item.aq || ""} onChange={e => set("aq", e.target.value)}>
-            <option value="">-- ไม่ระบุ --</option>
-            <option value="สะลัฟ">สะลัฟ / อะฮฺลุสสุนนะฮฺ</option>
-            <option value="อะชะอะรี">อะชะอะรี</option>
-            <option value="มาตุรีดี">มาตุรีดี</option>
-          </select>
+          <AppSelect
+            value={item.aq || ""}
+            onChange={val => set("aq", val)}
+            ariaLabel="อากีดะฮฺ (Aqidah)"
+            fullWidth
+            radius={10}
+            options={[
+              { value: "", label: "-- ไม่ระบุ --" },
+              { value: "สะลัฟ", label: "สะลัฟ / อะฮฺลุสสุนนะฮฺ" },
+              { value: "อะชะอะรี", label: "อะชะอะรี" },
+              { value: "มาตุรีดี", label: "มาตุรีดี" },
+            ]}
+          />
         </Field>
         
         <Field label="มันฮัจญ์ (Manhaj)">
-          <select value={item.mh || ""} onChange={e => set("mh", e.target.value)}>
-            <option value="">-- ไม่ระบุ --</option>
-            <option value="สะละฟี">สะละฟี</option>
-            <option value="ศูฟี">ศูฟี / ตะเซาวุฟ</option>
-            <option value="เดโอบันดี">เดโอบันดี</option>
-            <option value="บะเรลวี">บะเรลวี</option>
-            <option value="ตับลีฆ">ตับลีฆ</option>
-            <option value="อิควาน">อิควาน</option>
-            <option value="กลาสสิก">กลาสสิก / อะชะอะรี</option>
-          </select>
+          <AppSelect
+            value={item.mh || ""}
+            onChange={val => set("mh", val)}
+            ariaLabel="มันฮัจญ์ (Manhaj)"
+            fullWidth
+            radius={10}
+            options={[
+              { value: "", label: "-- ไม่ระบุ --" },
+              { value: "สะละฟี", label: "สะละฟี" },
+              { value: "ศูฟี", label: "ศูฟี / ตะเซาวุฟ" },
+              { value: "เดโอบันดี", label: "เดโอบันดี" },
+              { value: "บะเรลวี", label: "บะเรลวี" },
+              { value: "ตับลีฆ", label: "ตับลีฆ" },
+              { value: "อิควาน", label: "อิควาน" },
+              { value: "กลาสสิก", label: "กลาสสิก / อะชะอะรี" },
+            ]}
+          />
         </Field>
 
         <Field label="มัซฮับ (Madhhab)">
-          <select value={item.mz || ""} onChange={e => set("mz", e.target.value)}>
-            <option value="">-- ไม่ระบุ --</option>
-            <option value="หัมบะลี">หัมบะลี</option>
-            <option value="ชาฟิอี">ชาฟิอี</option>
-            <option value="มาลิกี">มาลิกี</option>
-            <option value="หะนะฟี">หะนะฟี</option>
-            <option value="ซอฮิรี">ซอฮิรี</option>
-          </select>
+          <AppSelect
+            value={item.mz || ""}
+            onChange={val => set("mz", val)}
+            ariaLabel="มัซฮับ (Madhhab)"
+            fullWidth
+            radius={10}
+            options={[
+              { value: "", label: "-- ไม่ระบุ --" },
+              { value: "หัมบะลี", label: "หัมบะลี" },
+              { value: "ชาฟิอี", label: "ชาฟิอี" },
+              { value: "มาลิกี", label: "มาลิกี" },
+              { value: "หะนะฟี", label: "หะนะฟี" },
+              { value: "ซอฮิรี", label: "ซอฮิรี" },
+            ]}
+          />
         </Field>
         
         <Field label="ประวัติ/หมายเหตุ" span>

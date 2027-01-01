@@ -18,6 +18,7 @@ import AppSelect from "../../components/AppSelect.jsx"
 const ACTIVITY_FILTER_OPTIONS = [
   { id: "all", label: "ทุกกิจกรรม" },
   { id: "downloads", label: "ดาวน์โหลดไฟล์" },
+  { id: "outbound", label: "คลิกลิงก์อัลมักตะบะฮ์" },
   { id: "articles", label: "บทความ" },
   { id: "library", label: "ห้องสมุด" },
   { id: "quran", label: "อัลกุรอาน" },
@@ -39,8 +40,75 @@ export default function AdminDashboard({ onNavigateTab }) {
   const [selectedVisitor, setSelectedVisitor] = useState(null)
   const [chartData, setChartData] = useState([])
   const [allVisitors, setAllVisitors] = useState([])
+  const [maktabahClicks, setMaktabahClicks] = useState([])
+  const [loadingMaktabah, setLoadingMaktabah] = useState(true)
   const [loading, setLoading] = useState(true)
   const [timeRange, setTimeRange] = useState("12h")
+
+  // Fetch all-time click logs for Al-Maktabah Al-Athariyah link
+  useEffect(() => {
+    let active = true
+    async function fetchMaktabahClicks() {
+      setLoadingMaktabah(true)
+      try {
+        const snap = await getDocs(
+          query(
+            collection(db, "site_visits"),
+            where("path", ">=", "/outbound/almaktabah"),
+            where("path", "<", "/outbound/almaktabah\uf8ff")
+          )
+        )
+        if (!active) return
+        const rows = snap.docs
+          .map((d) => {
+            const data = d.data()
+            const date = data.createdAt?.toDate ? data.createdAt.toDate() : new Date(data.createdAt || 0)
+            return {
+              id: d.id,
+              date,
+              uid: data.uid || "unknown",
+              displayName: data.displayName || "ผู้เยี่ยมชมทั่วไป",
+              email: data.email || "-",
+              path: data.path || "/outbound/almaktabah",
+              uaInfo: parseUserAgent(data.userAgent || ""),
+            }
+          })
+          .sort((a, b) => b.date - a.date)
+        setMaktabahClicks(rows)
+      } catch (err) {
+        console.error("Failed to fetch Al-Maktabah click logs:", err)
+      } finally {
+        if (active) setLoadingMaktabah(false)
+      }
+    }
+    fetchMaktabahClicks()
+    return () => { active = false }
+  }, [])
+
+  const maktabahByMember = useMemo(() => {
+    const map = new Map()
+    for (const row of maktabahClicks) {
+      const isMember = row.uid && row.uid !== "unknown"
+      const key = isMember ? row.uid : `guest:${row.uaInfo.os}:${row.uaInfo.browser}`
+      const prev = map.get(key)
+      if (prev) {
+        prev.count += 1
+        if (row.date > prev.lastDate) prev.lastDate = row.date
+      } else {
+        map.set(key, {
+          key,
+          isMember,
+          uid: row.uid,
+          displayName: isMember ? row.displayName : "ผู้เยี่ยมชมทั่วไป (ไม่ได้ล็อกอิน)",
+          email: isMember && row.email !== "-" && row.email !== "unknown" ? row.email : "",
+          count: 1,
+          lastDate: row.date,
+          uaInfo: row.uaInfo,
+        })
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => b.lastDate - a.lastDate)
+  }, [maktabahClicks])
 
   useEffect(() => {
     async function fetchData() {
@@ -534,6 +602,69 @@ export default function AdminDashboard({ onNavigateTab }) {
 
       {/* File Download Analytics Panel */}
       <DownloadAnalyticsPanel allVisitors={allVisitors} />
+
+      {/* Al-Maktabah Al-Athariyah Outbound Click Analytics */}
+      <div className="card act-log-card" style={{ marginTop: 18 }}>
+        <div className="act-log-header" style={{ marginBottom: 12 }}>
+          <div className="dl-analytics-title-wrap">
+            <h3 className="dl-analytics-title">
+              <i className="ti ti-books" style={{ color: "var(--teal)" }} />
+              <span>สถิติการคลิกลิงก์ อัลมักตะบะฮ์ อัษรียะฮ์</span>
+              <span className="dl-analytics-count-badge">{maktabahClicks.length.toLocaleString("th-TH")} ครั้ง</span>
+            </h3>
+            <p className="dl-analytics-subtitle">
+              แสดงรายชื่อสมาชิกและจำนวนครั้งที่กดเข้าลิงก์คลังเพิ่มเติม อัลมักตะบะฮ์ อัษรียะฮ์ (สะสมทั้งหมด · สมาชิก {maktabahByMember.filter(m => m.isMember).length} คน)
+            </p>
+          </div>
+        </div>
+
+        {loadingMaktabah ? (
+          <div className="dl-empty-state">
+            <i className="ti ti-loader-2 spin" style={{ fontSize: 18, color: "var(--teal)" }} />
+            <span>กำลังโหลดสถิติการคลิกลิงก์...</span>
+          </div>
+        ) : maktabahByMember.length === 0 ? (
+          <div className="dl-empty-state">ยังไม่มีบันทึกการคลิกลิงก์อัลมักตะบะฮ์ อัษรียะฮ์ (เริ่มเก็บข้อมูลทันทีเมื่อมีสมาชิกกดลิงก์)</div>
+        ) : (
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8 }}>
+            {maktabahByMember.slice(0, 30).map((m) => (
+              <div
+                key={m.key}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 10,
+                  flexWrap: "wrap",
+                  padding: "10px 12px",
+                  borderRadius: 12,
+                  background: "var(--bg2)",
+                  border: "0.5px solid var(--br)",
+                  minWidth: 0,
+                }}
+              >
+                <div style={{ minWidth: 0, flex: "1 1 180px" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13.5, fontWeight: 600, color: m.isMember ? "var(--teal)" : "var(--text)" }}>
+                    <i className={`ti ${m.isMember ? "ti-user-check" : "ti-user"}`} style={{ flexShrink: 0 }} />
+                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.displayName}</span>
+                  </div>
+                  {m.email && (
+                    <div style={{ fontSize: 11.5, color: "var(--t3)", marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {m.email}
+                    </div>
+                  )}
+                </div>
+                <div style={{ display: "inline-flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+                  <span className="badge badge-teal" style={{ fontSize: 11.5, padding: "2px 9px" }}>{m.count} ครั้ง</span>
+                  <span style={{ fontSize: 11, color: "var(--t3)", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+                    ล่าสุด {m.lastDate.toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" })}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* Detailed Activity Log */}
       <div className="card act-log-card">
