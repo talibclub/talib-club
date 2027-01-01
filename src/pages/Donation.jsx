@@ -226,11 +226,11 @@ export default function Donation() {
           </div>
 
           {socials.length > 0 && (
-            <div style={{ paddingTop: 16, borderTop: "1px solid var(--br2)" }}>
-              <div style={{ fontSize: 12.5, fontWeight: 600, color: "var(--t2)", marginBottom: 10 }}>
+            <div style={{ paddingTop: 18, borderTop: "1px solid var(--br2)", textAlign: "center" }}>
+              <div style={{ fontSize: 12.5, fontWeight: 600, color: "var(--t2)", marginBottom: 12 }}>
                 ติดตามผลงานของ Talib Club
               </div>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, flexWrap: "wrap" }}>
                 {socials.map((s) => (
                   <a
                     key={s.key}
