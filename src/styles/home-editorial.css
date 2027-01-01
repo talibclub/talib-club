@@ -47,9 +47,9 @@
 
 .home-hero-title {
   margin-bottom: 12px;
-  font-size: clamp(26px, 4.2vw, 40px);
-  line-height: 1.22;
-  letter-spacing: -0.01em;
+  font-size: clamp(32px, 4.2vw, 46px);
+  line-height: 1.18;
+  letter-spacing: -0.02em;
 }
 
 .home-hero-desc {
@@ -491,6 +491,44 @@
   }
   .home-features-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* --- Mobile (< 767px) Balanced Centered Hero Typography --- */
+@media (max-width: 767px) {
+  .home-hero {
+    padding: 14px 0 26px;
+    gap: 22px;
+  }
+  .home-hero-main {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .home-hero-main .badge {
+    margin-bottom: 14px !important;
+  }
+  .home-hero-title {
+    font-size: clamp(38px, 11vw, 50px);
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+    font-weight: 800;
+    margin-bottom: 10px;
+    width: 100%;
+  }
+  .home-hero-desc {
+    font-size: 15px;
+    line-height: 1.65;
+    max-width: 340px;
+    margin: 0 auto 18px;
+  }
+  .home-search-trigger {
+    width: 100%;
+    margin-bottom: 14px;
+  }
+  .hero-actions {
+    width: 100%;
   }
 }
 
