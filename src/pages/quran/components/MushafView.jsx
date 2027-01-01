@@ -70,7 +70,7 @@ export default function MushafView({
   const [pageDraft, setPageDraft] = useState("")
   const [flipLeaf, setFlipLeaf] = useState(null) // { html, dir: "next"|"prev", seq }
   const [dragOffset, setDragOffset] = useState(0)
-  const sheetInnerRef = useRef(null)
+  const bodyContentRef = useRef(null)
   const pendingSnapRef = useRef(null) // { html, dir, fromPage }
   const flipTimerRef = useRef(null)
   const lastRenderedKeyRef = useRef(null)
@@ -80,11 +80,11 @@ export default function MushafView({
     setPageDraft("")
   }, [pageNumber])
 
-  // Capture real current page DOM right before navigating so we can flip the ACTUAL page in 3D
+  // Capture ONLY the Quran text canvas right before navigating so top header & footer stay completely still
   const captureBeforeTurn = (dir) => {
-    if (!sheetInnerRef.current || !pageNumber) return
+    if (!bodyContentRef.current || !pageNumber) return
     pendingSnapRef.current = {
-      html: sheetInnerRef.current.innerHTML,
+      html: bodyContentRef.current.innerHTML,
       dir,
       fromPage: Number(pageNumber),
     }
@@ -142,17 +142,17 @@ export default function MushafView({
     return () => { active = false }
   }, [pageNumber, tajweedEnabled])
 
-  // Keyboard page turning aligned with on-screen buttons (Right arrow = Next page, Left arrow = Previous page)
+  // Keyboard page turning aligned with RTL Arabic Mushaf book (Left arrow = Next page, Right arrow = Previous page)
   useEffect(() => {
     if (!pageNumber) return
     const onKey = (e) => {
       if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return
-      if (e.key === "ArrowRight" && onNextPage) {
+      if (e.key === "ArrowLeft" && onNextPage) {
         e.preventDefault()
         captureBeforeTurn("next")
         onNextPage()
       }
-      if (e.key === "ArrowLeft" && onPrevPage) {
+      if (e.key === "ArrowRight" && onPrevPage) {
         e.preventDefault()
         captureBeforeTurn("prev")
         onPrevPage()
@@ -206,8 +206,9 @@ export default function MushafView({
     })
   }
 
-  // Interactive mobile swipe gesture with live page-drag feedback
-  // Swipe left (dx < 0) -> Next page; Swipe right (dx > 0) -> Previous page (matches < Prev | Next > buttons)
+  // Interactive mobile swipe gesture matching RTL Arabic Mushaf book (spine on the right):
+  // Swipe right (dx > 0, pulling left edge toward right spine) -> Next page
+  // Swipe left (dx < 0) -> Previous page
   const handleTouchStart = (e) => {
     if (!e.touches?.[0]) return
     touchStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, locked: null }
@@ -235,8 +236,8 @@ export default function MushafView({
     const dx = e.changedTouches[0].clientX - start.x
     const dy = e.changedTouches[0].clientY - start.y
     if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.25) return
-    if (dx < 0 && onNextPage) triggerNextPage()
-    else if (dx > 0 && onPrevPage) triggerPrevPage()
+    if (dx > 0 && onNextPage) triggerNextPage()
+    else if (dx < 0 && onPrevPage) triggerPrevPage()
   }
 
   // ━━━ MODE A: OFFICIAL KING FAHD 15-LINE MEDINA MUSHAF BOOK PAGE (QCF V2) ━━━
@@ -311,8 +312,8 @@ export default function MushafView({
     const dragStyle =
       dragOffset !== 0
         ? {
-            transform: `translateX(${dragOffset * 0.45}px) rotateY(${(-dragOffset * 0.18).toFixed(2)}deg)`,
-            transformOrigin: dragOffset < 0 ? "left center" : "right center",
+            transform: `translateX(${dragOffset * 0.36}px) rotateY(${(dragOffset * 0.22).toFixed(2)}deg)`,
+            transformOrigin: dragOffset > 0 ? "right center" : "left center",
             transition: "none",
           }
         : undefined
@@ -321,48 +322,10 @@ export default function MushafView({
       <div className="mushaf-stage">
         <section
           className={`mushaf-sheet ${isOpeningSpread ? "is-opening" : ""} ${useQcfGlyphs ? "is-qcf" : ""}`}
-          style={dragStyle}
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
-          onTouchCancel={() => {
-            touchStartRef.current = null
-            setDragOffset(0)
-          }}
           aria-label={`มุศฮัฟหน้า ${pageNumber}`}
         >
-          {/* Under-Page Dynamic Cast Shadow as the Old Page Lifts Off */}
-          {flipLeaf && (
-            <div
-              key={`shadow-${flipLeaf.seq}`}
-              className={`mushaf-under-shadow ${flipLeaf.dir === "next" ? "to-next" : "to-prev"}`}
-              aria-hidden="true"
-            />
-          )}
-
-          {/* REAL 180° Front-and-Back 3D Book Page Flip Carrying the Previous Page's Actual Calligraphy */}
-          {flipLeaf && (
-            <div
-              key={`flip-${flipLeaf.seq}`}
-              className={`mushaf-flip-leaf ${flipLeaf.dir === "next" ? "to-next" : "to-prev"}`}
-              aria-hidden="true"
-            >
-              <div
-                className="mushaf-flip-front"
-                dangerouslySetInnerHTML={{
-                  __html: DOMPurify.sanitize(flipLeaf.html, {
-                    ADD_TAGS: ["tajweed"],
-                    ADD_ATTR: ["dir", "style"],
-                  }),
-                }}
-              />
-              <div className="mushaf-flip-back" />
-            </div>
-          )}
-
-          <div ref={sheetInnerRef} className="mushaf-sheet-inner">
-        {/* Quiet Editorial Header Bar — 100% Native Talib Club Theme */}
-        <header className="mushaf-sheet-top">
+          {/* Quiet Editorial Header Bar — Stays 100% Still While Quran Pages Flip */}
+          <header className="mushaf-sheet-top">
           <div className="mushaf-sheet-meta">
             {onToggleChrome && (
               <button
@@ -428,8 +391,47 @@ export default function MushafView({
           </div>
         </header>
 
-        {/* Authentic 15-Line Medina Page Canvas (Clean Flat Surface, Zero Skeuomorphic Borders) */}
-        <div className="mushaf-sheet-body">
+        {/* Authentic 15-Line Medina Page Canvas — ONLY This Quran Content Area Flips in 3D */}
+        <div
+          className="mushaf-body-stage"
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
+          onTouchCancel={() => {
+            touchStartRef.current = null
+            setDragOffset(0)
+          }}
+        >
+          {/* Under-Page Dynamic Cast Shadow as the Old Page Lifts Off */}
+          {flipLeaf && (
+            <div
+              key={`shadow-${flipLeaf.seq}`}
+              className={`mushaf-under-shadow ${flipLeaf.dir === "next" ? "to-next" : "to-prev"}`}
+              aria-hidden="true"
+            />
+          )}
+
+          {/* REAL 180° Front-and-Back 3D Book Page Flip Carrying ONLY the Previous Page's Quran Lines */}
+          {flipLeaf && (
+            <div
+              key={`flip-${flipLeaf.seq}`}
+              className={`mushaf-flip-leaf ${flipLeaf.dir === "next" ? "to-next" : "to-prev"}`}
+              aria-hidden="true"
+            >
+              <div
+                className="mushaf-flip-front"
+                dangerouslySetInnerHTML={{
+                  __html: DOMPurify.sanitize(flipLeaf.html, {
+                    ADD_TAGS: ["tajweed"],
+                    ADD_ATTR: ["dir", "style"],
+                  }),
+                }}
+              />
+              <div className="mushaf-flip-back" />
+            </div>
+          )}
+
+          <div ref={bodyContentRef} className="mushaf-sheet-body" style={dragStyle}>
           <div
             className={`mushaf-book-lines ${useQcfGlyphs ? "is-qcf" : ""} ${useQcfGlyphs && tajweedEnabled ? "is-qcf-tajweed" : ""}`}
             style={{ fontFamily: activeFont }}
@@ -510,18 +512,19 @@ export default function MushafView({
               )
             })}
           </div>
+          </div>
         </div>
 
-        {/* Single Clean Symmetrical Page-Turn Footer */}
+        {/* Single Clean Symmetrical RTL Book Page-Turn Footer (Left = Next Page, Right = Previous Page) */}
         <footer className="mushaf-sheet-foot">
           <button
             type="button"
             className="mushaf-nav-btn"
-            disabled={!onPrevPage}
-            onClick={triggerPrevPage}
+            disabled={!onNextPage}
+            onClick={triggerNextPage}
           >
             <i className="ti ti-chevron-left" />
-            <span>{isMobile ? "ก่อนหน้า" : `หน้า ${Math.max(1, Number(pageNumber) - 1)}`}</span>
+            <span>{isMobile ? "ถัดไป" : `หน้า ${Math.min(604, Number(pageNumber) + 1)}`}</span>
           </button>
 
           <div className="mushaf-folio-center">
@@ -533,20 +536,19 @@ export default function MushafView({
           <button
             type="button"
             className="mushaf-nav-btn"
-            disabled={!onNextPage}
-            onClick={triggerNextPage}
+            disabled={!onPrevPage}
+            onClick={triggerPrevPage}
           >
-            <span>{isMobile ? "ถัดไป" : `หน้า ${Math.min(604, Number(pageNumber) + 1)}`}</span>
+            <span>{isMobile ? "ก่อนหน้า" : `หน้า ${Math.max(1, Number(pageNumber) - 1)}`}</span>
             <i className="ti ti-chevron-right" />
           </button>
         </footer>
 
         <div className="mushaf-foot-hint">
           {isMobile
-            ? "ปัดซ้ายไปหน้าถัดไป · ปัดขวากลับหน้าก่อน · แตะอายะฮ์เพื่อฟังเสียงหรือดูคำแปล"
-            : "แตะอายะฮ์เพื่อฟังเสียง ดูคำแปล หรือแชร์ · กดลูกศร ← หน้าก่อน / → หน้าถัดไป"}
+            ? "ปัดขวาไปหน้าถัดไป · ปัดซ้ายกลับหน้าก่อน · แตะอายะฮ์เพื่อฟังเสียงหรือดูคำแปล"
+            : "แตะอายะฮ์เพื่อฟังเสียง ดูคำแปล หรือแชร์ · กดลูกศร ← หน้าถัดไป / → หน้าก่อน"}
         </div>
-          </div>
         </section>
       </div>
     )
