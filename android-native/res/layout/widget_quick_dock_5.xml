@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/qd5_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg_alabaster"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:padding="7dp"
+    android:weightSum="5">
+
+    <LinearLayout
+        android:id="@+id/qd5_quran"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginEnd="5dp"
+        android:layout_weight="1"
+        android:background="@drawable/widget_dock_tile_light"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="4dp">
+
+        <ImageView
+            android:id="@+id/qd5_ico_quran"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:contentDescription="อัลกุรอาน"
+            android:src="@drawable/ic_widget_quran" />
+
+        <TextView
+            android:id="@+id/qd5_lbl_quran"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="กุรอาน"
+            android:textColor="#181714"
+            android:textSize="9.5sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/qd5_duas"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginEnd="5dp"
+        android:layout_weight="1"
+        android:background="@drawable/widget_dock_tile_light"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="4dp">
+
+        <ImageView
+            android:id="@+id/qd5_ico_duas"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:contentDescription="อัซการ์"
+            android:src="@drawable/ic_w_moon" />
+
+        <TextView
+            android:id="@+id/qd5_lbl_duas"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="อัซการ์"
+            android:textColor="#181714"
+            android:textSize="9.5sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/qd5_articles"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginEnd="5dp"
+        android:layout_weight="1"
+        android:background="@drawable/widget_dock_tile_light"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="4dp">
+
+        <ImageView
+            android:id="@+id/qd5_ico_articles"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:contentDescription="บทความ"
+            android:src="@drawable/ic_widget_article" />
+
+        <TextView
+            android:id="@+id/qd5_lbl_articles"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="บทความ"
+            android:textColor="#181714"
+            android:textSize="9.5sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/qd5_library"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginEnd="5dp"
+        android:layout_weight="1"
+        android:background="@drawable/widget_dock_tile_light"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="4dp">
+
+        <ImageView
+            android:id="@+id/qd5_ico_library"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:contentDescription="ห้องสมุด"
+            android:src="@drawable/ic_widget_library" />
+
+        <TextView
+            android:id="@+id/qd5_lbl_library"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="ห้องสมุด"
+            android:textColor="#181714"
+            android:textSize="9.5sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/qd5_reader"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:background="@drawable/widget_dock_tile_light"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="4dp">
+
+        <ImageView
+            android:id="@+id/qd5_ico_reader"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:contentDescription="ห้องอ่าน"
+            android:src="@drawable/ic_widget_reader" />
+
+        <TextView
+            android:id="@+id/qd5_lbl_reader"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="ห้องอ่าน"
+            android:textColor="#181714"
+            android:textSize="9.5sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+</LinearLayout>

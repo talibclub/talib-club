@@ -1,7 +1,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { describe, it, expect } from "vitest"
-import { DUA_CATEGORIES, AUTHENTIC_DUAS } from "../data/duas.js"
+import { DUA_CATEGORIES, AUTHENTIC_DUAS, getAfterPrayerWird, getSleepAdhkar } from "../data/duas.js"
 import { getDuaAudioUrl, MORNING_ONLY_AUDIO_IDS } from "../data/duaAudio.js"
 
 describe("Authentic Duas & Adhkar dataset integrity", () => {
@@ -62,6 +62,18 @@ describe("Authentic Duas & Adhkar dataset integrity", () => {
       if (dua.shamelaUrl) {
         expect(dua.shamelaUrl.startsWith("https://shamela.ws/")).toBe(true)
       }
+    }
+  })
+
+  it("provides complete Shamela-verified Post-Prayer Wird and Bedtime Adhkar collections with real MP3s", () => {
+    const afterPrayer = getAfterPrayerWird()
+    const sleep = getSleepAdhkar()
+    expect(afterPrayer.length).toBe(9)
+    expect(sleep.length).toBe(13)
+    for (const dua of [...afterPrayer, ...sleep]) {
+      expect(dua.ar?.trim().length).toBeGreaterThan(5)
+      expect(dua.shamelaUrl).toMatch(/^https:\/\/shamela\.ws\/book\/\d+\/\d+/)
+      expect(getDuaAudioUrl(dua.id, "morning")).toMatch(/^https:\/\//)
     }
   })
 })

@@ -1,12 +1,27 @@
 import fs from "node:fs"
 import path from "node:path"
-import { AUTHENTIC_DUAS, ADHKAR_EDITIONS, DUA_CATEGORIES, getAdhkarByEdition } from "../src/data/duas.js"
+import {
+  AUTHENTIC_DUAS,
+  ADHKAR_EDITIONS,
+  DUA_CATEGORIES,
+  getAdhkarByEdition,
+  getAfterPrayerWird,
+  getSleepAdhkar,
+} from "../src/data/duas.js"
 import { getDuaAudioUrl } from "../src/data/duaAudio.js"
+
+const SITE_ORIGIN = "https://talibclub.org"
+
+function resolveAndroidAudioUrl(id, mode = "morning") {
+  const url = getDuaAudioUrl(id, mode) || ""
+  if (url.startsWith("/")) return `${SITE_ORIGIN}${url}`
+  return url
+}
 
 /**
  * Copies android-native/ Java sources + XML resources into the generated Capacitor
- * android/ project and registers the 4 Home Screen Widgets, AdhanAlarmReceiver,
- * WidgetConfigActivity, and required permissions in AndroidManifest.xml.
+ * android/ project and registers all 12 Home Screen Widgets, WidgetTextScrollService,
+ * AdhanAlarmReceiver, WidgetConfigActivity, and required permissions in AndroidManifest.xml.
  */
 const ROOT = process.cwd()
 const SRC_DIR = path.join(ROOT, "android-native")
@@ -35,41 +50,49 @@ if (!fs.existsSync(MANIFEST_PATH)) {
 copyRecursive(path.join(SRC_DIR, "java"), path.join(ANDROID_MAIN, "java"))
 copyRecursive(path.join(SRC_DIR, "res"), path.join(ANDROID_MAIN, "res"))
 
-// Generate res/raw/adhkar_data.json directly from src/data/duas.js (all 5 editions + all Shamela duas)
+// Generate res/raw/adhkar_data.json directly from src/data/duas.js (all 5 editions + after-prayer + sleep + all Shamela duas)
 const rawDir = path.join(ANDROID_MAIN, "res", "raw")
 fs.mkdirSync(rawDir, { recursive: true })
 const catLabels = Object.fromEntries(DUA_CATEGORIES.map((c) => [c.id, c.label]))
+const mapAdhkarList = (list, mode = "morning") =>
+  list.map((d) => ({
+    title: (mode === "evening" && d.titleEvening) ? d.titleEvening : (d.title || ""),
+    ar: (mode === "evening" && d.arEvening) ? d.arEvening : (d.ar || ""),
+    th: (mode === "evening" && d.thEvening) ? d.thEvening : (d.th || ""),
+    count: Number(d.count || 1),
+    audio: resolveAndroidAudioUrl(d.id, mode),
+  }))
+
 const editionsPayload = {}
 for (const ed of ADHKAR_EDITIONS) {
-  const mapList = (list) =>
-    list.map((d) => ({
-      title: d.title || "",
-      ar: d.ar || "",
-      th: d.th || "",
-      count: Number(d.count || 1),
-      audio: getDuaAudioUrl(d.id),
-    }))
   editionsPayload[ed.id] = {
     label: ed.label,
-    morning: mapList(getAdhkarByEdition("morning", ed.id)),
-    evening: mapList(getAdhkarByEdition("evening", ed.id)),
+    morning: mapAdhkarList(getAdhkarByEdition("morning", ed.id), "morning"),
+    evening: mapAdhkarList(getAdhkarByEdition("evening", ed.id), "evening"),
   }
 }
+const afterPrayerPayload = mapAdhkarList(getAfterPrayerWird(), "morning")
+const sleepPayload = mapAdhkarList(getSleepAdhkar(), "morning")
 const duasPayload = AUTHENTIC_DUAS.filter((d) => d.category !== "morning_evening").map((d) => ({
   cat: catLabels[d.category] || "ดุอาอ์ศอเฮียะฮ์",
   title: d.title || "",
   ar: d.ar || "",
   th: d.th || "",
   source: d.source || d.grade || "ศอเฮียะฮ์",
-  audio: getDuaAudioUrl(d.id),
+  audio: resolveAndroidAudioUrl(d.id, "morning"),
 }))
 fs.writeFileSync(
   path.join(rawDir, "adhkar_data.json"),
-  JSON.stringify({ editions: editionsPayload, duas: duasPayload }),
+  JSON.stringify({
+    editions: editionsPayload,
+    after_prayer: afterPrayerPayload,
+    sleep: sleepPayload,
+    duas: duasPayload,
+  }),
   "utf8"
 )
 console.log(
-  `✓ Generated res/raw/adhkar_data.json (${Object.keys(editionsPayload).length} editions, ${duasPayload.length} authentic duas)`
+  `✓ Generated res/raw/adhkar_data.json (${Object.keys(editionsPayload).length} editions, ${afterPrayerPayload.length} after-prayer, ${sleepPayload.length} sleep, ${duasPayload.length} authentic duas)`
 )
 
 let manifest = fs.readFileSync(MANIFEST_PATH, "utf8")
@@ -95,9 +118,8 @@ for (const perm of PERMISSIONS) {
 }
 
 const COMPONENTS_MARKER = "<!-- TALIB_NATIVE_WIDGETS -->"
-if (!manifest.includes(COMPONENTS_MARKER)) {
-  const componentsXml = `
-        ${COMPONENTS_MARKER}
+const COMPONENTS_END_MARKER = "<!-- /TALIB_NATIVE_WIDGETS -->"
+const componentsBlock = `        ${COMPONENTS_MARKER}
         <activity
             android:name=".widgets.WidgetConfigActivity"
             android:exported="true"
@@ -114,6 +136,11 @@ if (!manifest.includes(COMPONENTS_MARKER)) {
             android:label="เข็มทิศกิบลัต Talib Club"
             android:screenOrientation="portrait"
             android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+
+        <service
+            android:name=".widgets.WidgetTextScrollService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
 
         <receiver
             android:name=".widgets.PrayerWidgetWideProvider"
@@ -144,7 +171,7 @@ if (!manifest.includes(COMPONENTS_MARKER)) {
         <receiver
             android:name=".widgets.AdhkarWidgetProvider"
             android:exported="true"
-            android:label="Talib · อัซการ์เช้า–เย็น (4×2)">
+            android:label="Talib · อัซการ์เช้า–เย็น มินิมอล (4×2)">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="org.talibclub.app.ADHKAR_NEXT" />
@@ -152,10 +179,47 @@ if (!manifest.includes(COMPONENTS_MARKER)) {
                 <action android:name="org.talibclub.app.ADHKAR_TAP" />
                 <action android:name="org.talibclub.app.ADHKAR_CYCLE_EDITION" />
                 <action android:name="org.talibclub.app.ADHKAR_PLAY_AUDIO" />
+                <action android:name="org.talibclub.app.ADHKAR_TOGGLE_THAI" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_adhkar_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.AdhkarRingWidgetProvider"
+            android:exported="true"
+            android:label="Talib · อัซการ์เช้า–เย็น วงแหวนนับ (4×2)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="org.talibclub.app.ADHKAR_NEXT" />
+                <action android:name="org.talibclub.app.ADHKAR_PREV" />
+                <action android:name="org.talibclub.app.ADHKAR_TAP" />
+                <action android:name="org.talibclub.app.ADHKAR_CYCLE_EDITION" />
+                <action android:name="org.talibclub.app.ADHKAR_PLAY_AUDIO" />
+                <action android:name="org.talibclub.app.ADHKAR_TOGGLE_THAI" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_adhkar_ring_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.AdhkarReaderWidgetProvider"
+            android:exported="true"
+            android:label="Talib · อัซการ์เช้า–เย็น เต็มจออ่านยาว (4×2)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="org.talibclub.app.ADHKAR_NEXT" />
+                <action android:name="org.talibclub.app.ADHKAR_PREV" />
+                <action android:name="org.talibclub.app.ADHKAR_TAP" />
+                <action android:name="org.talibclub.app.ADHKAR_CYCLE_EDITION" />
+                <action android:name="org.talibclub.app.ADHKAR_PLAY_AUDIO" />
+                <action android:name="org.talibclub.app.ADHKAR_TOGGLE_THAI" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_adhkar_reader_info" />
         </receiver>
 
         <receiver
@@ -175,7 +239,7 @@ if (!manifest.includes(COMPONENTS_MARKER)) {
         <receiver
             android:name=".widgets.QuickDockWidgetProvider"
             android:exported="true"
-            android:label="Talib · ทางลัดคลังความรู้ (4×1)">
+            android:label="Talib · ทางลัดคลังความรู้ 4 ปุ่ม (4×1)">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -185,9 +249,21 @@ if (!manifest.includes(COMPONENTS_MARKER)) {
         </receiver>
 
         <receiver
+            android:name=".widgets.QuickDockFiveWidgetProvider"
+            android:exported="true"
+            android:label="Talib · ทางลัดคลังความรู้ 5 ปุ่ม + อัซการ์ (4×1)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_quick_dock_5_info" />
+        </receiver>
+
+        <receiver
             android:name=".widgets.LatestFeedWidgetProvider"
             android:exported="true"
-            android:label="Talib · บทความ &amp; วารสารล่าสุด (4×2)">
+            android:label="Talib · บทความ &amp; วารสารล่าสุด (ปรับได้ 3 ขนาด)">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="org.talibclub.app.FEED_REFRESH" />
@@ -212,7 +288,7 @@ if (!manifest.includes(COMPONENTS_MARKER)) {
         <receiver
             android:name=".widgets.TasbihWidgetProvider"
             android:exported="true"
-            android:label="Talib · ซิกรุลลอฮ์ / ตัสบีฮ์ (2×2)">
+            android:label="Talib · ซิกรุลลอฮ์ / ตัสบีฮ์ ตั้งเป้าเองได้ (2×2)">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="org.talibclub.app.TASBIH_TAP" />
@@ -249,13 +325,17 @@ if (!manifest.includes(COMPONENTS_MARKER)) {
                 <action android:name="android.intent.action.TIME_SET" />
             </intent-filter>
         </receiver>
-    </application>`
+        ${COMPONENTS_END_MARKER}`
 
-  manifest = manifest.replace("</application>", componentsXml)
+if (manifest.includes(COMPONENTS_MARKER) && manifest.includes(COMPONENTS_END_MARKER)) {
+  const re = new RegExp(`\\s*${COMPONENTS_MARKER}[\\s\\S]*?${COMPONENTS_END_MARKER}`)
+  manifest = manifest.replace(re, `\n${componentsBlock}`)
+} else if (!manifest.includes(COMPONENTS_MARKER)) {
+  manifest = manifest.replace("</application>", `\n${componentsBlock}\n    </application>`)
 }
 
 fs.writeFileSync(MANIFEST_PATH, manifest, "utf8")
-console.log("✓ Injected 4 Talib Club Android Native Widgets + AdhanAlarmReceiver into AndroidManifest.xml")
+console.log("✓ Injected 12 Talib Club Android Native Widgets + WidgetTextScrollService + AdhanAlarmReceiver into AndroidManifest.xml")
 
 // Add Google Play Services Auth dependency & stamp semantic versionName/versionCode
 const APP_GRADLE = path.join(ROOT, "android", "app", "build.gradle")

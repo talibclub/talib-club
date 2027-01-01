@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.os.Bundle;
 import android.widget.RemoteViews;
 
 import org.json.JSONArray;
@@ -19,9 +20,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.Executors;
 
 /**
- * 4x2 iOS-inspired Live Feed Widget:
- * Fetches latest Journal & Article from https://talibclub.org/api/widget-feed
- * and caches them locally for instant rendering.
+ * Adaptive 3-Size Editorial Live Feed Widget (2x2 Compact Hero · 4x2 Hero+Ticker · 4x4 Full Digest):
+ * Automatically adapts layout when the user resizes the widget on their Android Home Screen.
  */
 public class LatestFeedWidgetProvider extends AppWidgetProvider {
 
@@ -31,9 +31,15 @@ public class LatestFeedWidgetProvider extends AppWidgetProvider {
     @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
         for (int id : appWidgetIds) {
-            renderFromCache(context, appWidgetManager, id);
+            renderFromCache(context, appWidgetManager, id, appWidgetManager.getAppWidgetOptions(id));
         }
         fetchAndRefreshAsync(context);
+    }
+
+    @Override
+    public void onAppWidgetOptionsChanged(Context context, AppWidgetManager appWidgetManager, int appWidgetId, Bundle newOptions) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions);
+        renderFromCache(context, appWidgetManager, appWidgetId, newOptions);
     }
 
     @Override
@@ -49,7 +55,7 @@ public class LatestFeedWidgetProvider extends AppWidgetProvider {
         ComponentName cn = new ComponentName(context, LatestFeedWidgetProvider.class);
         int[] ids = mgr.getAppWidgetIds(cn);
         for (int id : ids) {
-            renderFromCache(context, mgr, id);
+            renderFromCache(context, mgr, id, mgr.getAppWidgetOptions(id));
         }
     }
 
@@ -81,72 +87,101 @@ public class LatestFeedWidgetProvider extends AppWidgetProvider {
         });
     }
 
-    private static void renderFromCache(Context ctx, AppWidgetManager mgr, int widgetId) {
-        RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget_latest_feed);
+    private static void renderFromCache(Context ctx, AppWidgetManager mgr, int widgetId, Bundle opts) {
+        int minW = opts != null ? opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250) : 250;
+        int minH = opts != null ? opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110) : 110;
+
+        boolean isCompact2x2 = minW < 200;
+        boolean isLarge4x4 = !isCompact2x2 && minH >= 220;
+
+        int layoutRes = isCompact2x2
+            ? R.layout.widget_latest_feed_2x2
+            : (isLarge4x4 ? R.layout.widget_latest_feed_4x4 : R.layout.widget_latest_feed);
+
+        RemoteViews views = new RemoteViews(ctx.getPackageName(), layoutRes);
         WidgetThemeHelper.Palette p = WidgetThemeHelper.resolve(ctx, widgetId);
-        WidgetThemeHelper.applyRootBackground(views, R.id.lf_root, p);
-        views.setInt(R.id.lf_header_pill, "setBackgroundResource", p.pillBgRes);
-        views.setTextColor(R.id.lf_header_pill, p.accent);
-        views.setInt(R.id.lf_refresh_btn, "setBackgroundResource", p.pillBgRes);
-        views.setTextColor(R.id.lf_refresh_btn, p.accent);
+        if (!isCompact2x2) {
+            WidgetThemeHelper.applyRootBackground(views, R.id.lf_root, p);
+        }
 
-        views.setInt(R.id.lf_row1, "setBackgroundResource", p.innerCardRes);
-        views.setInt(R.id.lf_row2, "setBackgroundResource", p.innerCardRes);
-
-        String t1 = "คลังบทความวิชาการอิสลาม";
-        String s1 = "ศึกษาอิสลามอย่างจริงจัง · แตะเพื่ออ่าน";
-        String path1 = "/articles";
-        String b1 = "ใหม่";
-
-        String t2 = "ห้องสมุด PDF และวารสาร";
-        String s2 = "รวมตำราและวารสารวิชาการ";
-        String path2 = "/library";
-        String b2 = "อ่าน";
+        String[] titles = {
+            "คลังบทความและวารสารวิชาการ Talib Club",
+            "คลังบทความวิชาการอิสลาม",
+            "คลังบทความแปลอิสลามวิชาการ",
+            "ห้องสมุด PDF และวารสารฟรี"
+        };
+        String[] subs = {
+            "วารสารวิชาการ Talib Club · แตะเพื่ออ่าน",
+            "บทความ · แตะเพื่อเปิดอ่าน",
+            "คลังบทความแปล · Talib Club",
+            "ดาวน์โหลดอ่านฟรี · ห้องสมุด Talib Club"
+        };
+        String[] paths = { "/library", "/articles", "/translations", "/library" };
+        String[] badges = { "วารสารใหม่", "บทความ", "บทความแปล", "ห้องสมุด" };
 
         try {
             String raw = WidgetPrefs.getFeedCache(ctx);
             if (raw != null && !raw.isEmpty()) {
                 JSONObject root = new JSONObject(raw);
                 JSONArray items = root.optJSONArray("items");
-                if (items != null && items.length() > 0) {
-                    JSONObject o1 = items.optJSONObject(0);
-                    if (o1 != null) {
-                        t1 = o1.optString("title", t1);
-                        s1 = o1.optString("subtitle", s1);
-                        path1 = o1.optString("path", path1);
-                        b1 = o1.optString("badge", b1);
-                    }
-                }
-                if (items != null && items.length() > 1) {
-                    JSONObject o2 = items.optJSONObject(1);
-                    if (o2 != null) {
-                        t2 = o2.optString("title", t2);
-                        s2 = o2.optString("subtitle", s2);
-                        path2 = o2.optString("path", path2);
-                        b2 = o2.optString("badge", b2);
+                if (items != null) {
+                    int n = Math.min(4, items.length());
+                    for (int i = 0; i < n; i++) {
+                        JSONObject o = items.optJSONObject(i);
+                        if (o != null) {
+                            titles[i] = o.optString("title", titles[i]);
+                            subs[i] = o.optString("subtitle", subs[i]);
+                            paths[i] = o.optString("path", paths[i]);
+                            badges[i] = o.optString("badge", badges[i]);
+                        }
                     }
                 }
             }
         } catch (Exception ignored) {}
 
-        views.setTextViewText(R.id.lf_t1, t1);
-        views.setTextColor(R.id.lf_t1, p.textPrimary);
-        views.setTextViewText(R.id.lf_s1, s1);
-        views.setTextColor(R.id.lf_s1, p.textSecondary);
-        views.setTextViewText(R.id.lf_b1, b1);
-
-        views.setTextViewText(R.id.lf_t2, t2);
-        views.setTextColor(R.id.lf_t2, p.textPrimary);
-        views.setTextViewText(R.id.lf_s2, s2);
-        views.setTextColor(R.id.lf_s2, p.textSecondary);
-        views.setTextViewText(R.id.lf_b2, b2);
-        views.setInt(R.id.lf_b2, "setBackgroundResource", p.pillBgRes);
-        views.setTextColor(R.id.lf_b2, p.accent);
-
-        views.setOnClickPendingIntent(R.id.lf_row1, WidgetThemeHelper.openAppIntent(ctx, path1, 7450));
-        views.setOnClickPendingIntent(R.id.lf_row2, WidgetThemeHelper.openAppIntent(ctx, path2, 7451));
+        // Hero Item (present in 2x2, 4x2, and 4x4)
+        views.setTextViewText(R.id.lf_t1, titles[0]);
+        views.setTextViewText(R.id.lf_s1, subs[0]);
+        views.setTextViewText(R.id.lf_b1, badges[0]);
+        views.setOnClickPendingIntent(R.id.lf_row1, WidgetThemeHelper.openAppIntent(ctx, paths[0], 7450));
         views.setOnClickPendingIntent(R.id.lf_refresh_btn, WidgetThemeHelper.broadcastIntent(ctx, LatestFeedWidgetProvider.class, ACTION_REFRESH_FEED, 7452));
-        views.setOnClickPendingIntent(R.id.lf_header_pill, WidgetThemeHelper.openConfigIntent(ctx, widgetId, 7453));
+
+        if (!isCompact2x2) {
+            views.setTextViewText(R.id.lf_t2, titles[1]);
+            views.setTextColor(R.id.lf_t2, p.textPrimary);
+            views.setTextViewText(R.id.lf_s2, subs[1]);
+            views.setTextColor(R.id.lf_s2, p.textSecondary);
+            views.setTextViewText(R.id.lf_b2, badges[1]);
+            views.setTextColor(R.id.lf_b2, p.accent);
+            views.setInt(R.id.lf_chev2, "setColorFilter", p.textSecondary);
+            views.setOnClickPendingIntent(R.id.lf_row2, WidgetThemeHelper.openAppIntent(ctx, paths[1], 7451));
+
+            if (!isLarge4x4) {
+                views.setInt(R.id.lf_b2, "setBackgroundResource", p.pillBgRes);
+                views.setOnClickPendingIntent(R.id.lf_header_pill, WidgetThemeHelper.openAppIntent(ctx, paths[0], 7453));
+            } else {
+                // Large 4x4 items 3 & 4
+                views.setTextViewText(R.id.lf_t3, titles[2]);
+                views.setTextColor(R.id.lf_t3, p.textPrimary);
+                views.setTextViewText(R.id.lf_s3, subs[2]);
+                views.setTextColor(R.id.lf_s3, p.textSecondary);
+                views.setTextViewText(R.id.lf_b3, badges[2]);
+                views.setTextColor(R.id.lf_b3, p.accent);
+                views.setInt(R.id.lf_chev3, "setColorFilter", p.textSecondary);
+                views.setOnClickPendingIntent(R.id.lf_row3, WidgetThemeHelper.openAppIntent(ctx, paths[2], 7454));
+
+                views.setTextViewText(R.id.lf_t4, titles[3]);
+                views.setTextColor(R.id.lf_t4, p.textPrimary);
+                views.setTextViewText(R.id.lf_s4, subs[3]);
+                views.setTextColor(R.id.lf_s4, p.textSecondary);
+                views.setTextViewText(R.id.lf_b4, badges[3]);
+                views.setTextColor(R.id.lf_b4, p.accent);
+                views.setInt(R.id.lf_chev4, "setColorFilter", p.textSecondary);
+                views.setOnClickPendingIntent(R.id.lf_row4, WidgetThemeHelper.openAppIntent(ctx, paths[3], 7455));
+            }
+        } else {
+            views.setOnClickPendingIntent(R.id.lf_header_pill, WidgetThemeHelper.openConfigIntent(ctx, widgetId, 7453));
+        }
 
         mgr.updateAppWidget(widgetId, views);
     }

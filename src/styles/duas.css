@@ -39,6 +39,22 @@ body.dark .adhkar-app.theme-evening {
   background-image: radial-gradient(ellipse 85% 45% at 50% 0%, rgba(86, 118, 201, 0.18), transparent 70%);
 }
 
+.adhkar-app.theme-after_prayer {
+  background-image: radial-gradient(ellipse 85% 45% at 50% 0%, rgba(15, 110, 86, 0.11), transparent 70%);
+}
+
+body.dark .adhkar-app.theme-after_prayer {
+  background-image: radial-gradient(ellipse 85% 45% at 50% 0%, rgba(26, 179, 138, 0.16), transparent 70%);
+}
+
+.adhkar-app.theme-sleep {
+  background-image: radial-gradient(ellipse 85% 45% at 50% 0%, rgba(67, 56, 155, 0.12), transparent 70%);
+}
+
+body.dark .adhkar-app.theme-sleep {
+  background-image: radial-gradient(ellipse 85% 45% at 50% 0%, rgba(99, 102, 241, 0.18), transparent 70%);
+}
+
 /* ── Minimal Native App Top Bar (52px) ── */
 .adhkar-topbar {
   position: sticky;
@@ -90,22 +106,29 @@ body.dark .adhkar-topbar {
   gap: 2px;
 }
 
-/* Compact 3-Mode Pill Switcher in Top Bar */
+/* Compact 5-Mode Pill Switcher in Top Bar */
 .adhkar-mode-pills {
-  display: inline-grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: inline-flex;
+  align-items: center;
   padding: 3px;
   border-radius: 11px;
   background: var(--bg2);
   border: 0.5px solid var(--br);
   gap: 2px;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.adhkar-mode-pills::-webkit-scrollbar {
+  display: none;
 }
 
 .adhkar-mode-pill {
   border: none;
   background: transparent;
   color: var(--t2);
-  padding: 6px 12px;
+  padding: 6px 11px;
   border-radius: 8px;
   font-family: inherit;
   font-size: 12.5px;
@@ -117,6 +140,16 @@ body.dark .adhkar-topbar {
   justify-content: center;
   gap: 5px;
   transition: all 0.15s;
+  flex-shrink: 0;
+}
+
+.adhkar-edition-chip.is-static {
+  cursor: default;
+}
+
+.adhkar-edition-chip.is-static:hover {
+  border-color: var(--br);
+  background: var(--bg2);
 }
 
 .adhkar-mode-pill.active {
@@ -152,6 +185,14 @@ body.dark .adhkar-mode-pill.active {
 
 .adhkar-progress-fill.theme-evening {
   background: linear-gradient(90deg, #5676c9, var(--teal));
+}
+
+.adhkar-progress-fill.theme-after_prayer {
+  background: linear-gradient(90deg, #0f6e56, #20a981);
+}
+
+.adhkar-progress-fill.theme-sleep {
+  background: linear-gradient(90deg, #5b52b8, var(--teal));
 }
 
 /* ── Transparent Click-Outside Layer (NO Dimmed Backdrop!) ── */
@@ -1133,6 +1174,55 @@ body.dark .dua-counter-pill.done {
   color: #06281f;
 }
 
+@media (max-width: 760px) {
+  .adhkar-topbar {
+    height: auto;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas:
+      "back . actions"
+      "pills pills pills";
+    padding: 6px 10px 8px;
+    row-gap: 6px;
+    column-gap: 6px;
+  }
+
+  .adhkar-topbar > .adhkar-top-btn:first-child {
+    grid-area: back;
+  }
+
+  .adhkar-topbar > .adhkar-top-right {
+    grid-area: actions;
+    justify-self: end;
+  }
+
+  .adhkar-mode-pills {
+    grid-area: pills;
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .adhkar-mode-pill {
+    flex: 1 0 auto;
+    padding: 6px 7px;
+    font-size: 11.5px;
+    gap: 4px;
+  }
+
+  .adhkar-mode-pill i {
+    display: none;
+  }
+
+  .adhkar-progress-line {
+    top: 86px;
+  }
+
+  .adhkar-side-drawer {
+    top: 86px;
+  }
+}
+
 @media (max-width: 640px) {
   .adhkar-focus-meta {
     flex-direction: column;
@@ -1165,21 +1255,6 @@ body.dark .dua-counter-pill.done {
     height: 32px;
     min-width: 32px;
     flex-shrink: 0;
-  }
-
-  .adhkar-topbar {
-    padding: 0 8px;
-    gap: 4px;
-  }
-
-  .adhkar-mode-pill {
-    padding: 6px 8px;
-    font-size: 12px;
-    gap: 4px;
-  }
-
-  .adhkar-mode-pill i {
-    display: none;
   }
 
   .adhkar-focus-stage {

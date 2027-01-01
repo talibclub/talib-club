@@ -4,127 +4,132 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg_alabaster"
-    android:orientation="vertical"
-    android:padding="13dp">
+    android:orientation="vertical">
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <TextView
-            android:id="@+id/lf_header_pill"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/widget_pill_light"
-            android:paddingLeft="10dp"
-            android:paddingTop="3dp"
-            android:paddingRight="10dp"
-            android:paddingBottom="3dp"
-            android:text="อัปเดตล่าสุด · Talib Club"
-            android:textColor="#0F6E56"
-            android:textSize="10.5sp"
-            android:textStyle="bold" />
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="1dp"
-            android:layout_weight="1" />
-
-        <TextView
-            android:id="@+id/lf_refresh_btn"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/widget_pill_light"
-            android:paddingLeft="9dp"
-            android:paddingTop="3dp"
-            android:paddingRight="9dp"
-            android:paddingBottom="3dp"
-            android:text="รีเฟรช"
-            android:textColor="#0F6E56"
-            android:textSize="10sp"
-            android:textStyle="bold" />
-    </LinearLayout>
-
-    <!-- Row 1: Latest Journal / Featured -->
+    <!-- Top 62%: Full-Bleed Emerald-Gold Hero Spotlight (Apple News Style) -->
     <LinearLayout
         android:id="@+id/lf_row1"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="8dp"
-        android:layout_weight="1"
-        android:background="@drawable/widget_inner_light"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingLeft="11dp"
-        android:paddingTop="6dp"
-        android:paddingRight="10dp"
-        android:paddingBottom="6dp">
+        android:layout_weight="1.35"
+        android:background="@drawable/widget_hero_emerald_top"
+        android:orientation="vertical"
+        android:paddingLeft="15dp"
+        android:paddingTop="12dp"
+        android:paddingRight="14dp"
+        android:paddingBottom="11dp">
 
         <LinearLayout
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="8dp"
-            android:layout_weight="1"
-            android:orientation="vertical">
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
             <TextView
-                android:id="@+id/lf_t1"
-                android:layout_width="match_parent"
+                android:id="@+id/lf_b1"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:text="วารสารวิชาการล่าสุด"
-                android:textColor="#1B2622"
-                android:textSize="12sp"
+                android:background="@drawable/widget_badge_gold"
+                android:paddingLeft="9dp"
+                android:paddingTop="2dp"
+                android:paddingRight="9dp"
+                android:paddingBottom="2dp"
+                android:text="วารสารใหม่"
+                android:textColor="#F7DA90"
+                android:textSize="10sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/lf_s1"
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="7dp"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="แตะเพื่อเปิดอ่าน"
-                android:textColor="#63746D"
+                android:text="มาใหม่ล่าสุด"
+                android:textColor="#CCFFFFFF"
                 android:textSize="10sp" />
+
+            <ImageView
+                android:id="@+id/lf_refresh_btn"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:background="@drawable/widget_glass_pill"
+                android:contentDescription="รีเฟรช"
+                android:padding="5dp"
+                android:src="@drawable/ic_w_refresh" />
         </LinearLayout>
 
-        <TextView
-            android:id="@+id/lf_b1"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/widget_btn_primary"
-            android:paddingLeft="9dp"
-            android:paddingTop="3dp"
-            android:paddingRight="9dp"
-            android:paddingBottom="3dp"
-            android:text="ใหม่"
-            android:textColor="#FFFFFF"
-            android:textSize="10sp"
-            android:textStyle="bold" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="bottom"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/lf_t1"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:lineSpacingMultiplier="1.15"
+                android:maxLines="2"
+                android:text="คลังบทความและวารสารวิชาการ Talib Club"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/lf_header_pill"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/widget_glass_pill"
+                android:paddingLeft="10dp"
+                android:paddingTop="4dp"
+                android:paddingRight="10dp"
+                android:paddingBottom="4dp"
+                android:text="อ่าน ↗"
+                android:textColor="#FFFFFF"
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
     </LinearLayout>
 
-    <!-- Row 2: Latest Article -->
+    <!-- Bottom 38%: Crisp Secondary Article Ticker -->
     <LinearLayout
         android:id="@+id/lf_row2"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_marginTop="6dp"
-        android:layout_weight="1"
-        android:background="@drawable/widget_inner_light"
+        android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingLeft="11dp"
-        android:paddingTop="6dp"
-        android:paddingRight="10dp"
-        android:paddingBottom="6dp">
+        android:paddingLeft="15dp"
+        android:paddingTop="10dp"
+        android:paddingRight="14dp"
+        android:paddingBottom="10dp">
+
+        <TextView
+            android:id="@+id/lf_b2"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/widget_pill_light"
+            android:paddingLeft="8dp"
+            android:paddingTop="2dp"
+            android:paddingRight="8dp"
+            android:paddingBottom="2dp"
+            android:text="บทความ"
+            android:textColor="#0F6E56"
+            android:textSize="9.5sp"
+            android:textStyle="bold" />
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="8dp"
+            android:layout_marginEnd="6dp"
             android:layout_weight="1"
             android:orientation="vertical">
 
@@ -134,9 +139,9 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="บทความวิชาการล่าสุด"
-                android:textColor="#1B2622"
-                android:textSize="12sp"
+                android:text="ห้องสมุด PDF และวารสาร"
+                android:textColor="#181714"
+                android:textSize="11.5sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -145,23 +150,16 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="Talib Club"
-                android:textColor="#63746D"
+                android:text="แตะเพื่อเปิดอ่าน"
+                android:textColor="#757066"
                 android:textSize="10sp" />
         </LinearLayout>
 
-        <TextView
-            android:id="@+id/lf_b2"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/widget_pill_light"
-            android:paddingLeft="9dp"
-            android:paddingTop="3dp"
-            android:paddingRight="9dp"
-            android:paddingBottom="3dp"
-            android:text="อ่าน"
-            android:textColor="#0F6E56"
-            android:textSize="10sp"
-            android:textStyle="bold" />
+        <ImageView
+            android:id="@+id/lf_chev2"
+            android:layout_width="14dp"
+            android:layout_height="14dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_w_next" />
     </LinearLayout>
 </LinearLayout>

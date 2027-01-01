@@ -215,6 +215,14 @@ public final class WidgetPrefs {
         prefs(ctx).edit().putInt("adhkar_count", count).apply();
     }
 
+    public static boolean isAdhkarShowThai(Context ctx) {
+        return prefs(ctx).getBoolean("adhkar_show_thai", true);
+    }
+
+    public static void setAdhkarShowThai(Context ctx, boolean show) {
+        prefs(ctx).edit().putBoolean("adhkar_show_thai", show).apply();
+    }
+
     public static int getDuaIndex(Context ctx) {
         return prefs(ctx).getInt("dua_index", 0);
     }
@@ -276,6 +284,16 @@ public final class WidgetPrefs {
 
     public static void setTasbihRounds(Context ctx, int rounds) {
         prefs(ctx).edit().putInt("tasbih_rounds", Math.max(0, rounds)).apply();
+    }
+
+    /** 0 = use phrase default (33 or 100); > 0 = user-configured custom target count. */
+    public static int getTasbihCustomTarget(Context ctx) {
+        return prefs(ctx).getInt("tasbih_custom_target", 0);
+    }
+
+    public static void setTasbihCustomTarget(Context ctx, int target) {
+        int clamped = Math.max(0, Math.min(9999, target));
+        prefs(ctx).edit().putInt("tasbih_custom_target", clamped).apply();
     }
 
     // --- Custom Worship / Qada Fasting Habit Counter Widget ---

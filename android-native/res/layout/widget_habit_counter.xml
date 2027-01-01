@@ -5,8 +5,12 @@
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg_alabaster"
     android:orientation="vertical"
-    android:padding="12dp">
+    android:paddingLeft="12dp"
+    android:paddingTop="11dp"
+    android:paddingRight="12dp"
+    android:paddingBottom="10dp">
 
+    <!-- Top Title + Quiet Edit -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -17,12 +21,12 @@
             android:id="@+id/hb_title"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="4dp"
+            android:layout_marginEnd="6dp"
             android:layout_weight="1"
             android:ellipsize="end"
             android:maxLines="1"
             android:text="ถือศีลอดชด"
-            android:textColor="#1B2622"
+            android:textColor="#181714"
             android:textSize="11.5sp"
             android:textStyle="bold" />
 
@@ -30,81 +34,88 @@
             android:id="@+id/hb_edit_pill"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:background="@drawable/widget_pill_light"
-            android:paddingLeft="8dp"
-            android:paddingTop="2dp"
-            android:paddingRight="8dp"
-            android:paddingBottom="2dp"
             android:text="แก้ไข"
-            android:textColor="#0F6E56"
-            android:textSize="9.5sp"
-            android:textStyle="bold" />
+            android:textColor="#757066"
+            android:textSize="10.5sp" />
     </LinearLayout>
 
-    <LinearLayout
+    <!-- Adaptive Segmented Goal Arc (6/10/30 segments automatically!) -->
+    <FrameLayout
         android:id="@+id/hb_center_card"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="7dp"
-        android:layout_marginBottom="7dp"
-        android:layout_weight="1"
-        android:background="@drawable/widget_inner_light"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:padding="6dp">
+        android:layout_weight="1">
 
-        <TextView
-            android:id="@+id/hb_value"
+        <ImageView
+            android:id="@+id/hb_arc_img"
+            android:layout_width="126dp"
+            android:layout_height="126dp"
+            android:layout_gravity="center"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter" />
+
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="0 / 6"
-            android:textColor="#0F6E56"
-            android:textSize="24sp"
-            android:textStyle="bold" />
+            android:layout_gravity="center"
+            android:gravity="center"
+            android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/hb_status"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:text="เหลืออีก 6"
-            android:textColor="#63746D"
-            android:textSize="10sp" />
-    </LinearLayout>
+            <TextView
+                android:id="@+id/hb_value"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-light"
+                android:text="0"
+                android:textColor="#181714"
+                android:textSize="32sp" />
 
+            <TextView
+                android:id="@+id/hb_target_lbl"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="จาก 6"
+                android:textColor="#757066"
+                android:textSize="10sp" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- Tactile Minus / Status / Plus Controls -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <TextView
+        <ImageView
             android:id="@+id/hb_minus_btn"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="6dp"
-            android:background="@drawable/widget_pill_light"
-            android:paddingLeft="11dp"
-            android:paddingTop="5dp"
-            android:paddingRight="11dp"
-            android:paddingBottom="5dp"
-            android:text="−"
-            android:textColor="#63746D"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:background="@drawable/widget_circle_light"
+            android:contentDescription="ลด 1"
+            android:padding="6dp"
+            android:src="@drawable/ic_w_minus" />
 
         <TextView
-            android:id="@+id/hb_plus_btn"
+            android:id="@+id/hb_status"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:background="@drawable/widget_btn_primary"
+            android:ellipsize="end"
             android:gravity="center"
-            android:paddingTop="5dp"
-            android:paddingBottom="5dp"
-            android:text="+1 ทำแล้ว"
-            android:textColor="#FFFFFF"
-            android:textSize="11sp"
+            android:maxLines="1"
+            android:text="เหลืออีก 6"
+            android:textColor="#0F6E56"
+            android:textSize="10.5sp"
             android:textStyle="bold" />
+
+        <ImageView
+            android:id="@+id/hb_plus_btn"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:background="@drawable/widget_circle_accent"
+            android:contentDescription="เพิ่ม 1"
+            android:padding="6dp"
+            android:src="@drawable/ic_w_plus" />
     </LinearLayout>
 </LinearLayout>

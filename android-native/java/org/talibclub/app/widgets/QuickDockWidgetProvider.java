@@ -9,8 +9,7 @@ import android.widget.RemoteViews;
 import org.talibclub.app.R;
 
 /**
- * 4x1 iOS-inspired Quick Dock Widget:
- * 4 clean 1-tap shortcuts to Articles, Library, Quran, and Reading Room.
+ * 4x1 Symmetrical Specular Glass Quick Dock (4 tiles: Quran, Articles, Library, Reader).
  */
 public class QuickDockWidgetProvider extends AppWidgetProvider {
 
@@ -36,14 +35,15 @@ public class QuickDockWidgetProvider extends AppWidgetProvider {
         WidgetThemeHelper.applyRootBackground(views, R.id.qd_root, p);
         views.setOnClickPendingIntent(R.id.qd_root, WidgetThemeHelper.openConfigIntent(ctx, widgetId, 7449));
 
-        int[] tileIds = { R.id.qd_articles, R.id.qd_library, R.id.qd_quran, R.id.qd_reader };
-        int[] iconIds = { R.id.qd_ico_articles, R.id.qd_ico_library, R.id.qd_ico_quran, R.id.qd_ico_reader };
-        int[] labelIds = { R.id.qd_lbl_articles, R.id.qd_lbl_library, R.id.qd_lbl_quran, R.id.qd_lbl_reader };
-        String[] paths = { "/articles", "/library", "/quran", "/reader" };
+        int tileBg = p.isDark ? R.drawable.widget_dock_tile_dark : R.drawable.widget_dock_tile_light;
+        int[] tileIds = { R.id.qd_quran, R.id.qd_articles, R.id.qd_library, R.id.qd_reader };
+        int[] iconIds = { R.id.qd_ico_quran, R.id.qd_ico_articles, R.id.qd_ico_library, R.id.qd_ico_reader };
+        int[] labelIds = { R.id.qd_lbl_quran, R.id.qd_lbl_articles, R.id.qd_lbl_library, R.id.qd_lbl_reader };
+        String[] paths = { "/quran", "/articles", "/library", "/reader" };
 
         for (int i = 0; i < 4; i++) {
-            views.setInt(tileIds[i], "setBackgroundResource", p.innerCardRes);
-            views.setInt(iconIds[i], "setColorFilter", p.accent);
+            views.setInt(tileIds[i], "setBackgroundResource", tileBg);
+            views.setInt(iconIds[i], "setColorFilter", i == 0 ? p.accent : p.textPrimary);
             views.setTextColor(labelIds[i], p.textPrimary);
             views.setOnClickPendingIntent(tileIds[i], WidgetThemeHelper.openAppIntent(ctx, paths[i], 7440 + i));
         }

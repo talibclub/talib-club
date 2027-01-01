@@ -5,13 +5,13 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Color;
 import android.widget.RemoteViews;
 
 import org.talibclub.app.R;
 
 /**
- * 2x2 iOS-inspired Custom Worship / Qada Fasting Streak Counter Widget:
- * E.g. "ถือศีลอดชด", "ถือศีลอดจันทร์-พฤหัส", "ละหมาดฎุฮา" — tap +1 whenever completed.
+ * 2x2 Adaptive Segmented Arc Habit / Qada Fasting / Quran Juz Counter Widget.
  */
 public class HabitCounterWidgetProvider extends AppWidgetProvider {
 
@@ -52,31 +52,41 @@ public class HabitCounterWidgetProvider extends AppWidgetProvider {
         RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget_habit_counter);
         WidgetThemeHelper.Palette p = WidgetThemeHelper.resolve(ctx, widgetId);
         WidgetThemeHelper.applyRootBackground(views, R.id.hb_root, p);
-        views.setInt(R.id.hb_edit_pill, "setBackgroundResource", p.pillBgRes);
-        views.setTextColor(R.id.hb_edit_pill, p.accent);
-        views.setInt(R.id.hb_center_card, "setBackgroundResource", p.innerCardRes);
-        views.setInt(R.id.hb_minus_btn, "setBackgroundResource", p.pillBgRes);
-        views.setTextColor(R.id.hb_minus_btn, p.textSecondary);
+
+        views.setTextColor(R.id.hb_edit_pill, p.textSecondary);
+        views.setInt(R.id.hb_minus_btn, "setBackgroundResource", p.isDark ? R.drawable.widget_circle_dark : R.drawable.widget_circle_light);
+        views.setInt(R.id.hb_minus_btn, "setColorFilter", p.textPrimary);
+        views.setInt(R.id.hb_plus_btn, "setColorFilter", Color.WHITE);
 
         String title = WidgetPrefs.getHabitTitle(ctx);
         int count = WidgetPrefs.getHabitCount(ctx);
         int target = WidgetPrefs.getHabitTarget(ctx);
 
+        int arcOff = p.isDark ? Color.argb(46, 255, 255, 255) : Color.argb(36, 24, 23, 20);
+        views.setImageViewBitmap(
+            R.id.hb_arc_img,
+            WidgetCanvasRenderer.renderHabitArc(320, count, target > 0 ? target : 10, p.accent, arcOff)
+        );
+
         views.setTextViewText(R.id.hb_title, title);
         views.setTextColor(R.id.hb_title, p.textPrimary);
 
+        views.setTextViewText(R.id.hb_value, String.valueOf(count));
+        views.setTextColor(R.id.hb_value, p.textPrimary);
+
         if (target > 0) {
-            views.setTextViewText(R.id.hb_value, count + " / " + target);
+            views.setTextViewText(R.id.hb_target_lbl, "จาก " + target);
             int remain = Math.max(0, target - count);
-            views.setTextViewText(R.id.hb_status, remain == 0 ? "ครบเป้าหมายแล้ว" : ("เหลืออีก " + remain));
+            views.setTextViewText(R.id.hb_status, remain == 0 ? "ครบเป้าแล้ว ✓" : ("เหลือ " + remain));
         } else {
-            views.setTextViewText(R.id.hb_value, String.valueOf(count));
-            views.setTextViewText(R.id.hb_status, "สะสมต่อเนื่อง");
+            views.setTextViewText(R.id.hb_target_lbl, "สะสมต่อเนื่อง");
+            views.setTextViewText(R.id.hb_status, "กด + เพื่อบันทึก");
         }
-        views.setTextColor(R.id.hb_value, p.accent);
-        views.setTextColor(R.id.hb_status, p.textSecondary);
+        views.setTextColor(R.id.hb_target_lbl, p.textSecondary);
+        views.setTextColor(R.id.hb_status, p.accent);
 
         views.setOnClickPendingIntent(R.id.hb_edit_pill, WidgetThemeHelper.openConfigIntent(ctx, widgetId, 7480));
+        views.setOnClickPendingIntent(R.id.hb_center_card, WidgetThemeHelper.broadcastIntent(ctx, HabitCounterWidgetProvider.class, ACTION_HABIT_INC, 7483));
         views.setOnClickPendingIntent(R.id.hb_minus_btn, WidgetThemeHelper.broadcastIntent(ctx, HabitCounterWidgetProvider.class, ACTION_HABIT_DEC, 7481));
         views.setOnClickPendingIntent(R.id.hb_plus_btn, WidgetThemeHelper.broadcastIntent(ctx, HabitCounterWidgetProvider.class, ACTION_HABIT_INC, 7482));
 

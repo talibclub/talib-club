@@ -5,8 +5,12 @@
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg_alabaster"
     android:orientation="vertical"
-    android:padding="12dp">
+    android:paddingLeft="14dp"
+    android:paddingTop="13dp"
+    android:paddingRight="14dp"
+    android:paddingBottom="12dp">
 
+    <!-- Top Header: Streak Big Number + Flame Icon Well -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -14,93 +18,125 @@
         android:orientation="horizontal">
 
         <LinearLayout
-            android:id="@+id/rs_streak_badge"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:background="@drawable/widget_pill_light"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingLeft="8dp"
-            android:paddingTop="3dp"
-            android:paddingRight="9dp"
-            android:paddingBottom="3dp">
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/rs_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="สตรีคต่อเนื่อง"
+                android:textColor="#757066"
+                android:textSize="10.5sp" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="bottom"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/rs_streak_num"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-light"
+                    android:text="0"
+                    android:textColor="#181714"
+                    android:textSize="34sp" />
+
+                <TextView
+                    android:id="@+id/rs_streak_unit"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:paddingBottom="5dp"
+                    android:text="วันติด"
+                    android:textColor="#D97706"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <FrameLayout
+            android:id="@+id/rs_streak_badge"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:background="@drawable/widget_circle_light">
 
             <ImageView
                 android:id="@+id/rs_flame_ico"
-                android:layout_width="12dp"
-                android:layout_height="12dp"
-                android:layout_marginEnd="4dp"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:layout_gravity="center"
                 android:contentDescription="สตรีค"
                 android:src="@drawable/ic_widget_flame" />
-
-            <TextView
-                android:id="@+id/rs_streak_pill"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="0 วันติด"
-                android:textColor="#0F6E56"
-                android:textSize="10.5sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="1dp"
-            android:layout_weight="1" />
-
-        <TextView
-            android:id="@+id/rs_label"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="อ่านต่อ"
-            android:textColor="#63746D"
-            android:textSize="10sp" />
+        </FrameLayout>
     </LinearLayout>
 
+    <!-- 7-Day Weekly Activity Bars Canvas -->
     <LinearLayout
-        android:id="@+id/rs_book_card"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="7dp"
-        android:layout_marginBottom="7dp"
         android:layout_weight="1"
-        android:background="@drawable/widget_inner_light"
-        android:gravity="center_vertical"
+        android:gravity="bottom"
         android:orientation="vertical"
-        android:padding="9dp">
+        android:paddingTop="4dp"
+        android:paddingBottom="6dp">
+
+        <ImageView
+            android:id="@+id/rs_bars_img"
+            android:layout_width="match_parent"
+            android:layout_height="38dp"
+            android:contentDescription="@null"
+            android:scaleType="fitXY" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:orientation="horizontal"
+            android:weightSum="7">
+
+            <TextView android:id="@+id/rs_d0" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="จ" android:textColor="#757066" android:textSize="9sp" />
+            <TextView android:id="@+id/rs_d1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="อ" android:textColor="#757066" android:textSize="9sp" />
+            <TextView android:id="@+id/rs_d2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="พ" android:textColor="#757066" android:textSize="9sp" />
+            <TextView android:id="@+id/rs_d3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="พฤ" android:textColor="#757066" android:textSize="9sp" />
+            <TextView android:id="@+id/rs_d4" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="ศ" android:textColor="#757066" android:textSize="9sp" />
+            <TextView android:id="@+id/rs_d5" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="ส" android:textColor="#181714" android:textSize="9sp" android:textStyle="bold" />
+            <TextView android:id="@+id/rs_d6" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="อา" android:textColor="#757066" android:textSize="9sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Bottom Current Book + Action -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingTop="4dp">
 
         <TextView
             android:id="@+id/rs_book_title"
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
             android:ellipsize="end"
-            android:maxLines="2"
+            android:maxLines="1"
             android:text="เริ่มอ่านหนังสือวันนี้"
-            android:textColor="#1B2622"
-            android:textSize="12sp"
+            android:textColor="#181714"
+            android:textSize="11sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/rs_book_sub"
-            android:layout_width="match_parent"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="สะสมสตรีคความรู้ทุกวัน"
-            android:textColor="#63746D"
-            android:textSize="10sp" />
+            android:text="จับเวลา →"
+            android:textColor="#0F6E56"
+            android:textSize="10.5sp"
+            android:textStyle="bold" />
     </LinearLayout>
-
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@drawable/widget_btn_primary"
-        android:gravity="center"
-        android:paddingTop="6dp"
-        android:paddingBottom="6dp"
-        android:text="จับเวลาอ่าน ▶"
-        android:textColor="#FFFFFF"
-        android:textSize="11sp"
-        android:textStyle="bold" />
 </LinearLayout>

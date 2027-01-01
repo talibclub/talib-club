@@ -5,7 +5,15 @@ import { doc, getDoc, updateDoc } from "firebase/firestore"
 import toast from "react-hot-toast"
 import { db } from "../lib/firebase.js"
 import SEOHead, { BASE_URL } from "../components/SEOHead.jsx"
-import { AUTHENTIC_DUAS, DUA_CATEGORIES, ADHKAR_EDITIONS, getMorningAdhkar, getEveningAdhkar } from "../data/duas.js"
+import {
+  AUTHENTIC_DUAS,
+  DUA_CATEGORIES,
+  ADHKAR_EDITIONS,
+  getMorningAdhkar,
+  getEveningAdhkar,
+  getAfterPrayerWird,
+  getSleepAdhkar,
+} from "../data/duas.js"
 import { getDuaAudioUrl } from "../data/duaAudio.js"
 import { usePWA } from "../hooks/usePWA.js"
 import { detectDevicePlatform, openInstallPicker } from "../utils/appInstall.js"
@@ -52,8 +60,53 @@ function getTodayKey() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
 }
 
+const GUIDED_MODES = new Set(["morning", "evening", "after_prayer", "sleep"])
+
+const MODE_META = {
+  morning: {
+    label: "อัซการ์ยามเช้า",
+    shortLabel: "เช้า",
+    seoTitle: "อัซการ์ยามเช้าฉบับสมบูรณ์ | Talib Club",
+    badge: "อัซการ์ยามเช้า",
+    ornament: "✦ ❖ ✦",
+    sourceTag: null,
+  },
+  evening: {
+    label: "อัซการ์ยามเย็น",
+    shortLabel: "เย็น",
+    seoTitle: "อัซการ์ยามเย็นฉบับสมบูรณ์ | Talib Club",
+    badge: "อัซการ์ยามเย็น",
+    ornament: "✦ ☾ ✦",
+    sourceTag: null,
+  },
+  after_prayer: {
+    label: "วิริดหลังละหมาด",
+    shortLabel: "หลังละหมาด",
+    seoTitle: "วิริดและอัซการ์หลังละหมาดฟัรฎู (หิสนุลมุสลิม) | Talib Club",
+    badge: "วิริดหลังละหมาด",
+    ornament: "✦ ۞ ✦",
+    sourceTag: "หิสนุลมุสลิม · บทที่ 25",
+  },
+  sleep: {
+    label: "อัซการ์ก่อนนอน",
+    shortLabel: "ก่อนนอน",
+    seoTitle: "อัซการ์ก่อนนอนฉบับสมบูรณ์ (หิสนุลมุสลิม) | Talib Club",
+    badge: "อัซการ์ก่อนนอน",
+    ornament: "✦ ☽ ✦",
+    sourceTag: "หิสนุลมุสลิม · บทที่ 28",
+  },
+  all: {
+    label: "คลังดุอาอ์",
+    shortLabel: "คลังดุอาอ์",
+    seoTitle: "คลังดุอาอ์และอัซการ์ศอเฮียะฮ์ | Talib Club",
+    badge: "คลังดุอาอ์และอัซการ์",
+    ornament: "❖",
+    sourceTag: null,
+  },
+}
+
 function getInitialMode(paramMode) {
-  if (paramMode === "morning" || paramMode === "evening" || paramMode === "all") return paramMode
+  if (paramMode && MODE_META[paramMode]) return paramMode
   const hour = new Date().getHours()
   if (hour >= 15 || hour < 3) return "evening"
   return "morning"
@@ -365,7 +418,7 @@ export default function Duas({ go, theme, setTheme, authState }) {
 
       startPlayOneRound(dua, arText, () => {
         if (!audioSessionRef.current.active) return
-        if (mode === "morning" || mode === "evening") {
+        if (GUIDED_MODES.has(mode)) {
           incrementCountQuiet(dua)
         }
         if (roundNum < totalRounds) {
@@ -403,14 +456,14 @@ export default function Duas({ go, theme, setTheme, authState }) {
     stopAudio()
     // For single dua in All Duas library (count=1) or single dhikr in Focus Mode (repeats exact count)
     const arText = arOverride || (mode === "evening" && dua.arEvening ? dua.arEvening : dua.ar) || ""
-    const target = (mode === "morning" || mode === "evening") ? Math.max(1, Number(dua.count || 1)) : 1
+    const target = GUIDED_MODES.has(mode) ? Math.max(1, Number(dua.count || 1)) : 1
     const runRound = (roundNum) => {
       audioSessionRef.current = { active: true, continuous: false, id: dua.id, round: roundNum, totalRounds: target }
       setIsContinuousPlay(false)
       setAudioRoundInfo(target > 1 ? { round: roundNum, total: target } : null)
       startPlayOneRound(dua, arText, () => {
         if (!audioSessionRef.current.active) return
-        if (mode === "morning" || mode === "evening") incrementCountQuiet(dua)
+        if (GUIDED_MODES.has(mode)) incrementCountQuiet(dua)
         if (roundNum < target) {
           audioTimerRef.current = setTimeout(() => {
             if (audioSessionRef.current.active) runRound(roundNum + 1)
@@ -500,7 +553,7 @@ export default function Duas({ go, theme, setTheme, authState }) {
 
   useEffect(() => {
     const m = searchParams.get("mode")
-    if (m === "morning" || m === "evening" || m === "all") {
+    if (m && MODE_META[m]) {
       setMode(m)
       setFocusIdx(0)
     }
@@ -532,10 +585,14 @@ export default function Duas({ go, theme, setTheme, authState }) {
 
   const morningList = useMemo(() => getMorningAdhkar(edition), [edition])
   const eveningList = useMemo(() => getEveningAdhkar(edition), [edition])
+  const afterPrayerList = useMemo(() => getAfterPrayerWird(), [])
+  const sleepList = useMemo(() => getSleepAdhkar(), [])
   const activeEditionObj = useMemo(
     () => ADHKAR_EDITIONS.find(e => e.id === edition) || ADHKAR_EDITIONS[0],
     [edition]
   )
+  const activeModeMeta = MODE_META[mode] || MODE_META.morning
+  const isMorningOrEvening = mode === "morning" || mode === "evening"
 
   const categoryCounts = useMemo(() => {
     const map = { all: AUTHENTIC_DUAS.length, saved: bookmarkedIds.length }
@@ -558,6 +615,8 @@ export default function Duas({ go, theme, setTheme, authState }) {
   const activeList = useMemo(() => {
     if (mode === "morning") return morningList
     if (mode === "evening") return eveningList
+    if (mode === "after_prayer") return afterPrayerList
+    if (mode === "sleep") return sleepList
     const q = search.trim().toLowerCase()
     return AUTHENTIC_DUAS.filter(d => {
       if (category === "saved" && !bookmarkedSet.has(d.id)) return false
@@ -571,9 +630,9 @@ export default function Duas({ go, theme, setTheme, authState }) {
         d.source.toLowerCase().includes(q)
       )
     })
-  }, [mode, morningList, eveningList, category, search])
+  }, [mode, morningList, eveningList, afterPrayerList, sleepList, category, search, bookmarkedSet])
 
-  const isGuidedAdhkar = mode === "morning" || mode === "evening"
+  const isGuidedAdhkar = GUIDED_MODES.has(mode)
   const safeFocusIdx = Math.min(focusIdx, Math.max(0, activeList.length - 1))
   const currentDua = isGuidedAdhkar ? activeList[safeFocusIdx] : null
 
@@ -676,8 +735,8 @@ export default function Duas({ go, theme, setTheme, authState }) {
   return (
     <div className={`adhkar-app ${isGuidedAdhkar ? `is-focus-mode theme-${mode}` : ""}`}>
       <SEOHead
-        title={mode === "morning" ? "อัซการ์ยามเช้าฉบับสมบูรณ์ | Talib Club" : mode === "evening" ? "อัซการ์ยามเย็นฉบับสมบูรณ์ | Talib Club" : "คลังดุอาอ์และอัซการ์ศอเฮียะฮ์ | Talib Club"}
-        description="อัซการ์ยามเช้าและยามเย็นฉบับสมบูรณ์ครบ 24 บทตามหิสนุลมุสลิม ตรวจสอบความศอเฮียะฮ์จาก Al-Maktaba Al-Shamela ในโหมดอ่านโฟกัสเต็มหน้าจอ"
+        title={activeModeMeta.seoTitle}
+        description="อัซการ์ยามเช้า ยามเย็น วิริดหลังละหมาด และอัซการ์ก่อนนอนฉบับสมบูรณ์ตามหิสนุลมุสลิม ตรวจสอบความศอเฮียะฮ์จาก Al-Maktaba Al-Shamela พร้อมเสียงอ่านจริง"
         canonical={`${BASE_URL}/duas`}
       />
 
@@ -711,6 +770,24 @@ export default function Duas({ go, theme, setTheme, authState }) {
             onClick={() => switchMode("evening")}
           >
             <i className="ti ti-moon-stars" /> เย็น
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "after_prayer"}
+            className={`adhkar-mode-pill ${mode === "after_prayer" ? "active" : ""}`}
+            onClick={() => switchMode("after_prayer")}
+          >
+            <i className="ti ti-building-mosque" /> หลังละหมาด
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "sleep"}
+            className={`adhkar-mode-pill ${mode === "sleep" ? "active" : ""}`}
+            onClick={() => switchMode("sleep")}
+          >
+            <i className="ti ti-bed" /> ก่อนนอน
           </button>
           <button
             type="button"
@@ -807,7 +884,7 @@ export default function Duas({ go, theme, setTheme, authState }) {
                     มาชาอัลลอฮ์! ครบทุกบทแล้ว
                   </h2>
                   <p style={{ margin: "0 0 20px", fontSize: 13.5, color: "var(--t2)", lineHeight: 1.7 }}>
-                    ท่านอ่าน{mode === "morning" ? "อัซการ์ยามเช้า" : "อัซการ์ยามเย็น"}ครบทั้ง {activeList.length} บทตามหิสนุลมุสลิมแล้ว ขออัลลอฮ์ทรงตอบรับและคุ้มครองท่าน
+                    ท่านอ่าน{activeModeMeta.label}ครบทั้ง {activeList.length} บทตามหิสนุลมุสลิมแล้ว ขออัลลอฮ์ทรงตอบรับและคุ้มครองท่าน
                   </p>
                   <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
                     <button type="button" className="btn btn-outline btn-sm" onClick={() => setFocusIdx(0)}>
@@ -823,15 +900,21 @@ export default function Duas({ go, theme, setTheme, authState }) {
                   <div className="adhkar-focus-meta" onClick={(e) => e.stopPropagation()}>
                     <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                       <div className="adhkar-edition-wrap">
-                        <button
-                          type="button"
-                          className="adhkar-edition-chip"
-                          onClick={() => setOpenSheet(s => (s === "edition" ? null : "edition"))}
-                          title="เปลี่ยนเวอร์ชันการเรียบเรียงอัซการ์"
-                        >
-                          <span>{activeEditionObj.label}</span>
-                          <i className="ti ti-chevron-down" style={{ fontSize: 13 }} />
-                        </button>
+                        {isMorningOrEvening ? (
+                          <button
+                            type="button"
+                            className="adhkar-edition-chip"
+                            onClick={() => setOpenSheet(s => (s === "edition" ? null : "edition"))}
+                            title="เปลี่ยนเวอร์ชันการเรียบเรียงอัซการ์"
+                          >
+                            <span>{activeEditionObj.label}</span>
+                            <i className="ti ti-chevron-down" style={{ fontSize: 13 }} />
+                          </button>
+                        ) : (
+                          <span className="adhkar-edition-chip is-static">
+                            <span>{activeModeMeta.sourceTag}</span>
+                          </span>
+                        )}
                       </div>
 
                       <button
@@ -907,7 +990,7 @@ export default function Duas({ go, theme, setTheme, authState }) {
                         type="button"
                         className="adhkar-top-btn"
                         onClick={() => setShareDua({
-                          badge: mode === "morning" ? "อัซกัรยามเช้า" : "อัซกัรยามเย็น",
+                          badge: activeModeMeta.badge,
                           title: titleText,
                           ar: arText,
                           translit: translitText,
@@ -934,7 +1017,7 @@ export default function Duas({ go, theme, setTheme, authState }) {
                   <h1 className="adhkar-focus-title">{titleText}</h1>
 
                   <div className="adhkar-ornament-rule" aria-hidden="true">
-                    <span>{mode === "morning" ? "✦ ❖ ✦" : "✦ ☾ ✦"}</span>
+                    <span>{activeModeMeta.ornament}</span>
                   </div>
 
                   <div
@@ -1038,7 +1121,7 @@ export default function Duas({ go, theme, setTheme, authState }) {
                         <div className="dua-fp-meta">
                           <strong>{playingDua?.title || "กำลังเล่นเสียงอัซการ์"}</strong>
                           <span>
-                            {mode === "morning" ? "อัซการ์ยามเช้า" : "อัซการ์ยามเย็น"}
+                            {activeModeMeta.label}
                             {activeAudioIdx >= 0 ? ` · บทที่ ${activeAudioIdx + 1}/${activeList.length}` : ""}
                             {audioRoundInfo ? ` · รอบ ${audioRoundInfo.round}/${audioRoundInfo.total}` : ""}
                           </span>
@@ -1515,10 +1598,10 @@ export default function Duas({ go, theme, setTheme, authState }) {
               <div className="adhkar-side-drawer-head">
                 <div>
                   <h3>
-                    {mode === "morning" ? `อัซการ์ยามเช้า (${completedInMode}/${activeList.length})` : `อัซการ์ยามเย็น (${completedInMode}/${activeList.length})`}
+                    {`${activeModeMeta.label} (${completedInMode}/${activeList.length})`}
                   </h3>
                   <div style={{ fontSize: 11.5, color: "var(--teal)", marginTop: 2 }}>
-                    {activeEditionObj.label}
+                    {isMorningOrEvening ? activeEditionObj.label : activeModeMeta.sourceTag}
                   </div>
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 6 }}>

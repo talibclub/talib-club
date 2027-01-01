@@ -60,14 +60,13 @@ export default async function handler(req, res) {
         .filter((a) => !a.deleted && a.status !== "draft")
         .sort((a, b) => Math.max(toTs(b.date), toTs(b.createdAt)) - Math.max(toTs(a.date), toTs(a.createdAt)))
 
-      const latestArticle = published[0]
-      if (latestArticle) {
+      for (const art of published.slice(0, 3)) {
         items.push({
           type: "article",
-          title: latestArticle.title || "บทความวิชาการล่าสุด",
-          subtitle: `บทความ · ${latestArticle.category || "Talib Club"}`,
-          path: `/article/${latestArticle.id}`,
-          badge: "อ่าน",
+          title: art.title || "บทความวิชาการล่าสุด",
+          subtitle: `บทความ · ${art.category || "Talib Club"}`,
+          path: `/article/${art.id}`,
+          badge: "บทความ",
         })
       }
     }

@@ -150,7 +150,7 @@ public final class WidgetAudioPlayer {
     }
 
     private static void refreshWidgets(Context ctx) {
-        try { AdhkarWidgetProvider.updateAll(ctx); } catch (Exception ignored) {}
+        try { AdhkarWidgetProvider.updateAllStyles(ctx); } catch (Exception ignored) {}
         try { DuaWidgetProvider.updateAll(ctx); } catch (Exception ignored) {}
     }
 }

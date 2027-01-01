@@ -6,8 +6,37 @@
     android:background="@drawable/widget_bg_alabaster"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:padding="10dp"
+    android:padding="8dp"
     android:weightSum="4">
+
+    <LinearLayout
+        android:id="@+id/qd_quran"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginEnd="6dp"
+        android:layout_weight="1"
+        android:background="@drawable/widget_dock_tile_light"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="6dp">
+
+        <ImageView
+            android:id="@+id/qd_ico_quran"
+            android:layout_width="21dp"
+            android:layout_height="21dp"
+            android:contentDescription="อัลกุรอาน"
+            android:src="@drawable/ic_widget_quran" />
+
+        <TextView
+            android:id="@+id/qd_lbl_quran"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
+            android:text="อัลกุรอาน"
+            android:textColor="#181714"
+            android:textSize="10.5sp"
+            android:textStyle="bold" />
+    </LinearLayout>
 
     <LinearLayout
         android:id="@+id/qd_articles"
@@ -15,15 +44,15 @@
         android:layout_height="match_parent"
         android:layout_marginEnd="6dp"
         android:layout_weight="1"
-        android:background="@drawable/widget_inner_light"
+        android:background="@drawable/widget_dock_tile_light"
         android:gravity="center"
         android:orientation="vertical"
         android:padding="6dp">
 
         <ImageView
             android:id="@+id/qd_ico_articles"
-            android:layout_width="20dp"
-            android:layout_height="20dp"
+            android:layout_width="21dp"
+            android:layout_height="21dp"
             android:contentDescription="บทความ"
             android:src="@drawable/ic_widget_article" />
 
@@ -31,9 +60,9 @@
             android:id="@+id/qd_lbl_articles"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="5dp"
             android:text="บทความ"
-            android:textColor="#1B2622"
+            android:textColor="#181714"
             android:textSize="10.5sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -44,15 +73,15 @@
         android:layout_height="match_parent"
         android:layout_marginEnd="6dp"
         android:layout_weight="1"
-        android:background="@drawable/widget_inner_light"
+        android:background="@drawable/widget_dock_tile_light"
         android:gravity="center"
         android:orientation="vertical"
         android:padding="6dp">
 
         <ImageView
             android:id="@+id/qd_ico_library"
-            android:layout_width="20dp"
-            android:layout_height="20dp"
+            android:layout_width="21dp"
+            android:layout_height="21dp"
             android:contentDescription="ห้องสมุด"
             android:src="@drawable/ic_widget_library" />
 
@@ -60,38 +89,9 @@
             android:id="@+id/qd_lbl_library"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="5dp"
             android:text="ห้องสมุด"
-            android:textColor="#1B2622"
-            android:textSize="10.5sp"
-            android:textStyle="bold" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/qd_quran"
-        android:layout_width="0dp"
-        android:layout_height="match_parent"
-        android:layout_marginEnd="6dp"
-        android:layout_weight="1"
-        android:background="@drawable/widget_inner_light"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:padding="6dp">
-
-        <ImageView
-            android:id="@+id/qd_ico_quran"
-            android:layout_width="20dp"
-            android:layout_height="20dp"
-            android:contentDescription="อัลกุรอาน"
-            android:src="@drawable/ic_widget_quran" />
-
-        <TextView
-            android:id="@+id/qd_lbl_quran"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="อัลกุรอาน"
-            android:textColor="#1B2622"
+            android:textColor="#181714"
             android:textSize="10.5sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -101,15 +101,15 @@
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
-        android:background="@drawable/widget_inner_light"
+        android:background="@drawable/widget_dock_tile_light"
         android:gravity="center"
         android:orientation="vertical"
         android:padding="6dp">
 
         <ImageView
             android:id="@+id/qd_ico_reader"
-            android:layout_width="20dp"
-            android:layout_height="20dp"
+            android:layout_width="21dp"
+            android:layout_height="21dp"
             android:contentDescription="ห้องอ่าน"
             android:src="@drawable/ic_widget_reader" />
 
@@ -117,9 +117,9 @@
             android:id="@+id/qd_lbl_reader"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="5dp"
             android:text="ห้องอ่าน"
-            android:textColor="#1B2622"
+            android:textColor="#181714"
             android:textSize="10.5sp"
             android:textStyle="bold" />
     </LinearLayout>

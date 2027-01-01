@@ -5,7 +5,7 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.util.TypedValue;
+import android.net.Uri;
 import android.widget.RemoteViews;
 
 import org.talibclub.app.R;
@@ -13,7 +13,9 @@ import org.talibclub.app.R;
 import java.util.List;
 
 /**
- * 4x2 Authentic Prophetic Duas Widget backed by the full Shamela-verified Duas library.
+ * 4x2 Full-Width Illuminated Mihrab Daily Dua Widget:
+ * Scrollable ListView for long prophetic duas, subtle Mihrab Arch canvas watermark,
+ * and monoline vector audio playback button (zero emojis).
  */
 public class DuaWidgetProvider extends AppWidgetProvider {
 
@@ -33,12 +35,13 @@ public class DuaWidgetProvider extends AppWidgetProvider {
         if (intent == null) return;
         String action = intent.getAction();
         List<AdhkarDataStore.DuaItem> items = AdhkarDataStore.getDuasList(context);
-        int total = items.size();
+        int total = Math.max(1, items.size());
         int idx = Math.floorMod(WidgetPrefs.getDuaIndex(context), total);
 
         if (ACTION_PLAY_DUA.equals(action)) {
             AdhkarDataStore.DuaItem item = items.get(idx);
             WidgetAudioPlayer.toggle(context, "dua:" + idx, item.audio, item.ar);
+            updateAll(context);
         } else if (ACTION_NEXT_DUA.equals(action)) {
             WidgetAudioPlayer.stop(context);
             WidgetPrefs.setDuaIndex(context, (idx + 1) % total);
@@ -59,39 +62,45 @@ public class DuaWidgetProvider extends AppWidgetProvider {
         RemoteViews views = new RemoteViews(ctx.getPackageName(), R.layout.widget_dua);
         WidgetThemeHelper.Palette p = WidgetThemeHelper.resolve(ctx, widgetId);
         WidgetThemeHelper.applyRootBackground(views, R.id.dw_root, p);
-        views.setInt(R.id.dw_body, "setBackgroundResource", p.innerCardRes);
+
+        views.setImageViewBitmap(
+            R.id.dw_arch_bg,
+            WidgetCanvasRenderer.renderMihrabWatermark(840, 480, p.accent)
+        );
+
         views.setInt(R.id.dw_cat, "setBackgroundResource", p.pillBgRes);
+        views.setTextColor(R.id.dw_cat, p.accent);
         views.setInt(R.id.dw_play_btn, "setBackgroundResource", p.pillBgRes);
-        views.setTextColor(R.id.dw_play_btn, p.accent);
+        views.setInt(R.id.dw_play_ico, "setColorFilter", p.accent);
+        views.setTextColor(R.id.dw_play_txt, p.accent);
 
         List<AdhkarDataStore.DuaItem> items = AdhkarDataStore.getDuasList(ctx);
-        int total = items.size();
+        int total = Math.max(1, items.size());
         int idx = Math.floorMod(WidgetPrefs.getDuaIndex(ctx), total);
         AdhkarDataStore.DuaItem item = items.get(idx);
 
-        views.setTextViewText(R.id.dw_cat, item.cat + " · " + item.title);
-        views.setTextColor(R.id.dw_cat, p.accent);
-
-        views.setTextViewText(R.id.dw_source, (idx + 1) + "/" + total);
+        String titleLabel = (item.title != null && !item.title.isEmpty()) ? item.title : item.cat;
+        views.setTextViewText(R.id.dw_cat, titleLabel);
+        views.setTextViewText(R.id.dw_source, (idx + 1) + " / " + total);
         views.setTextColor(R.id.dw_source, p.textSecondary);
 
-        views.setTextViewText(R.id.dw_ar, item.ar);
-        views.setTextColor(R.id.dw_ar, p.textPrimary);
-        int arLen = item.ar != null ? item.ar.length() : 0;
-        float arSizeSp = arLen > 240 ? 13.5f : (arLen > 130 ? 15.5f : 18.0f);
-        views.setTextViewTextSize(R.id.dw_ar, TypedValue.COMPLEX_UNIT_SP, arSizeSp);
-
-        views.setTextViewText(R.id.dw_th, item.th);
-        views.setTextColor(R.id.dw_th, p.textSecondary);
-
         boolean playing = WidgetAudioPlayer.isPlayingKey("dua:" + idx);
-        views.setTextViewText(R.id.dw_play_btn, playing ? "■ หยุด" : "🔊 ฟังเสียง");
+        views.setImageViewResource(R.id.dw_play_ico, playing ? R.drawable.ic_w_stop : R.drawable.ic_w_wave);
+        views.setTextViewText(R.id.dw_play_txt, playing ? "หยุดเสียง" : "ฟังเสียงอ่าน");
 
-        views.setOnClickPendingIntent(R.id.dw_body, WidgetThemeHelper.openAppIntent(ctx, "/duas", 7430));
+        Intent svcIntent = new Intent(ctx, WidgetTextScrollService.class);
+        svcIntent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId);
+        svcIntent.putExtra(WidgetTextScrollService.EXTRA_KIND, WidgetTextScrollService.KIND_DUA);
+        svcIntent.putExtra(WidgetTextScrollService.EXTRA_CENTERED, true);
+        svcIntent.setData(Uri.parse("talib://scroll/dua/" + widgetId + "/" + idx));
+        views.setRemoteAdapter(R.id.dw_list, svcIntent);
+        views.setPendingIntentTemplate(R.id.dw_list, WidgetThemeHelper.openAppIntent(ctx, "/duas", 7430));
+
         views.setOnClickPendingIntent(R.id.dw_source, WidgetThemeHelper.openConfigIntent(ctx, widgetId, 7432));
         views.setOnClickPendingIntent(R.id.dw_play_btn, WidgetThemeHelper.broadcastIntent(ctx, DuaWidgetProvider.class, ACTION_PLAY_DUA, 7433));
         views.setOnClickPendingIntent(R.id.dw_next_btn, WidgetThemeHelper.broadcastIntent(ctx, DuaWidgetProvider.class, ACTION_NEXT_DUA, 7431));
 
         mgr.updateAppWidget(widgetId, views);
+        mgr.notifyAppWidgetViewDataChanged(widgetId, R.id.dw_list);
     }
 }

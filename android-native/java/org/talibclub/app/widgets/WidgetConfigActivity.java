@@ -34,6 +34,7 @@ public class WidgetConfigActivity extends Activity {
     private TextView alarmStatus;
     private TextView pre0, pre5, pre10, pre15, pre30;
     private TextView sndSoft, sndMishary, sndNotif, sndVibrate, sndSilent;
+    private TextView tbAuto, tb33, tb100, tb500;
     private View previewBox;
     private View previewInner;
     private TextView prevHijri;
@@ -42,6 +43,7 @@ public class WidgetConfigActivity extends Activity {
     private TextView prevSub;
     private TextView prevBadge;
     private Switch adhanSwitch;
+    private EditText tasbihTargetInput;
     private EditText habitTitleInput;
     private EditText habitTargetInput;
 
@@ -124,6 +126,19 @@ public class WidgetConfigActivity extends Activity {
         pre10.setOnClickListener(v -> selectPreMinutes(10));
         pre15.setOnClickListener(v -> selectPreMinutes(15));
         pre30.setOnClickListener(v -> selectPreMinutes(30));
+
+        tbAuto = findViewById(R.id.cfg_tb_auto);
+        tb33 = findViewById(R.id.cfg_tb_33);
+        tb100 = findViewById(R.id.cfg_tb_100);
+        tb500 = findViewById(R.id.cfg_tb_500);
+        tasbihTargetInput = findViewById(R.id.cfg_tasbih_target);
+        int curTbTarget = WidgetPrefs.getTasbihCustomTarget(this);
+        tasbihTargetInput.setText(curTbTarget > 0 ? String.valueOf(curTbTarget) : "");
+        tbAuto.setOnClickListener(v -> selectTasbihTarget(0));
+        tb33.setOnClickListener(v -> selectTasbihTarget(33));
+        tb100.setOnClickListener(v -> selectTasbihTarget(100));
+        tb500.setOnClickListener(v -> selectTasbihTarget(500));
+
         habitTitleInput = findViewById(R.id.cfg_habit_title);
         habitTargetInput = findViewById(R.id.cfg_habit_target);
         habitTitleInput.setText(WidgetPrefs.getHabitTitle(this));
@@ -152,6 +167,23 @@ public class WidgetConfigActivity extends Activity {
         selectTheme(selectedTheme);
         updatePrePillStyles();
         updateSoundModePillStyles();
+        updateTasbihPillStyles(curTbTarget);
+    }
+
+    private void selectTasbihTarget(int target) {
+        WidgetPrefs.setTasbihCustomTarget(this, target);
+        tasbihTargetInput.setText(target > 0 ? String.valueOf(target) : "");
+        updateTasbihPillStyles(target);
+    }
+
+    private void updateTasbihPillStyles(int target) {
+        int[] vals = { 0, 33, 100, 500 };
+        TextView[] views = { tbAuto, tb33, tb100, tb500 };
+        for (int i = 0; i < vals.length; i++) {
+            boolean active = (vals[i] == target);
+            views[i].setBackgroundResource(active ? R.drawable.widget_btn_primary : R.drawable.cfg_btn_outline);
+            views[i].setTextColor(active ? Color.WHITE : Color.parseColor("#1B2622"));
+        }
     }
 
     private void selectSoundMode(String mode) {
@@ -185,6 +217,13 @@ public class WidgetConfigActivity extends Activity {
             WidgetPrefs.setThemeForWidget(this, appWidgetId, selectedTheme);
         }
         WidgetPrefs.setAdhanEnabled(this, adhanSwitch.isChecked());
+        int parsedTbTarget = 0;
+        try {
+            String tbStr = tasbihTargetInput.getText().toString().trim();
+            if (!tbStr.isEmpty()) parsedTbTarget = Integer.parseInt(tbStr);
+        } catch (Exception ignored) {}
+        WidgetPrefs.setTasbihCustomTarget(this, parsedTbTarget);
+
         int parsedTarget = 0;
         try {
             String tStr = habitTargetInput.getText().toString().trim();
@@ -196,9 +235,10 @@ public class WidgetConfigActivity extends Activity {
 
         PrayerWidgetWideProvider.updateAll(this);
         PrayerWidgetCompactProvider.updateAll(this);
-        AdhkarWidgetProvider.updateAll(this);
+        AdhkarWidgetProvider.updateAllStyles(this);
         DuaWidgetProvider.updateAll(this);
         QuickDockWidgetProvider.updateAll(this);
+        QuickDockFiveWidgetProvider.updateAll(this);
         LatestFeedWidgetProvider.updateAll(this);
         ReadingStreakWidgetProvider.updateAll(this);
         TasbihWidgetProvider.updateAll(this);

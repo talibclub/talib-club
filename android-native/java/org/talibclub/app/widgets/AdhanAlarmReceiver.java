@@ -68,6 +68,7 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
             AdhanScheduler.scheduleNextPrayer(context);
             PrayerWidgetWideProvider.updateAll(context);
             PrayerWidgetCompactProvider.updateAll(context);
+            AdhkarWidgetProvider.updateAllStyles(context);
             return;
         }
 
@@ -93,6 +94,7 @@ public class AdhanAlarmReceiver extends BroadcastReceiver {
             AdhanScheduler.scheduleNextPrayer(context);
             PrayerWidgetWideProvider.updateAll(context);
             PrayerWidgetCompactProvider.updateAll(context);
+            AdhkarWidgetProvider.updateAllStyles(context);
         }
     }
 
