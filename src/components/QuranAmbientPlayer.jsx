@@ -174,9 +174,12 @@ export default function QuranAmbientPlayer({ open, onClose }) {
   const sceneModeRef = useRef(sceneMode)
   const journeyIdxRef = useRef(journeyIndex)
   const activeSlotRef = useRef(activeSlot)
-  sceneModeRef.current = sceneMode
-  journeyIdxRef.current = journeyIndex
-  activeSlotRef.current = activeSlot
+
+  useEffect(() => {
+    sceneModeRef.current = sceneMode
+    journeyIdxRef.current = journeyIndex
+    activeSlotRef.current = activeSlot
+  }, [sceneMode, journeyIndex, activeSlot])
 
   useEffect(() => {
     try { localStorage.setItem("talib_quran_ambient_video", sceneMode) } catch { /* ignore */ }

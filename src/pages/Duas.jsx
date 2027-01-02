@@ -386,6 +386,14 @@ export default function Duas({ go, theme, setTheme, authState }) {
     }
   }, [mode, stopAudio])
 
+  const [counts, setCounts] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(storageKey) || "{}")
+    } catch {
+      return {}
+    }
+  })
+
   const incrementCountQuiet = useCallback((dua) => {
     if (!dua?.id) return
     setCounts((prev) => {
@@ -398,6 +406,8 @@ export default function Duas({ go, theme, setTheme, authState }) {
       return updated
     })
   }, [storageKey])
+
+  const playDhikrAtRef = useRef(null)
 
   const playDhikrAt = useCallback((list, idx, continuous) => {
     const dua = list[idx]
@@ -431,7 +441,7 @@ export default function Duas({ go, theme, setTheme, authState }) {
             audioTimerRef.current = setTimeout(() => {
               if (!audioSessionRef.current.active) return
               setFocusIdx(nextIdx)
-              playDhikrAt(list, nextIdx, true)
+              playDhikrAtRef.current?.(list, nextIdx, true)
             }, 700)
           } else {
             stopAudio()
@@ -445,6 +455,10 @@ export default function Duas({ go, theme, setTheme, authState }) {
 
     runRound(1)
   }, [mode, startPlayOneRound, incrementCountQuiet, stopAudio])
+
+  useEffect(() => {
+    playDhikrAtRef.current = playDhikrAt
+  }, [playDhikrAt])
 
   const togglePlayDua = useCallback((e, dua, arOverride) => {
     e?.stopPropagation?.()
@@ -498,14 +512,6 @@ export default function Duas({ go, theme, setTheme, authState }) {
     const t = setTimeout(() => setTapPulse(false), 240)
     return () => clearTimeout(t)
   }, [tapPulse])
-
-  const [counts, setCounts] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem(storageKey) || "{}")
-    } catch {
-      return {}
-    }
-  })
 
   // Saved / bookmarked duas for คลังดุอาอ์ (isolated per uid/guest + synced to Firestore when signed in)
   const [bookmarkedIds, setBookmarkedIds] = useState(() => readDuaBookmarks(uid))

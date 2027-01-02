@@ -9,6 +9,8 @@ import AppSelect from "../components/AppSelect.jsx"
 
 const COLLECTION = "translation_abuiyaad"
 const PUBLIC_COLLECTION = "content_translations"
+const STAFF_QUEUE_CACHE_TTL = 10 * 60 * 1000
+let staffQueueCache = { ts: 0, items: null }
 const STATUS = { pending: "Pending", progress: "In progress", completed: "Completed" }
 const STATUS_LABEL = {
   [STATUS.pending]: "ยังไม่แปล",
@@ -142,11 +144,18 @@ export default function StaffTranslation({ authState, go }) {
     setCurrentPage(1)
   }, [query, sourceFilter, statusFilter, myTasksOnly, pageSize])
 
-  async function loadItems() {
+  async function loadItems(forceRefresh = false) {
+    if (!forceRefresh && staffQueueCache.items && Date.now() - staffQueueCache.ts < STAFF_QUEUE_CACHE_TTL) {
+      setItems(staffQueueCache.items)
+      setLoading(false)
+      return
+    }
     setLoading(true)
     try {
       const snap = await getDocs(collection(db, COLLECTION))
-      setItems(snap.docs.map(d => ({ id: d.id, ...d.data() })))
+      const rows = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+      staffQueueCache = { ts: Date.now(), items: rows }
+      setItems(rows)
     } catch (err) {
       console.error("Failed to load translation items:", err)
       notifyError("โหลดฐานข้อมูลงานแปลไม่สำเร็จ: " + (err.message || err))
@@ -171,11 +180,12 @@ export default function StaffTranslation({ authState, go }) {
     if (workspaceDirty && !await confirmAction({ title: "Confirm exit", message: "มีการแก้ไขที่ยังไม่ได้บันทึก ต้องการออกจากพื้นที่แปลหรือไม่?" })) {
       return
     }
+    const hadChanges = workspaceDirty
     setActiveWorkspaceItem(null)
     setWorkspaceParagraphs([])
     setWorkspaceThaiTitle("")
     setWorkspaceDirty(false)
-    loadItems()
+    if (hadChanges) loadItems(true)
   }
 
   async function runTranslation() {

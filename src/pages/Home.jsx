@@ -62,7 +62,7 @@ const EXTERNAL_LIBRARY_SOURCES = new Set(["อัลมักตะบะฮ์ 
 export default function Home({ go, authState, readingSessions = [], onOpenSearch }) {
   const articleQueryOptions = useMemo(() => ({ live: false, limit: 8, orderByField: "date", orderDirection: "desc" }), [])
   const bookQueryOptions = useMemo(() => ({ live: false }), [])
-  const mediaQueryOptions = useMemo(() => ({ live: false }), [])
+  const mediaQueryOptions = useMemo(() => ({ live: false, limit: 8, orderByField: "date", orderDirection: "desc" }), [])
 
   const { items: articles, loading: loadingArticles } = useContentCollection("articles", ARTICLES, null, articleQueryOptions)
   const { items: books, loading: loadingBooks } = useContentCollection("books", BOOKS, null, bookQueryOptions)

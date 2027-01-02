@@ -430,7 +430,7 @@ export default function IslamicShareCardModal({
       canvasRef.current?.toBlob((blob) => resolve(blob), "image/png", 1)
     })
 
-  const fileName = `talib-${kind}-${formatId}-${Date.now()}.png`
+  const getFileName = () => `talib-${kind}-${formatId}-${Date.now()}.png`
 
   const handleDownload = async () => {
     setExporting(true)
@@ -440,7 +440,7 @@ export default function IslamicShareCardModal({
       const url = URL.createObjectURL(blob)
       const a = document.createElement("a")
       a.href = url
-      a.download = fileName
+      a.download = getFileName()
       document.body.appendChild(a)
       a.click()
       a.remove()
@@ -457,7 +457,7 @@ export default function IslamicShareCardModal({
     setExporting(true)
     try {
       const blob = await getPngBlob()
-      const file = blob ? new File([blob], fileName, { type: "image/png" }) : null
+      const file = blob ? new File([blob], getFileName(), { type: "image/png" }) : null
       if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
         await navigator.share({
           files: [file],

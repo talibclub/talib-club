@@ -14,7 +14,7 @@ import DuaIcon from "./DuaIcon.jsx"
 import { getLocalDayKey } from "../utils/streak.js"
 import { safeDateNow } from "../utils/time.js"
 import { isJournal, getTimestampMs } from "../utils/library.js"
-import { collection, query, orderBy, limit, onSnapshot } from "firebase/firestore"
+import { collection, query, orderBy, limit, getDocs } from "firebase/firestore"
 import { db } from "../lib/firebase.js"
 
 function parseNotifDateMs(dateStr) {
@@ -111,10 +111,9 @@ export default function Nav({ page, go, theme, setTheme, authState, readingSessi
       return
     }
     let cancelled = false
-    const unsubs = []
     const latestDocs = { announcement: null, article: null, media: null, journal: null, book: null, campaign: null }
-    const initialized = { announcement: false, article: false, media: false, journal: false, book: false, campaign: false }
-    const prevIds = { announcement: null, article: null, media: null, journal: null, book: null, campaign: null }
+    const NOTIF_CACHE_KEY = `talib_nav_notifs_v2_${uid ? "auth" : "guest"}`
+    const NOTIF_CACHE_TTL = 15 * 60 * 1000
 
     const buildNotifs = () => {
       const list = []
@@ -203,95 +202,94 @@ export default function Nav({ page, go, theme, setTheme, authState, readingSessi
       return list
     }
 
-    const notifyLiveArrival = (key, doc) => {
-      if (!doc) return
-      const labelMap = {
-        announcement: `📢 ${doc.title || "ประกาศใหม่"}: ${doc.body || ""}`,
-        article: `บทความใหม่: "${doc.title}"`,
-        media: `มีเดียใหม่: "${doc.title}"`,
-        journal: `วารสารใหม่: "${doc.title}"${doc.issueNumber ? ` เล่มที่ ${doc.issueNumber}` : ""}`,
-        book: `${isJournal(doc.type) ? "วารสารใหม่" : "หนังสือใหม่"}: "${doc.title}"`,
-        campaign: `แคมเปญแจกหนังสือใหม่: "${doc.title || doc.items?.[0]?.name || "แจกหนังสือฟรี"}"`,
-      }
-      const cacheKeyMap = { article: "articles", media: "media", journal: "books", book: "books" }
-      if (cacheKeyMap[key]) invalidateContentCache(cacheKeyMap[key])
-
-      toast(labelMap[key] || "มีการอัปเดตเนื้อหาใหม่", {
-        icon: "🔔",
-        duration: 5000,
-      })
-    }
-
-    async function setupRealtimeNotifications() {
+    async function loadNotificationsOnce() {
       try {
         if (cancelled) return
 
-        const watchLatest = (colName, orderField, key, pickLatest, maxDocs = 15) => {
-          const q = query(collection(db, colName), orderBy(orderField, "desc"), limit(maxDocs))
-          const unsub = onSnapshot(q, (snap) => {
+        // Serve from 15-minute sessionStorage cache first (0 Firestore reads on subsequent navigations/reloads)
+        try {
+          const raw = sessionStorage.getItem(NOTIF_CACHE_KEY)
+          if (raw) {
+            const cached = JSON.parse(raw)
+            if (cached?.ts && Date.now() - cached.ts < NOTIF_CACHE_TTL && cached.docs) {
+              Object.assign(latestDocs, cached.docs)
+              setDynamicNotifications(buildNotifs())
+              return
+            }
+          }
+        } catch { /* ignore storage errors */ }
+
+        const fetchLatest = async (colName, orderField, key, pickLatest, maxDocs) => {
+          try {
+            const q = query(collection(db, colName), orderBy(orderField, "desc"), limit(maxDocs))
+            const snap = await getDocs(q)
             if (cancelled) return
             const docs = snap.empty ? [] : snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(d => d.deleted !== true)
-            const picked = pickLatest(docs)
-            latestDocs[key] = picked || null
-
-            if (!initialized[key]) {
-              initialized[key] = true
-              prevIds[key] = picked?.id || null
-            } else if (picked?.id && picked.id !== prevIds[key]) {
-              prevIds[key] = picked.id
-              notifyLiveArrival(key, picked)
-            }
-
-            setDynamicNotifications(buildNotifs())
-          }, (err) => console.error(`Error watching realtime notifications (${colName}):`, err))
-          unsubs.push(unsub)
+            latestDocs[key] = pickLatest(docs) || null
+          } catch (err) {
+            console.warn(`Notification fetch skipped (${colName}):`, err?.code || err?.message)
+          }
         }
 
-        watchLatest("announcements", "createdAt", "announcement", (docs) =>
-          [...docs].sort((a, b) => getNotifDocTime(b) - getNotifDocTime(a))[0],
-          5
-        )
-        watchLatest("content_articles", "date", "article", (docs) =>
-          [...docs].sort((a, b) => getNotifDocTime(b, true) - getNotifDocTime(a, true))[0],
-          15
-        )
-        watchLatest("content_media", "date", "media", (docs) =>
-          [...docs].sort((a, b) => getNotifDocTime(b, true) - getNotifDocTime(a, true))[0],
-          15
-        )
-        // Dedicated query for latest Journal by issueNumber desc (fetch up to 50 so numeric sort handles string/number issueNumbers)
-        watchLatest("content_books", "issueNumber", "journal", (docs) =>
-          sortBookDocsForNotif(docs.filter(d => isJournal(d.type)))[0],
-          50
-        )
-        // Dedicated query for latest Book/PDF by createdAt desc
-        watchLatest("content_books", "createdAt", "book", (docs) =>
-          sortBookDocsForNotif(docs.filter(d => !isJournal(d.type)))[0],
-          15
-        )
-        watchLatest("book_campaigns", "createdAt", "campaign", (docs) =>
-          docs
-            .filter(d => d.status !== "closed" && d.status !== "inactive")
-            .sort((a, b) => getNotifDocTime(b) - getNotifDocTime(a))[0],
-          10
-        )
+        const tasks = [
+          fetchLatest("content_articles", "date", "article", (docs) =>
+            [...docs].sort((a, b) => getNotifDocTime(b, true) - getNotifDocTime(a, true))[0],
+            6
+          ),
+          fetchLatest("content_media", "date", "media", (docs) =>
+            [...docs].sort((a, b) => getNotifDocTime(b, true) - getNotifDocTime(a, true))[0],
+            6
+          ),
+          fetchLatest("content_books", "issueNumber", "journal", (docs) =>
+            sortBookDocsForNotif(docs.filter(d => isJournal(d.type)))[0],
+            15
+          ),
+          fetchLatest("content_books", "createdAt", "book", (docs) =>
+            sortBookDocsForNotif(docs.filter(d => !isJournal(d.type)))[0],
+            8
+          ),
+          fetchLatest("book_campaigns", "createdAt", "campaign", (docs) =>
+            docs
+              .filter(d => d.status !== "closed" && d.status !== "inactive")
+              .sort((a, b) => getNotifDocTime(b) - getNotifDocTime(a))[0],
+            5
+          ),
+        ]
+
+        // Only query `announcements` when signed in (firestore.rules requires signedIn())
+        if (uid) {
+          tasks.push(
+            fetchLatest("announcements", "createdAt", "announcement", (docs) =>
+              [...docs].sort((a, b) => getNotifDocTime(b) - getNotifDocTime(a))[0],
+              3
+            )
+          )
+        }
+
+        await Promise.all(tasks)
+        if (cancelled) return
+
+        setDynamicNotifications(buildNotifs())
+        try {
+          sessionStorage.setItem(NOTIF_CACHE_KEY, JSON.stringify({ ts: Date.now(), docs: latestDocs }))
+        } catch { /* ignore quota errors */ }
       } catch (e) {
-        console.error("Failed to setup realtime notifications:", e)
+        console.error("Failed to load notifications:", e)
       }
     }
 
-    // Defer opening 6 background Firestore realtime listeners until after initial paint & hydration
+    // Defer lightweight one-shot notification fetch until after initial paint & hydration
     let idleId = null
     const startTimer = window.setTimeout(() => {
       if (cancelled) return
       if (typeof window.requestIdleCallback === "function") {
         idleId = window.requestIdleCallback(() => {
-          if (!cancelled) setupRealtimeNotifications()
+          if (!cancelled) loadNotificationsOnce()
         }, { timeout: 1500 })
       } else {
-        setupRealtimeNotifications()
+        loadNotificationsOnce()
       }
-    }, 1600)
+    }, 1200)
 
     return () => {
       cancelled = true
@@ -299,7 +297,6 @@ export default function Nav({ page, go, theme, setTheme, authState, readingSessi
       if (idleId !== null && typeof window.cancelIdleCallback === "function") {
         window.cancelIdleCallback(idleId)
       }
-      unsubs.forEach(unsub => unsub && unsub())
     }
   }, [uid])
 

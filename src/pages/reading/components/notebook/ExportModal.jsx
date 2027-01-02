@@ -28,7 +28,9 @@ export default function ExportModal({ format, setFormat, scope, setScope, export
   const dialogRef = useRef(null);
   useEffect(() => { if (exporting) dialogRef.current?.focus(); }, [exporting]);
   const latest = useRef({ exporting, onClose });
-  latest.current = { exporting, onClose };
+  useEffect(() => {
+    latest.current = { exporting, onClose };
+  }, [exporting, onClose]);
   useEffect(() => {
     const previousFocus = document.activeElement;
     const previousOverflow = document.body.style.overflow;

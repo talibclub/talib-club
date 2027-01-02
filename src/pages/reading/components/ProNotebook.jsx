@@ -1819,7 +1819,7 @@ export default function ProNotebook({ bookId, uid, activeBook, readonly: request
        const { kind, obj } = selectedInfo;
        clipboardRef.current = { lines: [], objects: [{ kind, obj: JSON.parse(JSON.stringify(obj)) }] };
        if (kind === 'texts' && obj.text) {
-         try { navigator.clipboard?.writeText(obj.text); } catch (_) {}
+         try { navigator.clipboard?.writeText(obj.text); } catch { /* ignore */ }
        }
        toast.success('คัดลอกแล้ว (Ctrl+V เพื่อวาง)');
     }

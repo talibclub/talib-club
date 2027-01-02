@@ -137,11 +137,15 @@ async function fetchStaffIndexItems() {
 export default function Translations({ go, ctx, authState }) {
   const isStaff = Boolean(authState?.isStaff)
   const cacheKey = isStaff ? "staff" : "public"
-  const cachedEntry = listMemoryCache.get(cacheKey)
-  const hasFreshCache = Boolean(cachedEntry && Date.now() - cachedEntry.ts < CACHE_TTL_MS)
 
-  const [items, setItems] = useState(() => (hasFreshCache ? cachedEntry.items : []))
-  const [loading, setLoading] = useState(!hasFreshCache)
+  const [items, setItems] = useState(() => {
+    const cached = listMemoryCache.get(cacheKey)
+    return cached && Date.now() - cached.ts < CACHE_TTL_MS ? cached.items : []
+  })
+  const [loading, setLoading] = useState(() => {
+    const cached = listMemoryCache.get(cacheKey)
+    return !(cached && Date.now() - cached.ts < CACHE_TTL_MS)
+  })
   const [error, setError] = useState(null)
   const [showFilters, setShowFilters] = useState(false)
 
@@ -1036,6 +1040,8 @@ export default function Translations({ go, ctx, authState }) {
               >
                 <div className="tr-meta">
                   <span className="tr-meta-cat">{catLabel}</span>
+                  <span>·</span>
+                  <span>{src.author}</span>
                   <span>·</span>
                   <span>{src.domain}</span>
                   {dateStr && (
