@@ -1290,11 +1290,11 @@ export default function Quran({ initialSura, initialAyah, authState }) {
                   </div>
                 </div>
 
-                {/* Step 2: Smart Listen & Echo Loop */}
-                <div className="hifz-row hifz-loop-row">
-                  <div className="hifz-loop-controls">
-                    <div className="hifz-inline-group">
-                      <span className="hifz-row-label"><i className="ti ti-repeat" /> อายะฮ์</span>
+                {/* Step 2: Balanced 3-Column Settings Grid */}
+                <div className="hifz-settings-grid">
+                  <div className="hifz-setting-cell">
+                    <span className="hifz-row-label"><i className="ti ti-repeat" /> ช่วงอายะฮ์</span>
+                    <div className="hifz-range-inputs">
                       <input
                         type="number"
                         min={1}
@@ -1304,7 +1304,7 @@ export default function Quran({ initialSura, initialAyah, authState }) {
                         aria-label="อายะฮ์เริ่มต้น"
                         className="hifz-num-inp"
                       />
-                      <span style={{ fontSize: 12, color: "var(--t3)" }}>ถึง</span>
+                      <span className="hifz-range-sep">ถึง</span>
                       <input
                         type="number"
                         min={loopStartAya}
@@ -1315,39 +1315,50 @@ export default function Quran({ initialSura, initialAyah, authState }) {
                         className="hifz-num-inp"
                       />
                     </div>
+                  </div>
 
-                    <div className="hifz-inline-group">
-                      <span className="hifz-row-label">ซ้ำอายะฮ์ละ</span>
-                      <div className="hifz-pills">
-                        {[1, 3, 5, 7].map((n) => (
-                          <button
-                            key={n}
-                            type="button"
-                            className={`hifz-pill compact ${repeatPerAyah === n ? "active" : ""}`}
-                            onClick={() => setRepeatPerAyah(n)}
-                          >
-                            {n}×
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="hifz-inline-group">
-                      <span className="hifz-row-label">เว้นจังหวะตามอ่าน</span>
-                      <div className="hifz-pills">
-                        {[0, 3, 5].map((sec) => (
-                          <button
-                            key={sec}
-                            type="button"
-                            className={`hifz-pill compact ${echoPauseSec === sec ? "active" : ""}`}
-                            onClick={() => setEchoPauseSec(sec)}
-                          >
-                            {sec === 0 ? "ไม่เว้น" : `${sec} วิ`}
-                          </button>
-                        ))}
-                      </div>
+                  <div className="hifz-setting-cell">
+                    <span className="hifz-row-label"><i className="ti ti-refresh" /> ซ้ำอายะฮ์ละ</span>
+                    <div className="hifz-pills hifz-pills-fill">
+                      {[1, 3, 5, 7].map((n) => (
+                        <button
+                          key={n}
+                          type="button"
+                          className={`hifz-pill compact ${repeatPerAyah === n ? "active" : ""}`}
+                          onClick={() => setRepeatPerAyah(n)}
+                        >
+                          {n}×
+                        </button>
+                      ))}
                     </div>
                   </div>
+
+                  <div className="hifz-setting-cell">
+                    <span className="hifz-row-label"><i className="ti ti-hourglass-low" /> เว้นจังหวะตามอ่าน</span>
+                    <div className="hifz-pills hifz-pills-fill">
+                      {[0, 3, 5].map((sec) => (
+                        <button
+                          key={sec}
+                          type="button"
+                          className={`hifz-pill compact ${echoPauseSec === sec ? "active" : ""}`}
+                          onClick={() => setEchoPauseSec(sec)}
+                        >
+                          {sec === 0 ? "ไม่เว้น" : `${sec} วิ`}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Step 3: Symmetrical Action Footer Bar */}
+                <div className="hifz-action-bar">
+                  <span className="hifz-action-summary">
+                    {isLoopActive
+                      ? (loopStatus?.waitingEcho
+                          ? `กำลังเว้นจังหวะให้คุณอ่านตาม (${echoPauseSec} วิ)...`
+                          : `กำลังฝึกวนซ้ำ อายะฮ์ ${loopRange.startAya}–${loopRange.endAya} · รอบ ${loopStatus?.repeatDone || 1}/${loopStatus?.repeatTotal || 1}`)
+                      : `พร้อมฝึกอายะฮ์ ${loopStartAya}–${loopEndAya} · ซ้ำ ${repeatPerAyah}×/อายะฮ์ · ${echoPauseSec === 0 ? "ไม่เว้นจังหวะ" : `เว้นตามอ่าน ${echoPauseSec} วิ`}`}
+                  </span>
 
                   {isLoopActive ? (
                     <button
@@ -1358,8 +1369,8 @@ export default function Quran({ initialSura, initialAyah, authState }) {
                       <i className="ti ti-player-stop-filled" style={{ fontSize: 12 }} />
                       <span>
                         {loopStatus?.waitingEcho
-                          ? `ตาคุณอ่านตาม... (หยุด)`
-                          : `หยุดวนซ้ำ (${loopRange.startAya}–${loopRange.endAya} · รอบ ${loopStatus?.repeatDone || 1}/${loopStatus?.repeatTotal || 1})`}
+                          ? "หยุดวนซ้ำ"
+                          : `หยุดวนซ้ำ (รอบ ${loopStatus?.repeatDone || 1}/${loopStatus?.repeatTotal || 1})`}
                       </span>
                     </button>
                   ) : (
