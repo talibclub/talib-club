@@ -585,7 +585,7 @@ export default function Duas({ go, theme, setTheme, authState }) {
     setMode(nextMode)
     setFocusIdx(0)
     setOpenSheet(null)
-    setSearchParams({ mode: nextMode }, { replace: true })
+    setSearchParams({ mode: nextMode }, { replace: nextMode === mode })
     window.scrollTo(0, 0)
   }
 

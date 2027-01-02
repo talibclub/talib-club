@@ -58,7 +58,7 @@ export default function MemberDashboard({ authState, go, initialView = "overview
       go("reader")
     } else {
       setCurrentView(newView)
-      go("member", { view: newView }, { replace: true, noScroll: true })
+      go("member", { view: newView }, { replace: newView === view, noScroll: true })
     }
   }
 

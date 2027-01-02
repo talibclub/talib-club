@@ -96,7 +96,8 @@ export default function Articles({ go, authState, ctx }) {
     ) {
       updated.page = 1
     }
-    go("articles", updated, { replace: true, noScroll: true })
+    const shouldPush = newParams.selectedSeriesId !== undefined && Boolean(newParams.selectedSeriesId)
+    go("articles", updated, { replace: !shouldPush, noScroll: !shouldPush })
   }
 
   const viewArticle = (article) => {
