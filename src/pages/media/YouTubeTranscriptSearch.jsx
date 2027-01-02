@@ -371,30 +371,46 @@ export default function YouTubeTranscriptSearch({
     return () => controller.abort()
   }, [])
 
-  // Reset cached video list when channel changes so the video filter panel matches the active channel
+  // Reset selection when channel changes & load channel videos cleanly (no self-abort loop!)
+  const loadedChannelVideosRef = useRef(null)
+  const [channelVideosRetryTick, setChannelVideosRetryTick] = useState(0)
+
   useEffect(() => {
     setChannelVideos([])
     setSelectedVideoIds([])
+    setChannelVideosError(null)
+    loadedChannelVideosRef.current = null
   }, [selectedChannel])
 
   useEffect(() => {
-    if (!filterOpen || channelVideos.length > 0 || channelVideosLoading || !apiConfigured) return
+    if (!filterOpen || !apiConfigured) return
+    if (loadedChannelVideosRef.current === selectedChannel) return
+
+    let active = true
     const controller = new AbortController()
     setChannelVideosLoading(true)
     setChannelVideosError(null)
+
     fetchChannelVideos(selectedChannel, 5000, controller.signal)
       .then((data) => {
+        if (!active) return
         const list = Array.isArray(data?.videos) ? data.videos : []
+        loadedChannelVideosRef.current = selectedChannel
         setChannelVideos(list)
       })
       .catch((err) => {
-        if (err?.name !== "AbortError") {
-          setChannelVideosError(err?.message || "ไม่สามารถโหลดรายการคลิปได้")
-        }
+        if (!active || err?.name === "AbortError") return
+        setChannelVideosError(err?.message || "ไม่สามารถโหลดรายการคลิปได้")
       })
-      .finally(() => setChannelVideosLoading(false))
-    return () => controller.abort()
-  }, [filterOpen, channelVideos.length, channelVideosLoading, apiConfigured, selectedChannel])
+      .finally(() => {
+        if (active) setChannelVideosLoading(false)
+      })
+
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [filterOpen, apiConfigured, selectedChannel, channelVideosRetryTick])
 
   const pushHistory = useCallback((term) => {
     const cleaned = String(term || "").trim()
@@ -1291,7 +1307,16 @@ export default function YouTubeTranscriptSearch({
               <i className="ti ti-loader-2 spin" /> กำลังโหลดรายการคลิป...
             </div>
           ) : channelVideosError ? (
-            <div className="yts-center-state compact error">{channelVideosError}</div>
+            <div className="yts-center-state compact error" style={{ flexDirection: "column", gap: 8 }}>
+              <span>{channelVideosError}</span>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() => setChannelVideosRetryTick((n) => n + 1)}
+              >
+                <i className="ti ti-refresh" /> ลองโหลดใหม่
+              </button>
+            </div>
           ) : (
             <div className="yts-video-checklist">
               {filteredChannelVideos.map((v) => {

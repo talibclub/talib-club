@@ -272,8 +272,11 @@ export default async function handler(req, res) {
     extraHeaders['X-API-Key'] = process.env.YT_SEARCH_API_KEY;
   }
 
-  // GET /api/yt-search?action=transcription-stats or action=channels
-  if (req.method === 'GET' && (action === 'transcription-stats' || action === 'channels')) {
+  // GET /api/yt-search?action=transcription-stats | action=channels | action=channel-videos
+  if (
+    req.method === 'GET' &&
+    (action === 'transcription-stats' || action === 'channels' || action === 'channel-videos')
+  ) {
     const rl = await checkRateLimitDistributed(ip, action);
     if (!rl.allowed) {
       return sendJson(
@@ -285,15 +288,33 @@ export default async function handler(req, res) {
       );
     }
 
-    const upstreamPath = action === 'channels' ? '/api/channels' : '/api/transcription-stats';
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 15_000);
+    const timer = setTimeout(() => controller.abort(), action === 'channel-videos' ? 25_000 : 15_000);
     try {
-      const upstreamRes = await fetch(`${upstreamBase}${upstreamPath}`, {
-        method: 'GET',
-        headers: { Accept: 'application/json', ...extraHeaders },
-        signal: controller.signal,
-      });
+      let upstreamRes;
+      if (action === 'channel-videos') {
+        const built = buildUpstreamPayload('channel-videos', {
+          channel_name: req.query?.channel || req.query?.channel_name || DEFAULT_CHANNEL,
+          limit: req.query?.limit || 5000,
+        });
+        upstreamRes = await fetch(`${upstreamBase}${built.path}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            ...extraHeaders,
+          },
+          body: JSON.stringify(built.payload),
+          signal: controller.signal,
+        });
+      } else {
+        const upstreamPath = action === 'channels' ? '/api/channels' : '/api/transcription-stats';
+        upstreamRes = await fetch(`${upstreamBase}${upstreamPath}`, {
+          method: 'GET',
+          headers: { Accept: 'application/json', ...extraHeaders },
+          signal: controller.signal,
+        });
+      }
       const text = await upstreamRes.text();
       let data;
       try {

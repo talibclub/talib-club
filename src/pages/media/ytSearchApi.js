@@ -18,9 +18,15 @@ function getProxyBase() {
   return ""
 }
 
-async function requestProxy(action, { method = "POST", body, signal } = {}) {
+async function requestProxy(action, { method = "POST", body, params, signal } = {}) {
   const base = getProxyBase()
-  const url = `${base}/api/yt-search?action=${encodeURIComponent(action)}`
+  const qs = new URLSearchParams({ action })
+  if (params) {
+    for (const [k, v] of Object.entries(params)) {
+      if (v !== undefined && v !== null && v !== "") qs.set(k, String(v))
+    }
+  }
+  const url = `${base}/api/yt-search?${qs.toString()}`
 
   const res = await fetch(url, {
     method,
@@ -59,12 +65,23 @@ export function fetchChannels(signal) {
   return requestProxy("channels", { method: "GET", signal })
 }
 
-export function fetchChannelVideos(channelName = DEFAULT_YT_CHANNEL, limit = 5000, signal) {
-  return requestProxy("channel-videos", {
-    method: "POST",
-    body: { channel_name: channelName, limit },
+const CHANNEL_VIDEOS_MEM_CACHE = new Map() // key -> { ts, data }
+const CHANNEL_VIDEOS_TTL_MS = 10 * 60 * 1000
+
+export async function fetchChannelVideos(channelName = DEFAULT_YT_CHANNEL, limit = 5000, signal) {
+  const cacheKey = `${channelName}:${limit}`
+  const cached = CHANNEL_VIDEOS_MEM_CACHE.get(cacheKey)
+  if (cached && Date.now() - cached.ts < CHANNEL_VIDEOS_TTL_MS) {
+    return cached.data
+  }
+  // Use GET so Vercel Edge CDN & browser cache serve the video catalog in <100ms
+  const data = await requestProxy("channel-videos", {
+    method: "GET",
+    params: { channel: channelName, limit },
     signal,
   })
+  CHANNEL_VIDEOS_MEM_CACHE.set(cacheKey, { ts: Date.now(), data })
+  return data
 }
 
 export function searchTranscripts({
