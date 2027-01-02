@@ -593,9 +593,17 @@
           color: var(--teal);
         }
 
-        .app.dark .mushaf-book-lines.is-qcf-tajweed,
-        body.dark .mushaf-book-lines.is-qcf-tajweed {
-          filter: brightness(1.18) saturate(1.12);
+        .app.dark .mushaf-book-lines,
+        body.dark .mushaf-book-lines {
+          color: #f7f2e9 !important;
+        }
+
+        /* Fallback only for legacy browsers without CSS @font-palette-values (modern browsers use QCF V4 base-palette: 1) */
+        @supports not (font-palette: normal) {
+          .app.dark .mushaf-book-lines.is-qcf-tajweed .mushaf-15-line.is-qcf-line,
+          body.dark .mushaf-book-lines.is-qcf-tajweed .mushaf-15-line.is-qcf-line {
+            filter: invert(1) hue-rotate(180deg) brightness(1.06);
+          }
         }
 
         .mushaf-meta-juz {

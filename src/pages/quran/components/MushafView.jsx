@@ -13,6 +13,25 @@ const toArabicNum = (n) =>
 
 // In-memory cache of loaded King Fahd Complex per-page QCF fonts (V2 monochrome & V4 COLRv1 Tajweed)
 const loadedQcfPages = new Map() // `${variant}_${pageNum}` -> Promise<boolean>
+const registeredDarkPalettes = new Set()
+
+function ensureQcfDarkPaletteRule(pageNum) {
+  if (typeof document === "undefined" || registeredDarkPalettes.has(pageNum)) return
+  registeredDarkPalettes.add(pageNum)
+  let styleEl = document.getElementById("qcf-v4-dark-palettes")
+  if (!styleEl) {
+    styleEl = document.createElement("style")
+    styleEl.id = "qcf-v4-dark-palettes"
+    document.head.appendChild(styleEl)
+  }
+  const family = `QCF_V4_P${pageNum}`
+  styleEl.appendChild(
+    document.createTextNode(
+      `@font-palette-values --qcf-dark-p${pageNum} { font-family: '${family}'; base-palette: 1; }\n` +
+      `.app.dark .mushaf-qcf-v4-p${pageNum}, body.dark .mushaf-qcf-v4-p${pageNum} { font-palette: --qcf-dark-p${pageNum}; }\n`
+    )
+  )
+}
 
 function loadQcfPageFont(pageNum, tajweed = false) {
   const num = Number(pageNum)
@@ -21,6 +40,7 @@ function loadQcfPageFont(pageNum, tajweed = false) {
   }
   const variant = tajweed ? "v4" : "v2"
   const cacheKey = `${variant}_${num}`
+  if (tajweed) ensureQcfDarkPaletteRule(num)
   if (loadedQcfPages.has(cacheKey)) return loadedQcfPages.get(cacheKey)
 
   const family = tajweed ? `QCF_V4_P${num}` : `QCF_V2_P${num}`
@@ -433,7 +453,7 @@ export default function MushafView({
 
           <div ref={bodyContentRef} className="mushaf-sheet-body" style={dragStyle}>
           <div
-            className={`mushaf-book-lines ${useQcfGlyphs ? "is-qcf" : ""} ${useQcfGlyphs && tajweedEnabled ? "is-qcf-tajweed" : ""}`}
+            className={`mushaf-book-lines ${useQcfGlyphs ? "is-qcf" : ""} ${useQcfGlyphs && tajweedEnabled ? `is-qcf-tajweed mushaf-qcf-v4-p${pageNumber}` : ""}`}
             style={{ fontFamily: activeFont }}
           >
             {rows.map((row) => {
