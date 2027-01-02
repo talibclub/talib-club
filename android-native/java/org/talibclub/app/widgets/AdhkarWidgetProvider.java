@@ -70,9 +70,7 @@ public class AdhkarWidgetProvider extends AppWidgetProvider {
         int idx = Math.floorMod(WidgetPrefs.getAdhkarIndex(context), total);
 
         if (ACTION_PLAY_AUDIO.equals(action)) {
-            AdhkarDataStore.AdhkarItem item = items.get(idx);
-            String key = "adhkar:" + (morning ? "m:" : "e:") + edition + ":" + idx;
-            WidgetAudioPlayer.toggle(context, key, item.audio, item.ar);
+            WidgetAudioPlayer.toggleAdhkarPlaylist(context, morning, edition, idx);
             updateAllStyles(context);
         } else if (ACTION_NEXT.equals(action)) {
             WidgetAudioPlayer.stop(context);
@@ -140,8 +138,7 @@ public class AdhkarWidgetProvider extends AppWidgetProvider {
         views.setTextColor(R.id.aw_period, p.accent);
         views.setTextViewText(R.id.aw_lang_btn, showThai ? "ซ่อนแปล" : "แสดงแปล");
 
-        String audioKey = "adhkar:" + (morning ? "m:" : "e:") + edition + ":" + idx;
-        boolean playing = WidgetAudioPlayer.isPlayingKey(audioKey);
+        boolean playing = WidgetAudioPlayer.isAdhkarPlaying();
         views.setImageViewResource(R.id.aw_play_btn, playing ? R.drawable.ic_w_stop : R.drawable.ic_w_play);
         views.setTextViewText(R.id.aw_tap_btn, "แตะนับ " + count + " / " + item.count);
 

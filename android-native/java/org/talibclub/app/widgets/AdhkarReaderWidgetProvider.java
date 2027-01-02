@@ -74,8 +74,7 @@ public class AdhkarReaderWidgetProvider extends AppWidgetProvider {
         views.setTextViewText(R.id.awf_index, (idx + 1) + "/" + total);
         views.setTextViewText(R.id.awf_lang_btn, showThai ? "ซ่อนแปล" : "แสดงแปล");
 
-        String audioKey = "adhkar:" + (morning ? "m:" : "e:") + edition + ":" + idx;
-        boolean playing = WidgetAudioPlayer.isPlayingKey(audioKey);
+        boolean playing = WidgetAudioPlayer.isAdhkarPlaying();
         views.setImageViewResource(R.id.awf_play_btn, playing ? R.drawable.ic_w_stop : R.drawable.ic_w_play);
         views.setTextViewText(R.id.awf_tap_btn, "นับ " + count + " / " + item.count);
 

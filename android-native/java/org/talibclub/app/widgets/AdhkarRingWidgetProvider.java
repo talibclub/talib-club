@@ -78,8 +78,7 @@ public class AdhkarRingWidgetProvider extends AppWidgetProvider {
         views.setTextViewText(R.id.awr_index, (idx + 1) + " / " + total);
         views.setTextViewText(R.id.awr_lang_btn, showThai ? "ซ่อนแปล" : "แสดงแปล");
 
-        String audioKey = "adhkar:" + (morning ? "m:" : "e:") + edition + ":" + idx;
-        boolean playing = WidgetAudioPlayer.isPlayingKey(audioKey);
+        boolean playing = WidgetAudioPlayer.isAdhkarPlaying();
         views.setImageViewResource(R.id.awr_play_btn, playing ? R.drawable.ic_w_stop : R.drawable.ic_w_play);
 
         int trackColor = p.isDark ? Color.argb(46, 255, 255, 255) : Color.argb(36, 24, 23, 20);
