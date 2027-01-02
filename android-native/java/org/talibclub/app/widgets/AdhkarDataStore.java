@@ -19,7 +19,13 @@ import java.util.List;
  */
 public final class AdhkarDataStore {
 
-    public static final String[] EDITION_IDS = { "hisn", "albani", "tarifi", "extended", "short" };
+    public static final String EDITION_AFTER_PRAYER = "after_prayer";
+    public static final String EDITION_SLEEP = "sleep";
+    public static final String[] EDITION_IDS = { "hisn", EDITION_AFTER_PRAYER, EDITION_SLEEP, "albani", "tarifi", "extended", "short" };
+
+    public static boolean isSpecialMode(String editionId) {
+        return EDITION_AFTER_PRAYER.equals(editionId) || EDITION_SLEEP.equals(editionId);
+    }
 
     public static final class AdhkarItem {
         public final String title;
@@ -78,6 +84,8 @@ public final class AdhkarDataStore {
     }
 
     public static String getEditionLabel(Context ctx, String editionId) {
+        if (EDITION_AFTER_PRAYER.equals(editionId)) return "วิริดหลังละหมาด";
+        if (EDITION_SLEEP.equals(editionId)) return "อัซการ์ก่อนนอน";
         try {
             JSONObject root = loadRoot(ctx);
             JSONObject editions = root.optJSONObject("editions");
@@ -105,25 +113,32 @@ public final class AdhkarDataStore {
         List<AdhkarItem> list = new ArrayList<>();
         try {
             JSONObject root = loadRoot(ctx);
-            JSONObject editions = root.optJSONObject("editions");
-            if (editions != null) {
-                JSONObject ed = editions.optJSONObject(editionId);
-                if (ed == null) ed = editions.optJSONObject("hisn");
-                if (ed != null) {
-                    JSONArray arr = ed.optJSONArray(isMorning ? "morning" : "evening");
-                    if (arr != null) {
-                        for (int i = 0; i < arr.length(); i++) {
-                            JSONObject o = arr.optJSONObject(i);
-                            if (o == null) continue;
-                            list.add(new AdhkarItem(
-                                o.optString("title", ""),
-                                o.optString("ar", ""),
-                                o.optString("th", ""),
-                                o.optInt("count", 1),
-                                o.optString("audio", "")
-                            ));
-                        }
+            JSONArray arr = null;
+            if (EDITION_AFTER_PRAYER.equals(editionId)) {
+                arr = root.optJSONArray("after_prayer");
+            } else if (EDITION_SLEEP.equals(editionId)) {
+                arr = root.optJSONArray("sleep");
+            } else {
+                JSONObject editions = root.optJSONObject("editions");
+                if (editions != null) {
+                    JSONObject ed = editions.optJSONObject(editionId);
+                    if (ed == null) ed = editions.optJSONObject("hisn");
+                    if (ed != null) {
+                        arr = ed.optJSONArray(isMorning ? "morning" : "evening");
                     }
+                }
+            }
+            if (arr != null) {
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject o = arr.optJSONObject(i);
+                    if (o == null) continue;
+                    list.add(new AdhkarItem(
+                        o.optString("title", ""),
+                        o.optString("ar", ""),
+                        o.optString("th", ""),
+                        o.optInt("count", 1),
+                        o.optString("audio", "")
+                    ));
                 }
             }
         } catch (Exception ignored) {}

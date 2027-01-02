@@ -79,20 +79,22 @@ public class WidgetTextScrollService extends RemoteViewsService {
             RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.widget_scroll_text_row);
             WidgetThemeHelper.Palette p = WidgetThemeHelper.resolve(ctx, widgetId);
 
-            int arLen = arText.length();
-            float arSizeSp = arLen > 260 ? (showThai ? 15.0f : 17.0f) : (arLen > 140 ? 17.0f : 19.5f);
+            int baseLen = arText.replaceAll("[\\u064B-\\u065F\\u0670]", "").length();
+            float arSizeSp = baseLen > 180 ? (showThai ? 15.0f : 16.5f) : (baseLen > 100 ? 17.0f : 19.5f);
 
             rv.setTextViewText(R.id.wt_row_ar, arText);
             rv.setTextColor(R.id.wt_row_ar, p.textPrimary);
             rv.setTextViewTextSize(R.id.wt_row_ar, TypedValue.COMPLEX_UNIT_SP, arSizeSp);
-            rv.setInt(R.id.wt_row_ar, "setGravity", centered ? Gravity.CENTER_HORIZONTAL : Gravity.END);
+            rv.setInt(R.id.wt_row_ar, "setGravity", (centered || !showThai) ? Gravity.CENTER_HORIZONTAL : Gravity.END);
 
             if (showThai && !thText.isEmpty()) {
+                rv.setViewPadding(R.id.wt_row_root, 0, 8, 0, 12);
                 rv.setViewVisibility(R.id.wt_row_th, View.VISIBLE);
                 rv.setTextViewText(R.id.wt_row_th, thText);
                 rv.setTextColor(R.id.wt_row_th, p.textSecondary);
                 rv.setInt(R.id.wt_row_th, "setGravity", centered ? Gravity.CENTER_HORIZONTAL : Gravity.START);
             } else {
+                rv.setViewPadding(R.id.wt_row_root, 0, 28, 0, 28);
                 rv.setViewVisibility(R.id.wt_row_th, View.GONE);
             }
 

@@ -134,7 +134,8 @@ public class AdhkarWidgetProvider extends AppWidgetProvider {
         int count = WidgetPrefs.getAdhkarCount(ctx);
         boolean showThai = WidgetPrefs.isAdhkarShowThai(ctx);
 
-        views.setTextViewText(R.id.aw_period, (morning ? "เช้า · " : "เย็น · ") + editionLabel + " · " + (idx + 1) + "/" + total);
+        String periodPrefix = AdhkarDataStore.isSpecialMode(edition) ? "" : (morning ? "เช้า · " : "เย็น · ");
+        views.setTextViewText(R.id.aw_period, periodPrefix + editionLabel + " · " + (idx + 1) + "/" + total);
         views.setTextColor(R.id.aw_period, p.accent);
         views.setTextViewText(R.id.aw_lang_btn, showThai ? "ซ่อนแปล" : "แสดงแปล");
 
@@ -142,15 +143,16 @@ public class AdhkarWidgetProvider extends AppWidgetProvider {
         views.setImageViewResource(R.id.aw_play_btn, playing ? R.drawable.ic_w_stop : R.drawable.ic_w_play);
         views.setTextViewText(R.id.aw_tap_btn, "แตะนับ " + count + " / " + item.count);
 
-        // Center Arabic vertically when Thai translation is hidden; use scrollable ListView for extra-long texts
+        // Center Arabic vertically when Thai translation is hidden; measure base letters (excluding tashkeel/harakat)
         String arText = item.ar != null ? item.ar : "";
-        boolean useCenteredDirect = !showThai && arText.length() <= 280;
+        int baseLen = arText.replaceAll("[\\u064B-\\u065F\\u0670]", "").length();
+        boolean useCenteredDirect = !showThai && baseLen <= 210;
         if (useCenteredDirect) {
             views.setViewVisibility(R.id.aw_list, View.GONE);
             views.setViewVisibility(R.id.aw_center_ar, View.VISIBLE);
             views.setTextViewText(R.id.aw_center_ar, arText);
             views.setTextColor(R.id.aw_center_ar, p.textPrimary);
-            float centerSp = arText.length() > 200 ? 15.5f : (arText.length() > 130 ? 17.5f : (arText.length() > 80 ? 19.5f : 22.0f));
+            float centerSp = baseLen > 150 ? 14.5f : (baseLen > 100 ? 16.5f : (baseLen > 60 ? 19.0f : 22.0f));
             views.setTextViewTextSize(R.id.aw_center_ar, TypedValue.COMPLEX_UNIT_SP, centerSp);
             views.setOnClickPendingIntent(R.id.aw_center_ar, WidgetThemeHelper.openAppIntent(ctx, "/duas", 7428));
         } else {

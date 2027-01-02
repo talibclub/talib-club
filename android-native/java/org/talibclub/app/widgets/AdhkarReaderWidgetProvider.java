@@ -79,13 +79,14 @@ public class AdhkarReaderWidgetProvider extends AppWidgetProvider {
         views.setTextViewText(R.id.awf_tap_btn, "นับ " + count + " / " + item.count);
 
         String arText = item.ar != null ? item.ar : "";
-        boolean useCenteredDirect = !showThai && arText.length() <= 280;
+        int baseLen = arText.replaceAll("[\\u064B-\\u065F\\u0670]", "").length();
+        boolean useCenteredDirect = !showThai && baseLen <= 210;
         if (useCenteredDirect) {
             views.setViewVisibility(R.id.awf_list, View.GONE);
             views.setViewVisibility(R.id.awf_center_ar, View.VISIBLE);
             views.setTextViewText(R.id.awf_center_ar, arText);
             views.setTextColor(R.id.awf_center_ar, p.textPrimary);
-            float centerSp = arText.length() > 200 ? 16.0f : (arText.length() > 130 ? 18.0f : (arText.length() > 80 ? 20.0f : 23.0f));
+            float centerSp = baseLen > 150 ? 15.0f : (baseLen > 100 ? 17.0f : (baseLen > 60 ? 19.5f : 23.0f));
             views.setTextViewTextSize(R.id.awf_center_ar, TypedValue.COMPLEX_UNIT_SP, centerSp);
             views.setOnClickPendingIntent(R.id.awf_center_ar, WidgetThemeHelper.openAppIntent(ctx, "/duas", 7568));
         } else {

@@ -74,7 +74,8 @@ public class AdhkarRingWidgetProvider extends AppWidgetProvider {
         int count = WidgetPrefs.getAdhkarCount(ctx);
         boolean showThai = WidgetPrefs.isAdhkarShowThai(ctx);
 
-        views.setTextViewText(R.id.awr_period, (morning ? "เช้า · " : "เย็น · ") + editionLabel + " ▾");
+        String periodPrefix = AdhkarDataStore.isSpecialMode(edition) ? "" : (morning ? "เช้า · " : "เย็น · ");
+        views.setTextViewText(R.id.awr_period, periodPrefix + editionLabel + " ▾");
         views.setTextViewText(R.id.awr_index, (idx + 1) + " / " + total);
         views.setTextViewText(R.id.awr_lang_btn, showThai ? "ซ่อนแปล" : "แสดงแปล");
 
@@ -90,13 +91,14 @@ public class AdhkarRingWidgetProvider extends AppWidgetProvider {
         views.setTextColor(R.id.awr_ring_txt, p.textPrimary);
 
         String arText = item.ar != null ? item.ar : "";
-        boolean useCenteredDirect = !showThai && arText.length() <= 280;
+        int baseLen = arText.replaceAll("[\\u064B-\\u065F\\u0670]", "").length();
+        boolean useCenteredDirect = !showThai && baseLen <= 210;
         if (useCenteredDirect) {
             views.setViewVisibility(R.id.awr_list, View.GONE);
             views.setViewVisibility(R.id.awr_center_ar, View.VISIBLE);
             views.setTextViewText(R.id.awr_center_ar, arText);
             views.setTextColor(R.id.awr_center_ar, p.textPrimary);
-            float centerSp = arText.length() > 200 ? 15.5f : (arText.length() > 130 ? 17.5f : (arText.length() > 80 ? 19.5f : 22.0f));
+            float centerSp = baseLen > 150 ? 14.5f : (baseLen > 100 ? 16.5f : (baseLen > 60 ? 19.0f : 22.0f));
             views.setTextViewTextSize(R.id.awr_center_ar, TypedValue.COMPLEX_UNIT_SP, centerSp);
             views.setOnClickPendingIntent(R.id.awr_center_ar, WidgetThemeHelper.openAppIntent(ctx, "/duas", 7528));
         } else {
