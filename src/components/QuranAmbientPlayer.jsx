@@ -109,7 +109,7 @@ const AMBIENT_VIDEOS = [
   },
 ]
 
-const AMBIENT_PLAYBACK_RATE = 0.62 // Serene slow-cinema pace: stretches each nature clip ~1.6x longer (6+ min continuous journey)
+const AMBIENT_PLAYBACK_RATE = 1.0 // Native smooth 30fps playback (avoids 18fps slow-mo stutter on mobile GPUs)
 const CROSSFADE_LEAD_SEC = 1.5
 const AYAH_TEXT_CACHE = new Map()
 
@@ -437,8 +437,7 @@ export default function QuranAmbientPlayer({ open, onClose }) {
               padding: "0 14px",
               borderRadius: 999,
               border: "1px solid rgba(255,255,255,0.22)",
-              background: "rgba(255,255,255,0.12)",
-              backdropFilter: "blur(12px)",
+              background: "rgba(8, 12, 16, 0.56)",
               color: "#fff",
               fontSize: 12,
               fontWeight: 500,
@@ -460,8 +459,7 @@ export default function QuranAmbientPlayer({ open, onClose }) {
               height: 36,
               borderRadius: "50%",
               border: "1px solid rgba(255,255,255,0.22)",
-              background: "rgba(255,255,255,0.12)",
-              backdropFilter: "blur(12px)",
+              background: "rgba(8, 12, 16, 0.56)",
               color: "#fff",
               display: "grid",
               placeItems: "center",
@@ -557,9 +555,8 @@ export default function QuranAmbientPlayer({ open, onClose }) {
                 ? "1px solid rgba(94, 234, 212, 0.85)"
                 : "1px solid rgba(255,255,255,0.20)",
               background: sceneMode === "journey"
-                ? "rgba(45, 190, 160, 0.30)"
-                : "rgba(8, 12, 16, 0.44)",
-              backdropFilter: "blur(12px)",
+                ? "rgba(45, 190, 160, 0.34)"
+                : "rgba(8, 12, 16, 0.62)",
               color: "#fff",
               fontSize: 12,
               fontWeight: sceneMode === "journey" ? 600 : 400,
@@ -588,8 +585,7 @@ export default function QuranAmbientPlayer({ open, onClose }) {
               padding: "6px 11px",
               borderRadius: 999,
               border: "1px solid rgba(255,255,255,0.22)",
-              background: "rgba(255,255,255,0.12)",
-              backdropFilter: "blur(12px)",
+              background: "rgba(8, 12, 16, 0.56)",
               color: "#fff",
               fontSize: 12,
               whiteSpace: "nowrap",
@@ -618,9 +614,8 @@ export default function QuranAmbientPlayer({ open, onClose }) {
                     ? "1px solid rgba(94, 234, 212, 0.85)"
                     : "1px solid rgba(255,255,255,0.18)",
                   background: active
-                    ? "rgba(45, 190, 160, 0.30)"
-                    : "rgba(8, 12, 16, 0.42)",
-                  backdropFilter: "blur(12px)",
+                    ? "rgba(45, 190, 160, 0.34)"
+                    : "rgba(8, 12, 16, 0.60)",
                   color: "#fff",
                   fontSize: 12,
                   fontWeight: active ? 600 : 400,
@@ -656,9 +651,9 @@ export default function QuranAmbientPlayer({ open, onClose }) {
             maxWidth: 520,
             padding: "12px 14px",
             borderRadius: 24,
-            background: "rgba(8, 12, 16, 0.64)",
-            backdropFilter: "blur(20px)",
-            WebkitBackdropFilter: "blur(20px)",
+            background: "rgba(8, 12, 16, 0.72)",
+            backdropFilter: "blur(10px)",
+            WebkitBackdropFilter: "blur(10px)",
             border: "1px solid rgba(255,255,255,0.16)",
             boxShadow: "0 16px 40px rgba(0, 0, 0, 0.35)",
             display: "flex",

@@ -145,15 +145,16 @@ public class AdhkarWidgetProvider extends AppWidgetProvider {
         views.setImageViewResource(R.id.aw_play_btn, playing ? R.drawable.ic_w_stop : R.drawable.ic_w_play);
         views.setTextViewText(R.id.aw_tap_btn, "แตะนับ " + count + " / " + item.count);
 
-        // Center short Arabic vertically when Thai translation is hidden; use scrollable ListView for long texts
+        // Center Arabic vertically when Thai translation is hidden; use scrollable ListView for extra-long texts
         String arText = item.ar != null ? item.ar : "";
-        boolean useCenteredDirect = !showThai && arText.length() <= 145;
+        boolean useCenteredDirect = !showThai && arText.length() <= 280;
         if (useCenteredDirect) {
             views.setViewVisibility(R.id.aw_list, View.GONE);
             views.setViewVisibility(R.id.aw_center_ar, View.VISIBLE);
             views.setTextViewText(R.id.aw_center_ar, arText);
             views.setTextColor(R.id.aw_center_ar, p.textPrimary);
-            views.setTextViewTextSize(R.id.aw_center_ar, TypedValue.COMPLEX_UNIT_SP, arText.length() > 80 ? 18.5f : 22.0f);
+            float centerSp = arText.length() > 200 ? 15.5f : (arText.length() > 130 ? 17.5f : (arText.length() > 80 ? 19.5f : 22.0f));
+            views.setTextViewTextSize(R.id.aw_center_ar, TypedValue.COMPLEX_UNIT_SP, centerSp);
             views.setOnClickPendingIntent(R.id.aw_center_ar, WidgetThemeHelper.openAppIntent(ctx, "/duas", 7428));
         } else {
             views.setViewVisibility(R.id.aw_center_ar, View.GONE);
@@ -162,7 +163,7 @@ public class AdhkarWidgetProvider extends AppWidgetProvider {
             svcIntent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId);
             svcIntent.putExtra(WidgetTextScrollService.EXTRA_KIND, WidgetTextScrollService.KIND_ADHKAR);
             svcIntent.putExtra(WidgetTextScrollService.EXTRA_CENTERED, true);
-            svcIntent.setData(Uri.parse("talib://scroll/adhkar/a/" + widgetId + "/" + idx + "/" + (showThai ? 1 : 0)));
+            svcIntent.setData(Uri.parse("talib://scroll/adhkar/a/" + widgetId));
             views.setRemoteAdapter(R.id.aw_list, svcIntent);
             views.setPendingIntentTemplate(R.id.aw_list, WidgetThemeHelper.openAppIntent(ctx, "/duas", 7420));
         }

@@ -192,7 +192,7 @@ public final class WidgetPrefs {
     }
 
     public static void setAdhkarIndex(Context ctx, int idx) {
-        prefs(ctx).edit().putInt("adhkar_index", idx).putInt("adhkar_count", 0).apply();
+        prefs(ctx).edit().putInt("adhkar_index", idx).putInt("adhkar_count", 0).commit();
     }
 
     public static String getAdhkarEdition(Context ctx) {
@@ -204,7 +204,7 @@ public final class WidgetPrefs {
             .putString("adhkar_edition", editionId)
             .putInt("adhkar_index", 0)
             .putInt("adhkar_count", 0)
-            .apply();
+            .commit();
     }
 
     public static int getAdhkarCount(Context ctx) {
@@ -212,7 +212,7 @@ public final class WidgetPrefs {
     }
 
     public static void setAdhkarCount(Context ctx, int count) {
-        prefs(ctx).edit().putInt("adhkar_count", count).apply();
+        prefs(ctx).edit().putInt("adhkar_count", count).commit();
     }
 
     public static boolean isAdhkarShowThai(Context ctx) {
@@ -220,7 +220,7 @@ public final class WidgetPrefs {
     }
 
     public static void setAdhkarShowThai(Context ctx, boolean show) {
-        prefs(ctx).edit().putBoolean("adhkar_show_thai", show).apply();
+        prefs(ctx).edit().putBoolean("adhkar_show_thai", show).commit();
     }
 
     public static int getDuaIndex(Context ctx) {

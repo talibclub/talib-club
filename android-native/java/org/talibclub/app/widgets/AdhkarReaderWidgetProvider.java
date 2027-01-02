@@ -80,13 +80,14 @@ public class AdhkarReaderWidgetProvider extends AppWidgetProvider {
         views.setTextViewText(R.id.awf_tap_btn, "นับ " + count + " / " + item.count);
 
         String arText = item.ar != null ? item.ar : "";
-        boolean useCenteredDirect = !showThai && arText.length() <= 145;
+        boolean useCenteredDirect = !showThai && arText.length() <= 280;
         if (useCenteredDirect) {
             views.setViewVisibility(R.id.awf_list, View.GONE);
             views.setViewVisibility(R.id.awf_center_ar, View.VISIBLE);
             views.setTextViewText(R.id.awf_center_ar, arText);
             views.setTextColor(R.id.awf_center_ar, p.textPrimary);
-            views.setTextViewTextSize(R.id.awf_center_ar, TypedValue.COMPLEX_UNIT_SP, arText.length() > 80 ? 19.5f : 23.0f);
+            float centerSp = arText.length() > 200 ? 16.0f : (arText.length() > 130 ? 18.0f : (arText.length() > 80 ? 20.0f : 23.0f));
+            views.setTextViewTextSize(R.id.awf_center_ar, TypedValue.COMPLEX_UNIT_SP, centerSp);
             views.setOnClickPendingIntent(R.id.awf_center_ar, WidgetThemeHelper.openAppIntent(ctx, "/duas", 7568));
         } else {
             views.setViewVisibility(R.id.awf_center_ar, View.GONE);
@@ -95,7 +96,7 @@ public class AdhkarReaderWidgetProvider extends AppWidgetProvider {
             svcIntent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId);
             svcIntent.putExtra(WidgetTextScrollService.EXTRA_KIND, WidgetTextScrollService.KIND_ADHKAR);
             svcIntent.putExtra(WidgetTextScrollService.EXTRA_CENTERED, true);
-            svcIntent.setData(Uri.parse("talib://scroll/adhkar/c/" + widgetId + "/" + idx + "/" + (showThai ? 1 : 0)));
+            svcIntent.setData(Uri.parse("talib://scroll/adhkar/c/" + widgetId));
             views.setRemoteAdapter(R.id.awf_list, svcIntent);
             views.setPendingIntentTemplate(R.id.awf_list, WidgetThemeHelper.openAppIntent(ctx, "/duas", 7560));
         }
