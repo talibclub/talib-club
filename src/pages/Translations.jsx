@@ -237,7 +237,8 @@ export default function Translations({ go, ctx, authState }) {
       next.series = ""
     }
     if (!next.series) delete next.series
-    go("translations", next, { replace: true, noScroll: true })
+    const shouldPush = patch.series !== undefined && Boolean(patch.series)
+    go("translations", next, { replace: !shouldPush, noScroll: !shouldPush })
   }
 
   const sourceCounts = useMemo(() => {

@@ -217,10 +217,104 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKeyDown, true)
   }, [])
 
-  // Sync server time offset on mount
+    // Sync server time offset on mount
   useEffect(() => {
     syncServerTime()
   }, [])
+
+  // Native Android / Capacitor back-button bridge (prevents exiting app when user can go back)
+  useEffect(() => {
+    window.__talibHandleNativeBack = () => {
+      if (searchOpen) {
+        setSearchOpen(false)
+        return "handled"
+      }
+      if (feedbackOpen) {
+        setFeedbackOpen(false)
+        return "handled"
+      }
+      const openOverlay = document.querySelector(
+        ".modal-overlay, .yts-modal-backdrop, .nav-drawer.open, .mobile-drawer.open, .adhkar-popover-panel"
+      )
+      if (openOverlay) {
+        const closeBtn = openOverlay.querySelector("[aria-label*='ปิด'], .modal-close, .close-btn")
+        if (closeBtn && typeof closeBtn.click === "function") {
+          closeBtn.click()
+        } else {
+          window.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true }))
+        }
+        return "handled"
+      }
+      const hasHistory =
+        (navStackRef.current && navStackRef.current.length > 1) ||
+        (typeof window.history?.state?.idx === "number" && window.history.state.idx > 0)
+      if (hasHistory) {
+        pendingDirRef.current = "back"
+        navigate(-1)
+        return "handled"
+      }
+      if (page !== "home") {
+        const parentPage = PARENT_ROUTE_MAP[page] || "home"
+        const targetUrl = getPagePath(parentPage, null)
+        pendingDirRef.current = "back"
+        navigate(targetUrl, { state: { ctx: null } })
+        window.scrollTo(0, 0)
+        return "handled"
+      }
+      return "exit"
+    }
+
+    // iOS / iPadOS standalone PWA ("Add to Home Screen"): Safari disables native edge-swipe in standalone mode.
+    // Enable left-edge swipe right (from x <= 24px, dx >= 68px) to smoothly go back like a native iOS app.
+    const isStandalonePwa =
+      typeof window !== "undefined" &&
+      (window.navigator?.standalone === true ||
+        window.matchMedia?.("(display-mode: standalone)")?.matches)
+    const isAppleTouch =
+      typeof navigator !== "undefined" &&
+      (/iPhone|iPad|iPod/i.test(navigator.userAgent || "") ||
+        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1))
+
+    let touchStartX = 0
+    let touchStartY = 0
+    let trackingEdge = false
+
+    const onTouchStart = (e) => {
+      if (!e.touches || e.touches.length !== 1) return
+      const t = e.touches[0]
+      if (t.clientX <= 24) {
+        touchStartX = t.clientX
+        touchStartY = t.clientY
+        trackingEdge = true
+      } else {
+        trackingEdge = false
+      }
+    }
+
+    const onTouchEnd = (e) => {
+      if (!trackingEdge || !e.changedTouches || e.changedTouches.length === 0) return
+      trackingEdge = false
+      const t = e.changedTouches[0]
+      const dx = t.clientX - touchStartX
+      const dy = Math.abs(t.clientY - touchStartY)
+      if (dx >= 68 && dy < 55 && typeof window.__talibHandleNativeBack === "function") {
+        window.__talibHandleNativeBack()
+      }
+    }
+
+    if (isStandalonePwa && isAppleTouch) {
+      window.addEventListener("touchstart", onTouchStart, { passive: true })
+      window.addEventListener("touchend", onTouchEnd, { passive: true })
+    }
+
+    return () => {
+      delete window.__talibHandleNativeBack
+      if (isStandalonePwa && isAppleTouch) {
+        window.removeEventListener("touchstart", onTouchStart)
+        window.removeEventListener("touchend", onTouchEnd)
+      }
+    }
+  }, [searchOpen, feedbackOpen, page, navigate])
 
   // Track directional transitions on browser Back/Forward (POP) and history stack
   useEffect(() => {

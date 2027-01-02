@@ -4,7 +4,10 @@ import android.Manifest;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.webkit.WebView;
+import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
@@ -31,6 +34,7 @@ import java.util.List;
 public class MainActivity extends BridgeActivity {
 
     private static final int REQ_STARTUP_PERMS = 7601;
+    private long lastBackPressMs = 0L;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -39,9 +43,47 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AppInfoPlugin.class);
         super.onCreate(savedInstanceState);
 
+        setupBackNavigation();
         requestEssentialPermissions();
         syncWidgetsAndAlarms();
         navigateIfTargetPath(getIntent());
+    }
+
+    private void setupBackNavigation() {
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                WebView webView = (bridge != null) ? bridge.getWebView() : null;
+                if (webView == null) {
+                    handleExitConfirmation();
+                    return;
+                }
+                webView.evaluateJavascript(
+                    "(function(){ try { return window.__talibHandleNativeBack ? window.__talibHandleNativeBack() : 'fallback'; } catch(e) { return 'fallback'; } })()",
+                    value -> {
+                        String clean = (value != null) ? value.replace("\"", "").trim() : "fallback";
+                        if ("handled".equals(clean)) {
+                            return;
+                        }
+                        if ("fallback".equals(clean) && webView.canGoBack()) {
+                            webView.goBack();
+                            return;
+                        }
+                        handleExitConfirmation();
+                    }
+                );
+            }
+        });
+    }
+
+    private void handleExitConfirmation() {
+        long now = System.currentTimeMillis();
+        if (now - lastBackPressMs < 2000L) {
+            moveTaskToBack(true);
+        } else {
+            lastBackPressMs = now;
+            Toast.makeText(this, "กดย้อนกลับอีกครั้งเพื่อออกจากแอป", Toast.LENGTH_SHORT).show();
+        }
     }
 
     @Override
